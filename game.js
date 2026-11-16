@@ -54,13 +54,20 @@ let player, enemies, bullets, ebullets, pickups, cam, stats, checkpoint;
 function reset() {
   checkpoint = 0;
   player = { x: SPAWNS[0].x, y: SPAWNS[0].y, w: 16, h: 26, vx: 0, vy: 0,
-             onGround: false, facing: 1, wind: 100, invuln: 0, cool: 0, spread: 0, down: 0 };
+             onGround: false, facing: 1, wind: 100, invuln: 0, cool: 0, spread: 0, down: 0,
+             coyote: 0, jumpBuf: 0 };
   enemies = [
+    // on the ground
     mkEnemy(520,  260, 380, 700),
-    mkEnemy(1040, 260, 900, 1260),
     mkEnemy(1420, 260, 1300, 1620),
-    mkEnemy(1860, 260, 1700, 2100),
     mkEnemy(2180, 260, 2050, 2340),
+    // Up on the ledges - these give the auto-aim something to point UP at.
+    // They sit near the NEAR EDGE of each ledge on purpose: a toy in the middle
+    // of a ledge is hidden behind it from the ground, at any distance, so you
+    // could never shoot it without jumping.
+    mkEnemy(426,  208, 421, 480),
+    mkEnemy(986,  202, 981, 1040),
+    mkEnemy(1706, 196, 1701, 1760),
   ];
   pickups = [
     { x: 1200, y: 268, w: 18, h: 18, taken: false },   // rescue crate: rewind + spread
@@ -81,14 +88,26 @@ const cx = o => o.x + o.w / 2, cy = o => o.y + o.h / 2;
 
 // Auto-aim: the whole point of the experiment. The thumb presses one button;
 // the game decides what to point at. Nearest living enemy ahead of the player wins.
+// Is there a clear line between two points, or is a platform in the way?
+function clearShot(ax, ay, bx, by) {
+  for (let i = 1; i < 12; i++) {
+    const t = i / 12;
+    if (solidAt(ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+  }
+  return true;
+}
+
 function aimAt() {
   let best = null, bestD = 1e9;
   for (const e of enemies) {
     if (!e.alive) continue;
     const dx = cx(e) - cx(player), dy = cy(e) - cy(player);
     const d = Math.hypot(dx, dy);
-    if (d > 300) continue;                       // out of assist range
+    if (d > 340) continue;                       // out of assist range
     if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;  // behind you
+    // Don't lock onto something a ledge is covering - you'd shoot the floor
+    // of the platform and wonder why nothing was happening.
+    if (!clearShot(cx(player), cy(player) - 2, cx(e), cy(e))) continue;
     if (d < bestD) { bestD = d; best = e; }
   }
   if (!best) return { x: player.facing, y: 0 };  // nothing near: straight ahead
@@ -137,18 +156,22 @@ function update(dt) {
     player.vx = dir * RUN;
     if (dir) player.facing = dir;
 
-    if (keys.jump && player.onGround) { player.vy = -JUMP; player.onGround = false; }
-    if (!keys.jump && player.vy < -140) player.vy = -140;     // tap for a short hop
+    // Jumping, made forgiving so nothing needs rapid tapping:
+    //  - coyote time: you can still jump for a moment after walking off an edge
+    //  - buffer: pressing just before you land still counts
+    //  - holding the button keeps hopping, so you never have to machine-gun it
+    player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
+    player.jumpBuf = keys.jump       ? 0.12 : Math.max(0, player.jumpBuf - dt);
+    if (player.jumpBuf > 0 && player.coyote > 0) {
+      player.vy = -JUMP; player.onGround = false; player.coyote = 0; player.jumpBuf = 0;
+    }
+    if (!keys.jump && player.vy < -140) player.vy = -140;     // release early for a short hop
 
     player.cool -= dt;
-    if (keys.fire && player.cool <= 0) shoot();
+    if (keys.fire && player.cool <= 0) shoot();               // hold it down; no tapping needed
 
     if (player.spread > 0) player.spread -= dt;
     if (player.invuln > 0) player.invuln -= dt;
-
-    // The wind-up key is also a clock. Standing still is not free.
-    player.wind -= dt * 1.6;
-    if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; }
   }
 
   player.vy += GRAV * dt;
@@ -169,7 +192,8 @@ function update(dt) {
 
     if (near && player.down <= 0) {
       e.dir = Math.sign(dx) || 1;
-      e.x += e.dir * 42 * dt;                       // close in slowly
+      // close in slowly, but never walk off the end of your own ledge
+      e.x = Math.max(e.min, Math.min(e.max, e.x + e.dir * 42 * dt));
       e.cool -= dt;
       if (e.cool <= 0) {
         e.cool = 1.5 + Math.random() * 0.8;
