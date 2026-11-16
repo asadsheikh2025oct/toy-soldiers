@@ -154,7 +154,9 @@ function update(dt) {
   player.vy += GRAV * dt;
   moveBody(player, dt);
 
-  if (player.y > H + 40) { player.wind = 0; player.down = 0.4; stats.deaths++; }  // the pit
+  // The pit. Guarded: without the down check this re-fires every frame while
+  // the body keeps falling, so the timer never reaches zero and you never respawn.
+  if (player.y > H + 40 && player.down <= 0) { player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; }
 
   // checkpoint
   if (player.x > SPAWNS[1].x - 20 && checkpoint === 0) checkpoint = 1;
