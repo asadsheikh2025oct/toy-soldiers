@@ -85,21 +85,32 @@ const THINGS  = [                                // [col, row, char]
 ];
 
 const map = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
+const problems = [];
+
+// The map is written in several passes, and a later one silently erasing an
+// earlier one is how a block stack ends up with a hole in it, or a tack
+// vanishes under a key. Every pass after the floor goes through here, so every
+// combination is covered - including ones nobody has thought of yet.
+function put(c, r, ch, what) {
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) { problems.push(`${what} is outside the map at col ${c} row ${r}`); return; }
+  const was = map[r][c];
+  if (was !== '.' && was !== ch) problems.push(`${what} at col ${c} row ${r} would erase the "${was}" already there`);
+  map[r][c] = ch;
+}
 
 for (let r = GROUND; r < ROWS; r++) for (let c = 0; c < COLS; c++) map[r][c] = '#';
 for (const [a, b] of PITS) for (let r = GROUND; r < ROWS; r++) for (let c = a; c <= b; c++) map[r][c] = '.';
-for (const [r, a, b] of SHELVES) for (let c = a; c <= b; c++) map[r][c] = '=';
-for (const [r, a, b] of BLOCKS)  for (let c = a; c <= b; c++) map[r][c] = '#';
-for (const [r0, r1, a, b] of WALLS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) map[r][c] = '#';
-for (const c of TACKS) map[GROUND - 1][c] = '^';
-for (const [c, r, ch] of THINGS) map[r][c] = ch;
+for (const [r, a, b] of SHELVES) for (let c = a; c <= b; c++) put(c, r, '=', 'a shelf');
+for (const [r, a, b] of BLOCKS)  for (let c = a; c <= b; c++) put(c, r, '#', 'a block stack');
+for (const [r0, r1, a, b] of WALLS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, '#', 'a wall');
+for (const c of TACKS) put(c, GROUND - 1, '^', 'a tack');
+for (const [c, r, ch] of THINGS) put(c, r, ch, `"${ch}"`);
 
 const rows = map.map(r => r.join(''));
 const at = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : rows[r][c];
 const stands = ch => ch === '#' || ch === '=';
 
 // ====================== rules, checked before anything ships =================
-const problems = [];
 const count = ch => rows.join('').split(ch).length - 1;
 
 if (rows.some(r => r.length !== COLS)) problems.push('a row is not ' + COLS + ' wide');

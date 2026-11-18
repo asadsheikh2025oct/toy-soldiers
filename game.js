@@ -106,6 +106,7 @@ const GROUND_ROW = 15;         // first solid row of the floor, matching build-l
 // Quiet assist: how many falls in one place before help arrives, how many free
 // passes it gives before it stops, and how long the whole thing lasts.
 const ASSIST_AFTER = 3, ASSIST_MAX = 3, ASSIST_SECS = 45;
+const STUCK_SECS = 10;         // standing still this long earns a reminder
 // build-level.js keeps every enemy patrol at least 12 tiles (240px) from the
 // spawn, so firing at 200 leaves a margin rather than sitting on the limit.
 const FIRE_RANGE = 200;
@@ -162,12 +163,12 @@ function reset() {
   spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
   player = { x: L.start.x, y: L.start.y, w: 14, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0, keyspin: 0,
-             lastGroundX: null };
+             lastGroundX: null, bestX: L.start.x, stuck: 0 };
   bullets = []; ebullets = [];
   cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)) };
   shake = 0;
   grace = GRACE;
-  trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+  trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
   stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
   state = 'play';
@@ -237,16 +238,27 @@ function unwind(amount, fromX = null) {
 // a player who does not realise they should let go is otherwise stuck forever.
 // Only falling arms the fall-assist. Earning help by being shot and then
 // spending it on a gap you never struggled with is not help, it is a handout.
+// Which hole is this? Help is tied to one gap rather than to a point on the
+// map, so it cannot follow the player to the next gap, or back to an earlier
+// one, and a respawn sending them backwards does not reset the count.
+function gapOf(x) {
+  let c = Math.max(0, Math.min(COLS - 1, Math.floor(x / TILE)));
+  while (c > 0 && tileAt(c - 1, GROUND_ROW) !== '#') c--;
+  return c;
+}
+
 function noteFall(x) {
-  if (trouble.x !== null && Math.abs(x - trouble.x) < 150) trouble.falls++;
-  else { trouble.x = x; trouble.falls = 1; trouble.rescues = 0; }
+  const g = gapOf(x);
+  if (trouble.gap === g) trouble.falls++;
+  else { trouble.gap = g; trouble.x = x; trouble.falls = 1; trouble.rescues = 0; }
   trouble.until = stats.time + ASSIST_SECS;
   if (trouble.falls >= ASSIST_AFTER && !trouble.assist) {
     trouble.assist = true;
     trouble.rescues = 0;
     // The player who needs this most is the one who has not worked out that
     // they must jump. Silent help alone would never tell them.
-    say('HOLD  ▲  TO JUMP THE GAP');
+    // Generic on purpose: the same advice has to cover a gap and a wall.
+    say('HOLD  ▲  TO JUMP');
   }
 }
 
@@ -313,22 +325,39 @@ function update(dt) {
   moveBody(player, dt);
   if (player.onGround) player.lastGroundX = player.x;
 
+  // Standing still against something, getting nowhere. The assist only knows
+  // about falling, so a player who never presses jump is carried politely over
+  // every gap and then left facing a stack of blocks with nothing happening.
+  // This is the catch-all: if they stop making progress, say the thing again.
+  if (player.down <= 0) {
+    if (player.x > player.bestX + 4) { player.bestX = player.x; player.stuck = 0; }
+    else if (player.onGround) player.stuck += dt;
+    if (player.stuck > STUCK_SECS) {
+      say('HOLD  ▲  TO JUMP');
+      player.stuck = 0;
+    }
+  }
+
   if (player.y > WORLD_H + 20 && player.down <= 0) {
     // the lip you walked off, not wherever you drifted to on the way down
     const from = (player.lastGroundX !== null && Math.abs(player.lastGroundX - player.x) < 200)
       ? player.lastGroundX : player.x;
     let handled = false;
+    const sameGap = trouble.assist && trouble.gap === gapOf(player.x);
 
-    if (trouble.assist && trouble.rescues < ASSIST_MAX) {
+    if (sameGap && trouble.rescues < ASSIST_MAX) {
       // quiet help: step back onto the edge, keep your key, say nothing
       const ledge = ledgeBefore(from);
       if (ledge) {
         trouble.rescues++; stats.rescues++;
         Object.assign(player, { x: ledge.x, y: ledge.y, vx: 0, vy: 0, invuln: 0.6 });
         ebullets.length = 0; grace = 0.6;
+        // keep the clock alive while help is actually being used, or a player
+        // who detours for a key comes back to find their passes expired
+        trouble.until = stats.time + ASSIST_SECS;
         handled = true;
       }
-    } else if (trouble.assist) {
+    } else if (sameGap) {
       // Quiet help has run out and they are still falling in. Rather than
       // letting it become an endless loop, carry them over and say so - the
       // lessons doc's skip button, in the shape this game needs.
@@ -338,7 +367,7 @@ function update(dt) {
         Object.assign(player, { x: far.x, y: far.y, vx: 0, vy: 0, invuln: 1.2 });
         ebullets.length = 0; grace = 0.8;
         say('OVER YOU GO');
-        trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+        trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
         handled = true;
       }
     }
@@ -350,8 +379,10 @@ function update(dt) {
   }
 
   // stop helping once they are well past the trouble, or after a while either way
-  if (trouble.x !== null && (player.x > trouble.x + 400 || stats.time > trouble.until)) {
-    trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+  // Help is scoped to one gap, so there is no distance rule to get wrong - it
+  // simply expires if it goes unused.
+  if (trouble.gap !== null && stats.time > trouble.until) {
+    trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   }
 
   // tacks

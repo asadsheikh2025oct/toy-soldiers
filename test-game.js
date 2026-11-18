@@ -292,6 +292,16 @@ function runTests() {
   rec('assist', 'and is told what to do rather than left guessing',
       neverJumps.sawHint, neverJumps.sawHint ? `hint shown: "${neverJumps.sawHint}"` : 'no hint was ever shown');
 
+  // The assist only knows about falling. Standing against a wall getting
+  // nowhere has to be noticed too, or the loop just changes shape.
+  reset(); clear();
+  player.x = 42 * TILE; player.y = 14 * TILE - 6; player.bestX = player.x; hint = null;
+  keys.right = true; step(60 * 14); clear();
+  rec('assist', 'standing still getting nowhere earns a reminder', !!hint,
+      hint ? `after 14s against a wall: "${hint.text}"` : 'nothing said in 14s');
+  rec('assist', 'and the reminder suits a wall as well as a gap',
+      hint && !hint.text.includes('GAP'), hint ? `"${hint.text}"` : 'none');
+
   // --------------------------------------------------------------- pickups --
   reset(); clear(); player.wind = 30;
   player.x = pickups[0].x - 2; player.y = floorY - player.h; step(3);
