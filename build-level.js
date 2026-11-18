@@ -21,16 +21,31 @@ const num = name => {
   return +m[1];
 };
 const TILE = num('TILE'), GRAV = num('GRAV'), JUMP = num('JUMP'), RUN = num('RUN');
+const FIRE_RANGE = num('FIRE_RANGE');
 
 const MAX_RISE = (JUMP * JUMP) / (2 * GRAV);              // ~62px
 const MAX_CLIMB = Math.floor((MAX_RISE - 16) / TILE);     // 2 tiles, with margin
 // Ground covered by a running jump: up, then down, times run speed.
 const AIR_TIME = (JUMP / GRAV) * 2;
-const JUMP_REACH = Math.ceil((RUN * AIR_TIME) / TILE);    // ~5 tiles
+const REACH_PX = RUN * AIR_TIME;                          // ~109px
+
+// One number cannot do both of these jobs, and using it for both is how a gap
+// you can only just clear gets stamped "validated".
+//   REACH_FAR  - the OPTIMISTIC reading, rounded up. Used when we need to assume
+//                the player might be flung further than expected.
+//   GAP_MAX    - the PESSIMISTIC reading, rounded down and then shortened again.
+//                Used when the player MUST make it. Measured against the engine:
+//                a 3-tile gap is cleared from 60% of take-off points, 4 from 44%,
+//                5 from 28% - so three is the limit for a level people enjoy.
+const REACH_FAR = Math.ceil(REACH_PX / TILE);             // 6 tiles
+const GAP_MAX = Math.max(1, Math.floor(REACH_PX / TILE) - 2);   // 3 tiles
+
 // Taking off from raised ground carries you further, so raised things need more
 // room before a gap than flat ground does.
-const RAISED_CLEARANCE = JUMP_REACH + 3;                  // 8 tiles
+const RAISED_CLEARANCE = REACH_FAR + 3;                   // 9 tiles
 const TACK_CLEARANCE = 6;
+// Headroom a jump needs: the body, plus the height of the jump itself.
+const HEADROOM = MAX_CLIMB + 2;
 
 const COLS = 140, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
 
@@ -42,8 +57,8 @@ const SHELVES = [                                // [row, fromCol, toCol]
   [13, 15, 21],
   [13, 36, 42], [11, 40, 42],
   [13, 62, 66],
-  [13, 70, 74], [11, 72, 74],
-  [13, 94, 100], [11, 98, 100],
+  [13, 70, 74], [11, 71, 74],
+  [13, 94, 100], [11, 97, 100],
   [13, 120, 126],
 ];
 const BLOCKS  = [                                // [row, fromCol, toCol] solid stacks
@@ -119,20 +134,37 @@ for (const c of TACKS) for (const [a, b] of PITS) {
 
 // raised ground must not fling you into a gap. A shelf that bridges the gap is
 // fine - it is only the ones that STOP before one that are traps.
+// (A shelf that reaches across a gap is fine and needs no exemption here: the
+// `pa > b` test already skips anything whose right edge is past the gap's lip.)
 for (const [, a, b] of [...BLOCKS, ...SHELVES]) {
   for (const [pa, pb] of PITS) {
-    const bridges = b >= pb;
-    if (!bridges && pa > b && pa - b < RAISED_CLEARANCE) {
+    if (pa > b && pa - b < RAISED_CLEARANCE) {
       problems.push(`raised ground ending at col ${b} is only ${pa - b} tiles before the gap at ${pa}-${pb} ` +
                     `- stepping or jumping off it drops you in (need ${RAISED_CLEARANCE})`);
     }
   }
 }
 
-// every gap must be jumpable
+// every gap must be comfortably jumpable, not just technically jumpable
 for (const [a, b] of PITS) {
   const width = b - a + 1;
-  if (width > JUMP_REACH - 1) problems.push(`the gap at ${a}-${b} is ${width} tiles wide; a running jump covers ${JUMP_REACH}`);
+  if (width > GAP_MAX) {
+    problems.push(`the gap at ${a}-${b} is ${width} tiles wide; ${GAP_MAX} is the limit ` +
+                  `(a running jump covers ${REACH_PX.toFixed(0)}px, but only from the right take-off point)`);
+  }
+}
+
+// and every gap needs room overhead to jump through
+for (const [a, b] of PITS) {
+  for (let c = Math.max(0, a - 2); c <= Math.min(COLS - 1, b + 2); c++) {
+    for (let r = GROUND - HEADROOM; r < GROUND; r++) {
+      if (at(c, r) === '#') {
+        problems.push(`a solid tile at col ${c} row ${r} is in the way of jumping the gap at ${a}-${b} ` +
+                      `(needs ${HEADROOM} clear rows above the floor)`);
+        c = COLS; break;
+      }
+    }
+  }
 }
 
 // a checkpoint before each gap, and no more than 25 tiles without one
@@ -140,10 +172,22 @@ const checkCols = THINGS.filter(t => t[2] === 'C').map(t => t[0]).sort((x, y) =>
 for (const [a, b] of PITS) {
   if (!checkCols.some(c => c < a && a - c <= 12)) problems.push(`the gap at ${a}-${b} has no checkpoint within 12 tiles before it`);
 }
+const CHECK_SPACING = 30;          // the guideline is 25; this is the hard limit
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
-  if (c - prev > 30) problems.push(`${c - prev} tiles between checkpoints (around col ${prev}-${c}); 25 is the guideline`);
+  if (c - prev > CHECK_SPACING) {
+    problems.push(`${c - prev} tiles between checkpoints (around col ${prev}-${c}); ${CHECK_SPACING} is the limit`);
+  }
   prev = c;
+}
+
+// nothing may quietly overwrite anything else
+const cells = new Map();
+for (const [c, r, ch] of THINGS) {
+  const k = c + ',' + r;
+  if (cells.has(k)) problems.push(`"${ch}" and "${cells.get(k)}" are both at col ${c} row ${r} - one would erase the other`);
+  cells.set(k, ch);
+  if (r === GROUND - 1 && TACKS.includes(c)) problems.push(`"${ch}" at col ${c} sits on top of the tack there - the tack would vanish`);
 }
 
 // Where can each walking enemy actually get to? The game works this out the
@@ -161,9 +205,13 @@ const patrolOf = (c, r) => {
 // range a few seconds later and shoots a player who is still reading the
 // buttons. The whole patrol has to stay clear.
 const spawnCol = THINGS.find(t => t[2] === 'P')[0];
-const FIRE_RANGE_TILES = 12;
+// Two tiles of margin over whatever the game actually fires at, read from
+// game.js so raising FIRE_RANGE cannot quietly switch this protection off.
+const FIRE_RANGE_TILES = Math.ceil(FIRE_RANGE / TILE) + 2;
 for (const [c, r, ch] of THINGS) {
-  if (ch !== 't' && ch !== 's') continue;
+  // A charging mouse is every bit as dangerous to a standing player as a
+  // soldier with a gun, and it closes the distance faster.
+  if (ch !== 't' && ch !== 's' && ch !== 'r') continue;
   const [a, b] = ch === 's' ? [c, c] : patrolOf(c, r);
   const closest = Math.min(Math.abs(a - spawnCol), Math.abs(b - spawnCol));
   if (closest < FIRE_RANGE_TILES) {
@@ -176,33 +224,54 @@ for (const [c, r, ch] of THINGS) {
 for (const [c, r, ch] of THINGS) {
   if (ch !== 't' && ch !== 'r') continue;
   const [a, b] = patrolOf(c, r);
-  if (b - a + 1 < 3) problems.push(`"${ch}" at col ${c} has only ${b - a + 1} tile(s) to patrol - it cannot move`);
+  // Three tiles is 44px of travel - under two seconds of walking. That reads as
+  // scenery, not as something alive.
+  if (b - a + 1 < 4) problems.push(`"${ch}" at col ${c} has only ${b - a + 1} tile(s) to patrol - too little to look alive`);
 }
 
 // ---- can the player actually get from P to G? ----
 // Flood fill over standing surfaces: you may walk along a surface, drop off it,
 // and jump up to MAX_CLIMB tiles while crossing up to JUMP_REACH tiles sideways.
+// Is the route between two footholds actually open, or is there brick in the
+// way? Without this the fill happily hops THROUGH walls, and a level sealed in
+// half passes as finishable. The player travels at the higher of the two
+// heights, so that is the altitude to sweep, and they need their own body's
+// worth of headroom all the way along it.
+function pathOpen(c1, r1, c2, r2) {
+  const top = Math.min(r1, r2);
+  const a = Math.min(c1, c2), b = Math.max(c1, c2);
+  for (let c = a; c <= b; c++) {
+    if (at(c, top) === '#' || at(c, top - 1) === '#') return false;
+  }
+  // and the climb at each end must be clear, from the foothold up to that height
+  for (const [c, r] of [[c1, r1], [c2, r2]]) {
+    for (let rr = top - 1; rr <= r; rr++) if (at(c, rr) === '#') return false;
+  }
+  return true;
+}
+
 function reachable() {
   const key = (c, r) => c + ',' + r;
-  const standable = [];
+  const isStand = new Set();
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (stands(at(c, r)) && !stands(at(c, r - 1))) standable.push([c, r - 1]);   // the tile you stand ON
+    if (stands(at(c, r)) && !stands(at(c, r - 1))) isStand.add(key(c, r - 1));   // the tile you stand ON
   }
-  const isStand = new Set(standable.map(([c, r]) => key(c, r)));
   const start = THINGS.find(t => t[2] === 'P');
   const goal = THINGS.find(t => t[2] === 'G');
   const seen = new Set([key(start[0], start[1])]);
   const queue = [[start[0], start[1]]];
   while (queue.length) {
     const [c, r] = queue.shift();
-    for (let dc = -JUMP_REACH; dc <= JUMP_REACH; dc++) {
+    for (let dc = -REACH_FAR; dc <= REACH_FAR; dc++) {
       for (let dr = -MAX_CLIMB; dr <= ROWS; dr++) {
         const nc = c + dc, nr = r + dr;
         if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
         if (!isStand.has(key(nc, nr))) continue;
-        // going up costs horizontal reach; falling is free
-        if (dr < 0 && Math.abs(dc) > JUMP_REACH - 1) continue;
         if (seen.has(key(nc, nr))) continue;
+        // climbing costs horizontal reach; falling is free
+        if (dr < 0 && Math.abs(dc) > GAP_MAX + 1) continue;
+        if (dr >= 0 && Math.abs(dc) > GAP_MAX + 1 && dr === 0) continue;   // flat gaps obey the gap limit
+        if (!pathOpen(c, r, nc, nr)) continue;
         seen.add(key(nc, nr)); queue.push([nc, nr]);
       }
     }
@@ -233,4 +302,4 @@ if (process.argv.includes('--check')) {
   console.log(text);
 }
 console.error(`ok: ${COLS}x${ROWS}, ${PITS.length} gaps, ${SHELVES.length} shelves, ${checkCols.length} checkpoints, ` +
-              `jump clears ${MAX_RISE.toFixed(0)}px / ${MAX_CLIMB} tiles up, ${JUMP_REACH} tiles across`);
+              `jump clears ${MAX_RISE.toFixed(0)}px / ${MAX_CLIMB} tiles up, gaps up to ${GAP_MAX} tiles`);

@@ -1,10 +1,10 @@
 // ============================================================================
 //  TOY SOLDIERS — a wind-up tin soldier fights his way across a bedroom floor.
-//  Plain canvas, no libraries. All art drawn in code. Round 1: one level.
+//  Plain canvas, no libraries. All art drawn in code. One level so far.
 //
 //  Original world on purpose: a wind-up TIN soldier (clockwork, keys, levers),
 //  rusted clockwork enemies, no humans anywhere and no "toys come alive when
-//  people leave" premise. See GOOGLE-PLAY-PLAN-style notes in the README.
+//  people leave" premise. README.md has the rules and the tools.
 // ============================================================================
 
 const W = 640, H = 360, TILE = 20;
@@ -16,7 +16,7 @@ const GRAV = 1500, RUN = 190, JUMP = 430;
 
 // ---------------------------------------------------------------- level ----
 // Legend: # solid  = shelf (jump up through, stand on)  ^ tack  P start
-//         G toy box (exit)  C checkpoint  R tied-up toy  k spare key
+//         G toy box (exit)  C checkpoint  R wound-down toy  k spare key
 //         t rusty soldier   r wind-up mouse   s jack-in-the-box
 // Built by build-level.js - edit there and regenerate rather than by hand.
 const LEVEL = {
@@ -33,7 +33,7 @@ const LEVEL = {
     "..........................................................................................................................................##",
     "..........................................................................................................................................##",
     ".........................................R...............................t.........................t......................................##",
-    "........................................===.............................===.......................===.....................................##",
+    "........................................===............................====......................====.....................................##",
     "..................t.............................................s...............................r..........................s..............##",
     "...............=======..............=======.##................=====...=====...................=======##.................=======...........##",
     "...P....^.................C.........r..k^..###....t.C.............k...^.........C.............^.....###.....kC........t...^.....C.###.r.G.##",
@@ -94,15 +94,24 @@ document.querySelectorAll('.pad').forEach(btn => {
 });
 
 // ---------------------------------------------------------------- state ----
-let player, enemies, bullets, ebullets, pickups, rescues, cam, stats, spawn, state, shake, grace, trouble;
+let player, enemies, bullets, ebullets, pickups, rescues, cam, stats, spawn, state, shake, grace, trouble, hint;
+
+// A short line across the top of the screen, used sparingly.
+function say(text) { hint = { text, until: stats.time + 4.5 }; }
 
 // A moment's peace after arriving, so nothing can shoot you while you work out
 // which button is which.
 const GRACE = 1.5;
+const GROUND_ROW = 15;         // first solid row of the floor, matching build-level.js
+// Quiet assist: how many falls in one place before help arrives, how many free
+// passes it gives before it stops, and how long the whole thing lasts.
+const ASSIST_AFTER = 3, ASSIST_MAX = 3, ASSIST_SECS = 45;
 // build-level.js keeps every enemy patrol at least 12 tiles (240px) from the
 // spawn, so firing at 200 leaves a margin rather than sitting on the limit.
 const FIRE_RANGE = 200;
-const TERMINAL_VY = 900;       // or a long fall skips through a thin floor
+// A long fall must never move so far in one frame that it skips a floor tile.
+// The frame clamp is 0.05s, so 700 covers 35px against 46px of body-plus-tile.
+const TERMINAL_VY = 700;
 
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
@@ -120,6 +129,10 @@ function parseLevel() {
     else if (ch === 'R') rescues.push({ x: x + 2, y: y - 2, w: 16, h: 22, freed: false });
     else if (ch === 't' || ch === 'r' || ch === 's') enemies.push(mkEnemy(ch, x, y));
   }
+  // The map is read row by row, so a checkpoint on a shelf would land earlier
+  // in the list than one further along the floor. Progress is judged by index,
+  // so sort by position or reaching a high flag can move you backwards.
+  checks.sort((a, b) => a.flagX - b.flagX);
   return { start, goal, checks };
 }
 
@@ -148,15 +161,18 @@ function reset() {
   const L = parseLevel();
   spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
   player = { x: L.start.x, y: L.start.y, w: 14, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
-             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0, keyspin: 0 };
+             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0, keyspin: 0,
+             lastGroundX: null };
   bullets = []; ebullets = [];
   cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)) };
   shake = 0;
   grace = GRACE;
-  trouble = { x: null, n: 0, assist: false };
-  stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, time: 0 };
+  trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+  hint = null;
+  stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
   state = 'play';
   if (againBtn) againBtn.style.display = 'none';
+  document.querySelectorAll('.touch').forEach(t => t.classList.remove('away'));
 }
 
 // -------------------------------------------------------------- helpers ----
@@ -211,7 +227,7 @@ function unwind(amount, fromX = null) {
     player.x += away * 6;
     player.vy = Math.min(player.vy, -170);
   }
-  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; noteCollapse(player.x); }
+  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; }
 }
 
 // Quiet assist. Collapse three times in the same spot and the game starts
@@ -219,17 +235,35 @@ function unwind(amount, fromX = null) {
 // instead of costing you a life. Holding the jump button gives a fixed hopping
 // rhythm, and if that rhythm lands inside a gap it does so every single time -
 // a player who does not realise they should let go is otherwise stuck forever.
-function noteCollapse(x) {
-  if (trouble.x !== null && Math.abs(x - trouble.x) < 150) trouble.n++;
-  else { trouble.x = x; trouble.n = 1; }
-  if (trouble.n >= 3) trouble.assist = true;
+// Only falling arms the fall-assist. Earning help by being shot and then
+// spending it on a gap you never struggled with is not help, it is a handout.
+function noteFall(x) {
+  if (trouble.x !== null && Math.abs(x - trouble.x) < 150) trouble.falls++;
+  else { trouble.x = x; trouble.falls = 1; trouble.rescues = 0; }
+  trouble.until = stats.time + ASSIST_SECS;
+  if (trouble.falls >= ASSIST_AFTER && !trouble.assist) {
+    trouble.assist = true;
+    trouble.rescues = 0;
+    // The player who needs this most is the one who has not worked out that
+    // they must jump. Silent help alone would never tell them.
+    say('HOLD  ▲  TO JUMP THE GAP');
+  }
 }
 
-// The last solid ground before wherever you fell off.
+// The last solid ground before wherever you fell off, and the first after it.
 function ledgeBefore(x) {
   let c = Math.floor(x / TILE);
   for (let i = 0; i < 40 && c > 0; i++, c--) {
-    if (tileAt(c, 15) === '#') return { x: c * TILE + 2, y: 15 * TILE - player.h };
+    if (tileAt(c, GROUND_ROW) === '#') return { x: c * TILE + 2, y: GROUND_ROW * TILE - player.h };
+  }
+  return null;
+}
+function ledgeAfter(x) {
+  let c = Math.ceil(x / TILE);
+  for (let i = 0; i < 40 && c < COLS; i++, c++) {
+    if (tileAt(c, GROUND_ROW) === '#' && tileAt(c, GROUND_ROW - 1) !== '#') {
+      return { x: c * TILE + 2, y: GROUND_ROW * TILE - player.h };
+    }
   }
   return null;
 }
@@ -239,7 +273,7 @@ function ledgeBefore(x) {
 // the spread gun you earned stays yours. Dying undoes nothing either way.
 function respawn() {
   const c = spawn.at >= 0 ? spawn.checks[spawn.at] : null;
-  const s = c ? { x: c.flagX + 2, y: 15 * TILE - player.h } : spawn.start;
+  const s = c ? { x: c.flagX + 2, y: GROUND_ROW * TILE - player.h } : spawn.start;
   Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: 100, invuln: 1.2, down: 0 });
   ebullets.length = 0;
   grace = GRACE;
@@ -277,20 +311,48 @@ function update(dt) {
 
   player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
   moveBody(player, dt);
+  if (player.onGround) player.lastGroundX = player.x;
 
   if (player.y > WORLD_H + 20 && player.down <= 0) {
-    const ledge = trouble.assist ? ledgeBefore(player.x) : null;
-    if (ledge) {
-      // being helped: step back onto the edge, keep your key, say nothing
-      Object.assign(player, { x: ledge.x, y: ledge.y, vx: 0, vy: 0, invuln: 0.6 });
-    } else {
-      noteCollapse(player.x);
+    // the lip you walked off, not wherever you drifted to on the way down
+    const from = (player.lastGroundX !== null && Math.abs(player.lastGroundX - player.x) < 200)
+      ? player.lastGroundX : player.x;
+    let handled = false;
+
+    if (trouble.assist && trouble.rescues < ASSIST_MAX) {
+      // quiet help: step back onto the edge, keep your key, say nothing
+      const ledge = ledgeBefore(from);
+      if (ledge) {
+        trouble.rescues++; stats.rescues++;
+        Object.assign(player, { x: ledge.x, y: ledge.y, vx: 0, vy: 0, invuln: 0.6 });
+        ebullets.length = 0; grace = 0.6;
+        handled = true;
+      }
+    } else if (trouble.assist) {
+      // Quiet help has run out and they are still falling in. Rather than
+      // letting it become an endless loop, carry them over and say so - the
+      // lessons doc's skip button, in the shape this game needs.
+      const far = ledgeAfter(player.x + TILE);
+      if (far) {
+        stats.rescues++;
+        Object.assign(player, { x: far.x, y: far.y, vx: 0, vy: 0, invuln: 1.2 });
+        ebullets.length = 0; grace = 0.8;
+        say('OVER YOU GO');
+        trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+        handled = true;
+      }
+    }
+
+    if (!handled) {
+      noteFall(player.x);
       player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; Sfx.hurt();
     }
   }
 
-  // once you are well past the trouble, stop helping
-  if (trouble.x !== null && player.x > trouble.x + 400) trouble = { x: null, n: 0, assist: false };
+  // stop helping once they are well past the trouble, or after a while either way
+  if (trouble.x !== null && (player.x > trouble.x + 400 || stats.time > trouble.until)) {
+    trouble = { x: null, falls: 0, rescues: 0, assist: false, until: 0 };
+  }
 
   // tacks
   if (player.down <= 0) {
@@ -307,6 +369,8 @@ function update(dt) {
   if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
     state = 'clear'; Sfx.rescue();
     if (againBtn) againBtn.style.display = 'block';
+    // the pads do nothing on the clear screen; get them out of the way
+    document.querySelectorAll('.touch').forEach(t => t.classList.add('away'));
   }
 
   // ---- enemies ----
@@ -314,7 +378,13 @@ function update(dt) {
     if (!e.alive) continue;
     // Toys wake only when they are on screen, so nothing is already running at
     // you when you arrive, and nothing is fighting you out of sight.
-    if (e.x + e.w < cam.x - 40 || e.x > cam.x + W + 40) continue;
+    if (e.x + e.w < cam.x - 40 || e.x > cam.x + W + 40) {
+      // Culled, not paused. A jack frozen mid-pop would still be standing up
+      // when you came back, spending the surprise it exists for.
+      if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
+      e.hurt = 0;
+      continue;
+    }
     if (e.hurt > 0) e.hurt -= dt;
     e.t += dt;
     const dx = cx(player) - cx(e), dy = cy(player) - cy(e);
@@ -469,9 +539,9 @@ function drawRoom() {
   // Skirting board, sitting on the floor line where a skirting board belongs.
   // It scrolls with the room at the same rate as the wallpaper behind it.
   ctx.fillStyle = '#5b5270';
-  ctx.fillRect(0, 15 * TILE - 13, W, 13);
+  ctx.fillRect(0, GROUND_ROW * TILE - 13, W, 13);
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, 15 * TILE - 13, W, 2);
+  ctx.fillRect(0, GROUND_ROW * TILE - 13, W, 2);
 }
 
 // The lamp hangs over one end of the room, so its pool of light has to stay
@@ -656,7 +726,7 @@ function drawToyBox(g) {
 
 // A tall pencil standing on the floor, with a flag of paper on it.
 function drawFlag(c, on) {
-  const x = c.flagX + 8, base = 15 * TILE;
+  const x = c.flagX + 8, base = GROUND_ROW * TILE;
   ctx.fillStyle = '#9aa3b0'; ctx.fillRect(x, base - 54, 3, 54);
   ctx.fillStyle = on ? '#4cd38a' : '#6b7280';
   ctx.beginPath(); ctx.moveTo(x + 3, base - 54); ctx.lineTo(x + 20, base - 48); ctx.lineTo(x + 3, base - 42); ctx.closePath(); ctx.fill();
@@ -670,8 +740,20 @@ function drawHud() {
     ctx.fillStyle = '#fff'; ctx.font = '13px system-ui';
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     ctx.fillText(`toys stopped ${stats.kills}   rescued ${stats.rescued}   accuracy ${acc}%`, W / 2, H / 2 + 4);
-    ctx.fillText(`time ${stats.time.toFixed(1)}s   collapses ${stats.deaths}`, W / 2, H / 2 + 24);
+    ctx.fillText(`time ${stats.time.toFixed(1)}s   collapses ${stats.deaths}` +
+                 (stats.rescues ? `   helping hands ${stats.rescues}` : ''), W / 2, H / 2 + 24);
     ctx.textAlign = 'left';
+  }
+  // a short line of advice, when the game has decided you need one
+  if (hint && stats.time < hint.until && state === 'play') {
+    const fade = Math.min(1, (hint.until - stats.time) / 0.6);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(10,12,28,0.6)'; ctx.fillRect(W / 2 - 130, 44, 260, 26);
+    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(hint.text, W / 2, 62);
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
   paintHud();
 }
