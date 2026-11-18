@@ -22,24 +22,24 @@ const GRAV = 1500, RUN = 190, JUMP = 430;
 const LEVEL = {
   name: 'The Bedroom Floor',
   map: [
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  "........................................................................................................",
-  ".....................................R....................................t.............................",
-  "..................................========..............................=======.........................",
-  "................t......................r..................s.............................r...............",
-  "............=======...........=======.##................=======.....=======...........=======...........",
-  "...P.........^..............k.....^.t###..............C.......^...k.........................^.###t..G...",
-  "######################...#######################...#########################...#########################",
-  "######################...#######################...#########################...#########################",
-  "######################...#######################...#########################...#########################",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "............................................................................................................................................",
+    "..........................................................................................................................................##",
+    "..........................................................................................................................................##",
+    ".........................................R...............................t.........................t......................................##",
+    "........................................===.............................===.......................===.....................................##",
+    "..................t.............................................s...............................r..........................s..............##",
+    "...............=======..............=======.##................=====...=====...................=======##.................=======...........##",
+    "...P....^.................C.........r..k^..###....t.C.............k...^.........C.............^.....###.....kC........t...^.....C.###.r.G.##",
+    "##############################...#####################...###########################...#########################...#########################",
+    "##############################...#####################...###########################...#########################...#########################",
+    "##############################...#####################...###########################...#########################...#########################",
   ],
 };
 
@@ -56,7 +56,8 @@ const blocksShot = (x, y) => solidTile(tileAt(Math.floor(x / TILE), Math.floor(y
 // Kept tiny for now. Browsers stay silent until the first tap, so the splash
 // screen doubles as the moment sound is switched on.
 const Sfx = {
-  ctx: null, muted: localStorage.getItem('ts-muted') === '1',
+  // Storage can be blocked outright; reading it unguarded would kill the script.
+  ctx: null, muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
   init() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ } } },
   blip(freq, len, type = 'square', vol = 0.05) {
     if (this.muted || !this.ctx) return;
@@ -69,8 +70,11 @@ const Sfx = {
   hitToy() { this.blip(240, 0.07, 'sawtooth', 0.04); },
   pop()    { this.blip(170, 0.12, 'triangle', 0.05); },
   hurt()   { this.blip(120, 0.2, 'sawtooth', 0.05); },
-  rescue() { this.blip(520, 0.08); setTimeout(() => this.blip(780, 0.12), 90); },
   jump()   { this.blip(380, 0.05, 'triangle', 0.03); },
+  // three different events, three different sounds
+  rescue()    { this.blip(520, 0.08); setTimeout(() => this.blip(780, 0.12), 90); },
+  checkpoint(){ this.blip(440, 0.10, 'triangle', 0.04); },
+  key()       { this.blip(880, 0.07, 'triangle', 0.04); },
 };
 
 // ---------------------------------------------------------------- input ----
@@ -90,27 +94,39 @@ document.querySelectorAll('.pad').forEach(btn => {
 });
 
 // ---------------------------------------------------------------- state ----
-let player, enemies, bullets, ebullets, pickups, rescues, cam, stats, spawn, state, shake;
+let player, enemies, bullets, ebullets, pickups, rescues, cam, stats, spawn, state, shake, grace, trouble;
+
+// A moment's peace after arriving, so nothing can shoot you while you work out
+// which button is which.
+const GRACE = 1.5;
+// build-level.js keeps every enemy patrol at least 12 tiles (240px) from the
+// spawn, so firing at 200 leaves a margin rather than sitting on the limit.
+const FIRE_RANGE = 200;
+const TERMINAL_VY = 900;       // or a long fall skips through a thin floor
 
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
-  let start = { x: 60, y: 200 }, goal = null, check = null;
+  let start = { x: 60, y: 200 }, goal = null;
+  const checks = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const ch = LEVEL.map[r][c], x = c * TILE, y = r * TILE;
+    // Trigger boxes are deliberately tall. A player who hops past the exit or
+    // the checkpoint must still set them off - a floor-height box is missed by
+    // anyone in the air, which strands them past the exit with no way back.
     if (ch === 'P') start = { x: x + 2, y: y - 6 };
-    else if (ch === 'G') goal = { x, y: y - 4, w: TILE * 2, h: TILE + 4 };
-    else if (ch === 'C') check = { x, y, w: TILE, h: TILE * 2 };
+    else if (ch === 'G') goal = { x: x - 6, y: y - TILE * 3, w: TILE * 2 + 12, h: TILE * 4 };
+    else if (ch === 'C') checks.push({ x: x - TILE / 2, y: y - TILE * 3, w: TILE * 2, h: TILE * 4, flagX: x });
     else if (ch === 'k') pickups.push({ x: x + 4, y: y + 4, w: 12, h: 14, taken: false });
-    else if (ch === 'R') rescues.push({ x: x + 2, y: y - 2, w: 16, h: 22, freed: false, wave: 0 });
+    else if (ch === 'R') rescues.push({ x: x + 2, y: y - 2, w: 16, h: 22, freed: false });
     else if (ch === 't' || ch === 'r' || ch === 's') enemies.push(mkEnemy(ch, x, y));
   }
-  return { start, goal, check };
+  return { start, goal, checks };
 }
 
 // Work out how far an enemy can walk before it runs out of floor, so patrols
 // are derived from the map instead of being typed in by hand.
-function patrolBounds(x, y, w) {
-  const feetRow = Math.floor((y + 26) / TILE);
+function patrolBounds(x, y, w, h) {
+  const feetRow = Math.floor((y + h + 2) / TILE);
   const standable = c => { const ch = tileAt(c, feetRow); return solidTile(ch) || shelfTile(ch); };
   let a = Math.floor(x / TILE), b = a;
   while (standable(a - 1) && !solidTile(tileAt(a - 1, feetRow - 1))) a--;
@@ -118,25 +134,29 @@ function patrolBounds(x, y, w) {
   return { min: a * TILE, max: b * TILE + TILE - w };
 }
 
-function mkEnemy(kind, x, y) {
-  const base = { kind, x: x + 2, y, vx: 0, vy: 0, dir: -1, hurt: 0, cool: 1 + Math.random(), alive: true, state: 'hide', t: 0 };
+function mkEnemy(kind, x, yTop) {
+  const base = { kind, x: x + 2, vx: 0, vy: 0, dir: -1, hurt: 0, cool: 1 + Math.random(), alive: true, state: 'hide', t: 0 };
   if (kind === 't') Object.assign(base, { w: 16, h: 24, hp: 2, speed: 26, chase: 42 });
-  if (kind === 'r') Object.assign(base, { w: 20, h: 12, hp: 1, speed: 55, chase: 150, y: y + 8 });
+  if (kind === 'r') Object.assign(base, { w: 20, h: 12, hp: 1, speed: 55, chase: 150 });
   if (kind === 's') Object.assign(base, { w: 20, h: 24, hp: 3, speed: 0, chase: 0 });
-  Object.assign(base, patrolBounds(base.x, base.y, base.w));
+  base.y = yTop + TILE - base.h;              // feet exactly on the surface, not sunk into it
+  Object.assign(base, patrolBounds(base.x, base.y, base.w, base.h));
   return base;
 }
 
-function reset(hard = true) {
+function reset() {
   const L = parseLevel();
-  spawn = { start: L.start, goal: L.goal, check: L.check, checked: false };
+  spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
   player = { x: L.start.x, y: L.start.y, w: 14, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0, keyspin: 0 };
   bullets = []; ebullets = [];
-  cam = { x: 0 };
+  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)) };
   shake = 0;
-  if (hard) stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, time: 0 };
+  grace = GRACE;
+  trouble = { x: null, n: 0, assist: false };
+  stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, time: 0 };
   state = 'play';
+  if (againBtn) againBtn.style.display = 'none';
 }
 
 // -------------------------------------------------------------- helpers ----
@@ -178,20 +198,51 @@ function shoot() {
   Sfx.shoot();
 }
 
-function unwind(amount) {
+// Being hit knocks you back a little. Without it a charging toy can stand on
+// top of you and chip you to pieces while you push uselessly into it.
+function unwind(amount, fromX = null) {
   if (player.invuln > 0 || player.down > 0) return;
   player.wind -= amount;
   player.invuln = 0.9;
   shake = 0.18;
   Sfx.hurt();
-  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; }
+  if (fromX !== null) {
+    const away = cx(player) < fromX ? -1 : 1;
+    player.x += away * 6;
+    player.vy = Math.min(player.vy, -170);
+  }
+  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; noteCollapse(player.x); }
 }
 
-// No game over: you always come back, at the checkpoint if you reached it.
+// Quiet assist. Collapse three times in the same spot and the game starts
+// helping, without announcing it: a fall into a gap puts you back on the lip
+// instead of costing you a life. Holding the jump button gives a fixed hopping
+// rhythm, and if that rhythm lands inside a gap it does so every single time -
+// a player who does not realise they should let go is otherwise stuck forever.
+function noteCollapse(x) {
+  if (trouble.x !== null && Math.abs(x - trouble.x) < 150) trouble.n++;
+  else { trouble.x = x; trouble.n = 1; }
+  if (trouble.n >= 3) trouble.assist = true;
+}
+
+// The last solid ground before wherever you fell off.
+function ledgeBefore(x) {
+  let c = Math.floor(x / TILE);
+  for (let i = 0; i < 40 && c > 0; i++, c--) {
+    if (tileAt(c, 15) === '#') return { x: c * TILE + 2, y: 15 * TILE - player.h };
+  }
+  return null;
+}
+
+// No game over: you always come back, at the last checkpoint you touched.
+// The world keeps whatever state it had - toys you stopped stay stopped, and
+// the spread gun you earned stays yours. Dying undoes nothing either way.
 function respawn() {
-  const s = spawn.checked ? { x: spawn.check.x + 2, y: spawn.check.y + TILE - 6 } : spawn.start;
-  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: 100, invuln: 1.2, down: 0, spread: 0 });
+  const c = spawn.at >= 0 ? spawn.checks[spawn.at] : null;
+  const s = c ? { x: c.flagX + 2, y: 15 * TILE - player.h } : spawn.start;
+  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: 100, invuln: 1.2, down: 0 });
   ebullets.length = 0;
+  grace = GRACE;
 }
 
 // --------------------------------------------------------------- update ----
@@ -199,6 +250,7 @@ function update(dt) {
   if (state !== 'play') return;
   stats.time += dt;
   if (shake > 0) shake -= dt;
+  if (grace > 0) grace -= dt;
 
   // ---- player ----
   if (player.down > 0) {
@@ -223,12 +275,22 @@ function update(dt) {
     if (player.invuln > 0) player.invuln -= dt;
   }
 
-  player.vy += GRAV * dt;
+  player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
   moveBody(player, dt);
 
   if (player.y > WORLD_H + 20 && player.down <= 0) {
-    player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; Sfx.hurt();
+    const ledge = trouble.assist ? ledgeBefore(player.x) : null;
+    if (ledge) {
+      // being helped: step back onto the edge, keep your key, say nothing
+      Object.assign(player, { x: ledge.x, y: ledge.y, vx: 0, vy: 0, invuln: 0.6 });
+    } else {
+      noteCollapse(player.x);
+      player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; Sfx.hurt();
+    }
   }
+
+  // once you are well past the trouble, stop helping
+  if (trouble.x !== null && player.x > trouble.x + 400) trouble = { x: null, n: 0, assist: false };
 
   // tacks
   if (player.down <= 0) {
@@ -236,25 +298,34 @@ function update(dt) {
     if (tileAt(c, r) === '^') unwind(25);
   }
 
-  // checkpoint
-  if (!spawn.checked && spawn.check && hit(player, spawn.check)) { spawn.checked = true; Sfx.rescue(); }
+  // checkpoints (several, each one before a gap)
+  for (let i = 0; i < spawn.checks.length; i++) {
+    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; Sfx.checkpoint(); }
+  }
 
   // the exit
-  if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) { state = 'clear'; Sfx.rescue(); }
+  if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
+    state = 'clear'; Sfx.rescue();
+    if (againBtn) againBtn.style.display = 'block';
+  }
 
   // ---- enemies ----
   for (const e of enemies) {
     if (!e.alive) continue;
+    // Toys wake only when they are on screen, so nothing is already running at
+    // you when you arrive, and nothing is fighting you out of sight.
+    if (e.x + e.w < cam.x - 40 || e.x > cam.x + W + 40) continue;
     if (e.hurt > 0) e.hurt -= dt;
     e.t += dt;
     const dx = cx(player) - cx(e), dy = cy(player) - cy(e);
-    const sees = player.down <= 0 && Math.abs(dx) < 300 && Math.abs(dy) < 90 &&
+    const sees = player.down <= 0 && grace <= 0 && Math.abs(dx) < FIRE_RANGE && Math.abs(dy) < 90 &&
                  clearShot(cx(e), cy(e), cx(player), cy(player));
 
     if (e.kind === 's') {
       // jack-in-the-box: hides (and is safe) until you get close, pops up and fires
       if (e.state === 'hide') {
-        if (sees && Math.abs(dx) < 220) { e.state = 'rise'; e.t = 0; Sfx.pop(); }
+        // stay shut long enough for the player to see it is shut, and safe
+        if (e.t > 1.6 && sees && Math.abs(dx) < 220) { e.state = 'rise'; e.t = 0; Sfx.pop(); }
       } else if (e.state === 'rise') {
         if (e.t > 0.35) { e.state = 'up'; e.t = 0; e.cool = 0.25; }
       } else if (e.state === 'up') {
@@ -302,15 +373,15 @@ function update(dt) {
 
   for (const b of ebullets) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (player.down <= 0 && hit(b, player)) { b.life = 0; unwind(25); }
+    if (player.down <= 0 && hit(b, player)) { b.life = 0; unwind(25, b.x); }
     if (blocksShot(b.x, b.y)) b.life = 0;
   }
   ebullets = ebullets.filter(b => b.life > 0);
 
   // ---- touching things ----
   if (player.down <= 0) {
-    for (const e of enemies) if (e.alive && !(e.kind === 's' && e.state === 'hide') && hit(player, e)) unwind(25);
-    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + 50); Sfx.rescue(); }
+    for (const e of enemies) if (e.alive && !(e.kind === 's' && e.state === 'hide') && hit(player, e)) unwind(25, cx(e));
+    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + 50); Sfx.key(); }
     for (const t of rescues) if (!t.freed && hit(player, t)) { t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue(); }
   }
 
@@ -361,11 +432,12 @@ function draw() {
   ctx.save();
   ctx.translate(-Math.round(cam.x) + sx, sy);
 
+  drawLamplight();
   drawTiles();
   for (const p of pickups) if (!p.taken) drawKey(p);
   for (const t of rescues) drawRescue(t);
   if (spawn.goal) drawToyBox(spawn.goal);
-  if (spawn.check) drawFlag(spawn.check, spawn.checked);
+  spawn.checks.forEach((c, i) => drawFlag(c, i <= spawn.at));
   for (const e of enemies) if (e.alive) drawEnemy(e);
 
   ctx.fillStyle = '#ffd36e';
@@ -379,10 +451,14 @@ function draw() {
 }
 
 // Bedroom: striped wallpaper, a skirting board, a soft pool of lamplight.
+// Both gradients are built once - rebuilding them 60 times a second is waste.
+let wallGrad = null, lampGrad = null;
 function drawRoom() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#2d3550'); g.addColorStop(1, '#4a4360');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!wallGrad) {
+    wallGrad = ctx.createLinearGradient(0, 0, 0, H);
+    wallGrad.addColorStop(0, '#2d3550'); wallGrad.addColorStop(1, '#4a4360');
+  }
+  ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, H);
 
   ctx.save();
   ctx.globalAlpha = 0.10; ctx.fillStyle = '#ffffff';
@@ -390,14 +466,27 @@ function drawRoom() {
   for (let x = off - 64; x < W + 64; x += 64) ctx.fillRect(x, 0, 26, H);
   ctx.restore();
 
-  // lamplight
-  const lg = ctx.createRadialGradient(W * 0.72, 40, 10, W * 0.72, 40, 300);
-  lg.addColorStop(0, 'rgba(255,214,140,0.20)'); lg.addColorStop(1, 'rgba(255,214,140,0)');
-  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
-
-  // skirting board behind everything
+  // Skirting board, sitting on the floor line where a skirting board belongs.
+  // It scrolls with the room at the same rate as the wallpaper behind it.
   ctx.fillStyle = '#5b5270';
-  ctx.fillRect(0, ROWS * TILE - cam.x * 0 - 110, W, 14);
+  ctx.fillRect(0, 15 * TILE - 13, W, 13);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(0, 15 * TILE - 13, W, 2);
+}
+
+// The lamp hangs over one end of the room, so its pool of light has to stay
+// put in the world rather than following the camera about.
+function drawLamplight() {
+  const LAMP_X = 34 * TILE;
+  if (!lampGrad) {
+    lampGrad = ctx.createRadialGradient(0, 40, 10, 0, 40, 320);
+    lampGrad.addColorStop(0, 'rgba(255,214,140,0.20)'); lampGrad.addColorStop(1, 'rgba(255,214,140,0)');
+  }
+  ctx.save();
+  ctx.translate(LAMP_X, 0);
+  ctx.fillStyle = lampGrad;
+  ctx.fillRect(-340, 0, 680, H);
+  ctx.restore();
 }
 
 function drawTiles() {
@@ -432,7 +521,7 @@ function tin(x, y, w, h, body, dark, light) {
 function drawPlayer() {
   const p = player;
   if (p.down > 0) {                                   // slumped over, key run down
-    ctx.fillStyle = '#3f6f52'; ctx.fillRect(p.x - 5, p.y + p.h - 9, p.w + 10, 9);
+    ctx.fillStyle = '#8e2a1f'; ctx.fillRect(p.x - 5, p.y + p.h - 9, p.w + 10, 9);
     ctx.fillStyle = '#c9a227'; ctx.fillRect(p.x + p.w, p.y + p.h - 7, 5, 5);
     return;
   }
@@ -449,8 +538,11 @@ function drawPlayer() {
   ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.moveTo(0, -4); ctx.lineTo(0, 4); ctx.stroke();
   ctx.restore();
 
-  tin(x, y + 6, p.w, 14, '#4e8c63', '#2f5d41', '#7fc292');   // tunic
-  ctx.fillStyle = '#c0533f';                                  // sash
+  // Red tunic, not green: a green toy soldier is one cue away from the plastic
+  // army men this game is deliberately nothing to do with. Classic tin soldiers
+  // are red anyway.
+  tin(x, y + 6, p.w, 14, '#c0392b', '#8e2a1f', '#e8705f');    // tunic
+  ctx.fillStyle = '#e3c04a';                                  // brass sash
   ctx.fillRect(x, y + 11, p.w, 3);
   tin(x + 2, y, p.w - 4, 7, '#e0b48b', '#b88a62', '#f2d3b4');  // face
   ctx.fillStyle = '#243247';                                   // cap
@@ -459,7 +551,7 @@ function drawPlayer() {
   ctx.fillStyle = '#1b2430';                                   // eye
   ctx.fillRect(p.facing > 0 ? x + p.w - 6 : x + 3, y + 2, 2, 2);
   // legs
-  ctx.fillStyle = '#2f5d41';
+  ctx.fillStyle = '#2b3a5c';
   const step = p.onGround && Math.abs(p.vx) > 1 ? Math.sin(stats.time * 14) * 3 : 0;
   ctx.fillRect(x + 2, y + 20, 4, 6 - Math.abs(step));
   ctx.fillRect(x + p.w - 6, y + 20, 4, 6 - Math.abs(step * -1));
@@ -527,18 +619,30 @@ function drawKey(p) {
   ctx.stroke();
 }
 
+// A little toy whose spring has run down. Wind its key and it gets back up and
+// hands over the spread gun. (Deliberately a clockwork idea rather than a
+// tied-up prisoner, which is someone else's.)
 function drawRescue(t) {
   const x = Math.round(t.x), y = Math.round(t.y);
-  if (t.freed) {
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = '#c8a05e'; ctx.fillRect(x + 2, y + 16, 12, 6);
-    ctx.globalAlpha = 1; return;
-  }
-  ctx.fillStyle = '#c8a05e'; ctx.fillRect(x, y + 4, 16, 16);            // little bear
-  ctx.beginPath(); ctx.arc(x + 4, y + 4, 3, 0, 7); ctx.arc(x + 12, y + 4, 3, 0, 7); ctx.fill();
-  ctx.fillStyle = '#2b2733'; ctx.fillRect(x + 4, y + 9, 2, 2); ctx.fillRect(x + 10, y + 9, 2, 2);
-  ctx.strokeStyle = '#e9e4d4'; ctx.lineWidth = 2;                        // the string
-  ctx.beginPath(); ctx.moveTo(x - 2, y + 12); ctx.lineTo(x + 18, y + 12); ctx.stroke();
+  const up = t.freed;
+  const bodyY = up ? y + 4 : y + 12;
+  const h = up ? 16 : 8;
+
+  ctx.fillStyle = up ? '#c8a05e' : '#9c7c48';
+  ctx.fillRect(x, bodyY, 16, h);
+  ctx.beginPath();
+  ctx.arc(x + 4, bodyY, 3, 0, 7); ctx.arc(x + 12, bodyY, 3, 0, 7); ctx.fill();   // ears
+  ctx.fillStyle = '#2b2733';
+  if (up) { ctx.fillRect(x + 4, y + 9, 2, 2); ctx.fillRect(x + 10, y + 9, 2, 2); }
+  else { ctx.fillRect(x + 4, bodyY + 3, 3, 1); ctx.fillRect(x + 10, bodyY + 3, 3, 1); }  // eyes shut
+
+  // its key, turning once it is wound
+  ctx.save();
+  ctx.translate(x + 18, bodyY + 4);
+  if (up) ctx.rotate(stats.time * 5);
+  ctx.strokeStyle = up ? '#e3c04a' : '#8d7a46'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.moveTo(0, -3); ctx.lineTo(0, 3); ctx.stroke();
+  ctx.restore();
 }
 
 function drawToyBox(g) {
@@ -550,10 +654,12 @@ function drawToyBox(g) {
   ctx.textAlign = 'left';
 }
 
+// A tall pencil standing on the floor, with a flag of paper on it.
 function drawFlag(c, on) {
-  ctx.fillStyle = '#9aa3b0'; ctx.fillRect(c.x + 8, c.y + 4, 2, TILE * 2 - 4);
+  const x = c.flagX + 8, base = 15 * TILE;
+  ctx.fillStyle = '#9aa3b0'; ctx.fillRect(x, base - 54, 3, 54);
   ctx.fillStyle = on ? '#4cd38a' : '#6b7280';
-  ctx.beginPath(); ctx.moveTo(c.x + 10, c.y + 4); ctx.lineTo(c.x + 22, c.y + 9); ctx.lineTo(c.x + 10, c.y + 14); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + 3, base - 54); ctx.lineTo(x + 20, base - 48); ctx.lineTo(x + 3, base - 42); ctx.closePath(); ctx.fill();
 }
 
 function drawHud() {
@@ -565,15 +671,40 @@ function drawHud() {
     const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
     ctx.fillText(`toys stopped ${stats.kills}   rescued ${stats.rescued}   accuracy ${acc}%`, W / 2, H / 2 + 4);
     ctx.fillText(`time ${stats.time.toFixed(1)}s   collapses ${stats.deaths}`, W / 2, H / 2 + 24);
-    ctx.fillText('press R to play again', W / 2, H / 2 + 50);
     ctx.textAlign = 'left';
   }
+  paintHud();
+}
+
+// The HUD is real DOM. Rebuilding it from a string every frame forces a layout
+// 60 times a second and restarts the wind bar's CSS transition on every one, so
+// the nodes are made once and only touched when a value actually changes.
+let hudNodes = null;
+const hudShown = { wind: -1, rescued: -1, spread: -1 };
+function paintHud() {
   if (!hudEl) return;
-  hudEl.innerHTML =
-    `<div class="wind"><i style="width:${Math.max(0, player.wind)}%"></i></div>` +
-    `<span>${LEVEL.name}</span>` +
-    `<span>rescued ${stats.rescued}/${rescues.length}</span>` +
-    (player.spread > 0 ? `<span class="hot">spread ${player.spread.toFixed(0)}s</span>` : '');
+  if (!hudNodes) {
+    hudEl.innerHTML =
+      '<div class="wind"><i></i></div><span class="name"></span><span class="res"></span><span class="hot"></span>';
+    hudNodes = {
+      bar: hudEl.querySelector('.wind i'),
+      name: hudEl.querySelector('.name'),
+      res: hudEl.querySelector('.res'),
+      hot: hudEl.querySelector('.hot'),
+    };
+    hudNodes.name.textContent = LEVEL.name;
+  }
+  const wind = Math.max(0, Math.round(player.wind));
+  if (wind !== hudShown.wind) { hudNodes.bar.style.width = wind + '%'; hudShown.wind = wind; }
+  if (stats.rescued !== hudShown.rescued) {
+    hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;
+    hudShown.rescued = stats.rescued;
+  }
+  const spread = player.spread > 0 ? Math.ceil(player.spread) : 0;
+  if (spread !== hudShown.spread) {
+    hudNodes.hot.textContent = spread ? `spread ${spread}s` : '';
+    hudShown.spread = spread;
+  }
 }
 
 // ----------------------------------------------------------------- loop ----
@@ -586,7 +717,10 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
+// Play again: a real button, because a keyboard shortcut is no use on a phone.
+const againBtn = document.getElementById('again-btn');
 addEventListener('keydown', e => { if (e.code === 'KeyR' && state === 'clear') reset(); });
+if (againBtn) againBtn.addEventListener('click', () => { if (state === 'clear') reset(); });
 
 // Splash: the first tap is what lets the browser play sound at all.
 const splash = document.getElementById('splash');
@@ -604,7 +738,7 @@ if (muteBtn) {
   muteBtn.textContent = Sfx.muted ? '🔇' : '🔊';
   muteBtn.addEventListener('click', () => {
     Sfx.muted = !Sfx.muted;
-    localStorage.setItem('ts-muted', Sfx.muted ? '1' : '0');
+    try { localStorage.setItem('ts-muted', Sfx.muted ? '1' : '0'); } catch (e) { /* storage blocked */ }
     muteBtn.textContent = Sfx.muted ? '🔇' : '🔊';
   });
 }

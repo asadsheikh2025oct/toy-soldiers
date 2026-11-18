@@ -23,12 +23,21 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none; }
 .touch.right { right: 14px; align-items: flex-end; }
 .pad { width: 88px; height: 88px; border-radius: 50%; font-size: 2rem; color: #fff;
   border: 2px solid rgba(255,255,255,0.45); background: rgba(10,12,40,0.45);
-  display: flex; align-items: center; justify-content: center; user-select: none; }
+  display: flex; align-items: center; justify-content: center; user-select: none;
+  /* stop the browser treating a thumb drag on a button as a scroll or a tap flash */
+  touch-action: none; -webkit-tap-highlight-color: transparent; }
 .pad.jump { width: 104px; height: 104px; border-color: #ffd36e; }
 .pad.fire { border-color: #ff8a6e; }
 .pad:active, .pad.down { background: rgba(255,255,255,0.35); }
 @media (pointer: coarse) { .touch { display: flex; } }
 @media (max-height: 400px) { .pad { width: 76px; height: 76px; } .pad.jump { width: 92px; height: 92px; } }
+
+/* Play again, on the clear screen. A keyboard shortcut is no use on a phone. */
+.again { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22%;
+  padding: 12px 26px; border-radius: 24px; font-size: 1rem; font-weight: 600;
+  border: 2px solid #ffd36e; background: rgba(10,12,40,0.75); color: #ffd36e;
+  touch-action: none; -webkit-tap-highlight-color: transparent; }
+.again:active { background: rgba(255,211,110,0.25); }
 
 /* ===== Splash ===== */
 .splash { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px;

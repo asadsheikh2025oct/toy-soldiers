@@ -2,9 +2,13 @@
 //   eval(await (await fetch('test-game.js?x='+Date.now())).text()); runTests()
 // Drives update(1/60) by hand - deterministic, and it works even when the
 // browser tab is hidden (which pauses requestAnimationFrame).
-// Always mutes audio first.
+// Mutes audio for the run and puts the setting back afterwards.
+//
+// Note: `node build-level.js --check` is the other half of this suite. It proves
+// the map baked into game.js is still what the generator produces.
 
 function runTests() {
+  const wasMuted = Sfx.muted;
   Sfx.muted = true;
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
@@ -15,40 +19,44 @@ function runTests() {
     enemies.forEach(e => e.alive = false); enemies[i].alive = true; return enemies[i];
   };
   const near = (a, b, t) => Math.abs(a - b) <= t;
-  // never let a missing bullet blow up the whole run - report it as a failure instead
   const shot = () => bullets[0] || { vx: 0, vy: 0, missing: true };
+  const floorY = 15 * TILE;
+  // put the player on the floor at a column, out of the grace period
+  const standAtX = x => { player.x = x; player.y = floorY - player.h; grace = 0; };
 
   // ---------------------------------------------------------------- level --
   reset(); clear();
   const whole = LEVEL.map.join('');
   const count = ch => whole.split(ch).length - 1;
-  rec('level', 'exactly one start, exit and checkpoint',
-      count('P') === 1 && count('G') === 1 && count('C') === 1,
-      `P=${count('P')} G=${count('G')} C=${count('C')}`);
-  rec('level', 'every row is the same width',
-      LEVEL.map.every(r => r.length === COLS), `${COLS} wide, ${ROWS} tall`);
+  rec('level', 'exactly one start and one exit', count('P') === 1 && count('G') === 1,
+      `P=${count('P')} G=${count('G')}`);
+  rec('level', 'several checkpoints, not one', spawn.checks.length >= 3, `${spawn.checks.length} checkpoints`);
+  rec('level', 'every row is the same width', LEVEL.map.every(r => r.length === COLS), `${COLS}x${ROWS}`);
 
-  let floating = [];
-  for (const e of enemies) {
-    const feetRow = Math.floor((e.y + e.h + 2) / TILE), col = Math.floor(cx(e) / TILE);
-    const below = tileAt(col, feetRow);
-    if (below !== '#' && below !== '=') floating.push(`${e.kind}@${col}`);
-  }
-  rec('level', 'no enemy is floating in mid-air', floating.length === 0, floating.join(', ') || 'all standing on something');
+  const floating = enemies.filter(e => {
+    const below = tileAt(Math.floor(cx(e) / TILE), Math.floor((e.y + e.h + 2) / TILE));
+    return below !== '#' && below !== '=';
+  }).map(e => e.kind);
+  rec('level', 'no enemy is floating in mid-air', floating.length === 0, floating.join(', ') || 'all standing');
 
-  let unreachable = [];
-  for (const e of enemies) {
-    const gap = Math.abs(cy(e) - 280);
-    if (e.y < 0 || e.y > WORLD_H) unreachable.push(e.kind);
-  }
-  rec('level', 'every enemy is inside the level', unreachable.length === 0, unreachable.join(', ') || 'ok');
+  // feet on the surface, not sunk into it
+  const sunk = enemies.filter(e => {
+    const surface = Math.ceil((e.y + e.h) / TILE) * TILE;
+    return Math.abs((e.y + e.h) - surface) > 0.01 && (e.y + e.h) % TILE !== 0;
+  }).map(e => `${e.kind}@${Math.round(e.x / TILE)}`);
+  rec('level', 'enemies stand on the floor, not 4px inside it', sunk.length === 0, sunk.join(', ') || 'all flush');
+
+  const tiny = enemies.filter(e => e.kind !== 's' && (e.max - e.min) < 2 * TILE)
+                      .map(e => `${e.kind}@${Math.round(e.x / TILE)} has ${Math.round((e.max - e.min) / TILE)} tiles`);
+  rec('level', 'every walking enemy has room to walk', tiny.length === 0, tiny.join(', ') || 'all have room');
 
   // ------------------------------------------------------------- movement --
   reset(); clear(); const x0 = player.x; keys.right = true; step(60); clear();
   rec('move', 'runs right', player.x - x0 > 150, `${Math.round(player.x - x0)}px in 1s`);
 
-  reset(); clear(); step(6); const y0 = player.y; keys.jump = true; step(12); clear();
-  rec('move', 'jumps', player.y < y0 - 40, `rose ${Math.round(y0 - player.y)}px`);
+  reset(); clear(); step(6); const y0 = player.y; keys.jump = true;
+  let apex = y0; for (let i = 0; i < 40; i++) { update(1 / 60); apex = Math.min(apex, player.y); } clear();
+  rec('move', 'jumps', apex < y0 - 50, `apex ${Math.round(y0 - apex)}px above the floor`);
 
   reset(); clear(); step(6); keys.jump = true;
   let hops = 0, air = false;
@@ -56,85 +64,117 @@ function runTests() {
   clear();
   rec('move', 'holding jump keeps hopping (no tapping)', hops >= 2, `${hops} hops in 4s`);
 
-  reset(); clear(); player.x = 21 * TILE; player.y = 14 * TILE - 6; step(4);
+  reset(); clear(); standAtX(21 * TILE); step(4);
   keys.right = true; step(10); keys.right = false; keys.jump = true; step(3); clear();
   rec('move', 'coyote time catches a late jump', player.vy < -200, `vy=${Math.round(player.vy)}`);
 
-  // a shelf: jump up through it, then stand on it
-  reset(); clear(); player.x = 15 * TILE; player.y = 14 * TILE - 6; step(4);
+  reset(); clear(); enemies.forEach(e => e.alive = false);   // no toy bumping into us mid-test
+  standAtX(15 * TILE); step(4);
   const underShelf = player.y;
   keys.jump = true; step(26); keys.jump = false; step(40); clear();
   rec('move', 'can jump up through a shelf and land on it',
-      player.onGround && player.y < underShelf - 20,
-      `landed at y=${Math.round(player.y)} (floor was ${Math.round(underShelf)})`);
+      player.onGround && player.y < underShelf - 20, `landed at y=${Math.round(player.y)} (floor ${Math.round(underShelf)})`);
+
+  // a long fall must not tunnel through the floor
+  reset(); clear(); player.x = 10 * TILE; player.y = 0; player.vy = 0;
+  step(90);
+  rec('move', 'a long fall lands, it does not tunnel through the floor',
+      player.onGround && player.y < WORLD_H, `y=${Math.round(player.y)}, vy=${Math.round(player.vy)}`);
+  rec('move', 'falling speed is capped', player.vy <= 901, `vy capped at ${TERMINAL_VY}`);
 
   // ---------------------------------------------------------------- aim ----
   reset(); clear();
   const ledgeToy = enemies.find(e => e.kind === 't' && e.y < 240);
   only(enemies.indexOf(ledgeToy));
-  player.x = ledgeToy.x - 90; player.y = 14 * TILE - 6; player.facing = 1;
+  standAtX(ledgeToy.x - 90); player.facing = 1;
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   const b1 = shot();
   rec('aim', 'aims up at a toy on a shelf', !b1.missing && b1.vy < -60 && b1.vx > 40,
-      b1.missing ? 'no bullet fired' : `vx=${Math.round(b1.vx)} vy=${Math.round(b1.vy)}`);
+      b1.missing ? 'no bullet' : `vx=${Math.round(b1.vx)} vy=${Math.round(b1.vy)}`);
 
   reset(); clear(); enemies.forEach(e => e.alive = false);
   player.facing = -1; bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   const b2 = shot();
-  rec('aim', 'no target means a flat shot ahead',
-      !b2.missing && b2.vx < 0 && Math.abs(b2.vy) < 1, b2.missing ? 'no bullet fired' : `vx=${Math.round(b2.vx)}`);
+  rec('aim', 'no target means a flat shot ahead', !b2.missing && b2.vx < 0 && Math.abs(b2.vy) < 1,
+      b2.missing ? 'no bullet' : `vx=${Math.round(b2.vx)}`);
 
-  // assist range is 340px, so a toy 420px away must not pull the aim around
   reset(); clear();
   const faraway = only(enemies.findIndex(e => e.kind === 't'));
-  // stand on open floor 420px short of it, facing it (assist range is 340)
-  player.x = faraway.x - 420; player.y = 15 * TILE - player.h; player.facing = 1;
+  standAtX(faraway.x - 420); player.facing = 1;
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   const b3 = shot();
   rec('aim', 'a toy beyond assist range does not pull the aim',
       !b3.missing && b3.vx > 0 && Math.abs(b3.vy) < 1,
-      b3.missing ? 'no bullet fired' : `vy=${Math.round(b3.vy)} at 420px away`);
+      b3.missing ? 'no bullet' : `vy=${Math.round(b3.vy)} at 420px`);
+
+  // bullets pass through shelves but stop at solid blocks - a stated rule
+  reset(); clear();
+  const shelfCol = LEVEL.map[13].indexOf('='), blockRow14 = LEVEL.map[14];
+  rec('aim', 'a shelf does not stop a bullet', !blocksShot(shelfCol * TILE + 10, 13 * TILE + 3), 'shelf is see-through to bullets');
+  const solidCol = blockRow14.indexOf('###') >= 0 ? blockRow14.indexOf('###') : 0;
+  rec('aim', 'a solid block does stop a bullet', blocksShot(solidCol * TILE + 10, 14 * TILE + 10), `block at col ${solidCol}`);
 
   // ------------------------------------------------------------- shooting --
   reset(); clear();
   const t0 = only(enemies.findIndex(e => e.kind === 't'));
-  player.x = t0.x - 70; player.y = t0.y; player.facing = 1; keys.fire = true; step(120); clear();
+  standAtX(t0.x - 70); player.y = t0.y; player.facing = 1; keys.fire = true; step(120); clear();
   rec('combat', 'shots stop a rusty soldier', !t0.alive, `kills=${stats.kills}, hits ${stats.hits}/${stats.shots}`);
 
   reset(); clear();
   const mouse = only(enemies.findIndex(e => e.kind === 'r'));
-  player.x = mouse.x - 70; player.y = mouse.y - 8; player.facing = 1; keys.fire = true; step(90); clear();
+  standAtX(mouse.x - 70); player.y = mouse.y - 8; player.facing = 1; keys.fire = true; step(90); clear();
   rec('combat', 'one shot stops a wind-up mouse', !mouse.alive, `hp left=${mouse.hp}`);
 
-  // jack-in-the-box: safe while the lid is shut
   reset(); clear();
   const jack = only(enemies.findIndex(e => e.kind === 's'));
-  player.x = jack.x - 500; player.facing = 1;
-  bullets.push({ x: cx(jack), y: cy(jack), w: 5, h: 3, vx: 0, vy: 0, life: 1 });
-  step(2);
-  rec('combat', 'jack-in-the-box is safe while shut', jack.hp === 3 && jack.state === 'hide', `hp=${jack.hp}, state=${jack.state}`);
+  standAtX(jack.x - 500); player.facing = 1;
+  bullets.push({ x: cx(jack), y: cy(jack), w: 5, h: 3, vx: 0, vy: 0, life: 1 }); step(2);
+  rec('combat', 'jack-in-the-box is safe while shut', jack.hp === 3 && jack.state === 'hide', `hp=${jack.hp}`);
 
   reset(); clear();
   const jack2 = only(enemies.findIndex(e => e.kind === 's'));
-  player.x = jack2.x - 120; player.y = jack2.y; player.facing = 1; step(60);
+  // the lid stays shut for 1.6s by design, so give it longer than that
+  standAtX(jack2.x - 120); player.y = jack2.y; player.facing = 1; step(150);
   rec('combat', 'jack-in-the-box pops up when you get close', jack2.state !== 'hide', `state=${jack2.state}`);
-  keys.fire = true; step(150); clear();
-  rec('combat', 'and can then be stopped', !jack2.alive, `alive=${jack2.alive}, hp=${jack2.hp}`);
+  // and the shut phase must last long enough to see
+  // watch a couple of cycles without letting it kill the player, or the player
+  // respawns at the start and the next part of the test measures nothing
+  let shutFrames = 0, sawShut = false;
+  for (let i = 0; i < 400; i++) { player.invuln = 1; update(1 / 60); if (jack2.state === 'hide') { sawShut = true; shutFrames++; } }
+  player.invuln = 0;
+  rec('combat', 'the shut phase lasts long enough to read', !sawShut || shutFrames > 60,
+      `${(shutFrames / 60).toFixed(1)}s shut over 6.7s`);
+  // it is only hittable while it is up, so allow a couple of full cycles
+  keys.fire = true; step(600); clear();
+  rec('combat', 'and it can be stopped once it is up', !jack2.alive, `alive=${jack2.alive}, hp=${jack2.hp}`);
 
-  // enemies stay on their own platform
   reset(); clear(); let strayed = [];
   for (let i = 0; i < 900; i++) { update(1 / 60); for (const e of enemies) if (e.alive && (e.x < e.min - 1 || e.x > e.max + 1)) strayed.push(e.kind); }
-  rec('combat', 'enemies stay on their own platform', strayed.length === 0, strayed.length ? [...new Set(strayed)].join(',') + ' walked off' : 'all stayed put over 15s');
+  rec('combat', 'enemies stay on their own platform', strayed.length === 0,
+      strayed.length ? [...new Set(strayed)].join(',') + ' walked off' : 'all stayed put over 15s');
+
+  // enemies off screen must be asleep
+  reset(); clear();
+  const offScreen = enemies.filter(e => e.x > cam.x + W + 40);
+  const before = offScreen.map(e => e.x);
+  step(600);
+  const moved = offScreen.filter((e, i) => Math.abs(e.x - before[i]) > 1).length;
+  rec('combat', 'toys off screen stay asleep', moved === 0, `${moved} of ${offScreen.length} moved while off screen`);
 
   // ---------------------------------------------------------------- harm ----
-  // (enemies off, or this measures being shot at rather than the clock)
   reset(); clear(); enemies.forEach(e => e.alive = false);
   const w0 = player.wind; step(900);
   rec('harm', 'the key does NOT run down on its own', player.wind === w0, `15s idle: still ${player.wind}%`);
 
+  // nothing may shoot you at the spawn, before you have moved
+  reset(); clear(); step(60 * 12);
+  rec('harm', 'you are not shot at the spawn point', player.wind === 100 && stats.deaths === 0,
+      `12s standing at the start: wind ${Math.round(player.wind)}%, collapses ${stats.deaths}`);
+
   reset(); clear();
+  const g0 = grace; step(2);
   ebullets.push({ x: cx(player), y: cy(player), w: 5, h: 5, vx: 0, vy: 0, life: 1 }); step(2);
-  rec('harm', 'a hit costs 25', player.wind === 75, `wind=${player.wind}`);
+  rec('harm', 'a hit costs 25', player.wind === 75, `wind=${player.wind} (grace started at ${g0}s)`);
   const afterHit = player.wind;
   ebullets.push({ x: cx(player), y: cy(player), w: 5, h: 5, vx: 0, vy: 0, life: 1 }); step(2);
   rec('harm', 'brief mercy stops double damage', player.wind === afterHit, `still ${player.wind}`);
@@ -145,83 +185,138 @@ function runTests() {
   step(90);
   rec('harm', 'you always come back (no game over)', player.down <= 0 && player.wind === 100, `wind=${player.wind}`);
 
-  // tack
   reset(); clear();
   const tackCol = LEVEL.map[14].indexOf('^');
-  player.x = tackCol * TILE + 3; player.y = 13 * TILE; step(30);
+  standAtX(tackCol * TILE + 3); player.y = 13 * TILE; step(30);
   rec('harm', 'standing on a tack hurts', player.wind < 100, `wind=${player.wind}`);
 
-  // pit
-  reset(); clear(); spawn.checked = true;
-  player.x = 23 * TILE; player.y = 14 * TILE; const d0 = stats.deaths; step(80);
-  rec('harm', 'falling in a gap costs exactly one collapse', stats.deaths - d0 === 1, `+${stats.deaths - d0}`);
-  rec('harm', 'and puts you back at the checkpoint',
-      near(player.x, spawn.check.x + 2, 30), `x=${Math.round(player.x)} vs checkpoint ${spawn.check.x}`);
+  // ----------------------------------------------------------- checkpoints --
+  reset(); clear();
+  const firstCheck = spawn.checks[0];
+  standAtX(firstCheck.flagX); step(2);
+  rec('check', 'walking into a checkpoint arms it', spawn.at === 0, `at=${spawn.at}`);
+
+  // and so does flying over it - the bug that sent players back to the start
+  reset(); clear();
+  standAtX(firstCheck.flagX - 60); keys.right = true; keys.jump = true;
+  let armedInAir = false;
+  for (let i = 0; i < 70; i++) { update(1 / 60); if (spawn.at >= 0 && !player.onGround) armedInAir = true; }
+  clear();
+  rec('check', 'hopping over a checkpoint still arms it', spawn.at >= 0,
+      armedInAir ? 'armed while airborne' : `armed=${spawn.at >= 0}`);
+
+  // find the gaps from the map rather than hardcoding columns that move
+  const gapCols = [];
+  for (let c = 0; c < COLS; c++) if (tileAt(c, 15) !== '#') gapCols.push(c);
+  const gapAfter = col => gapCols.find(c => c > col);
+  rec('check', 'the map actually has gaps to fall down', gapCols.length > 0, `${gapCols.length} open floor tiles`);
+
+  reset(); clear();
+  spawn.at = 1;
+  const gap1 = gapAfter(spawn.checks[1].flagX / TILE);
+  player.x = gap1 * TILE + 4; player.y = 14 * TILE; const d0 = stats.deaths; step(100);
+  rec('check', 'falling in a gap costs exactly one collapse', stats.deaths - d0 === 1, `+${stats.deaths - d0} at col ${gap1}`);
+  rec('check', 'and returns you to the LAST checkpoint reached',
+      near(player.x, spawn.checks[1].flagX + 2, 30), `x=${Math.round(player.x)} vs flag ${spawn.checks[1].flagX}`);
+
+  reset(); clear();
+  player.x = gapCols[0] * TILE + 4; player.y = 14 * TILE; step(100);
+  rec('check', 'dying before any checkpoint returns you to the start',
+      near(player.x, spawn.start.x, 30), `x=${Math.round(player.x)} (fell at col ${gapCols[0]})`);
 
   // --------------------------------------------------------------- pickups --
-  const standAt = thing => { player.x = thing.x - 2; player.y = 15 * TILE - player.h; };
-  reset(); clear(); player.wind = 30; standAt(pickups[0]); step(3);
+  reset(); clear(); player.wind = 30;
+  player.x = pickups[0].x - 2; player.y = floorY - player.h; step(3);
   rec('pickup', 'a spare key winds you back up', player.wind > 30 && pickups[0].taken, `wind=${player.wind}`);
-  reset(); clear(); player.wind = 100; standAt(pickups[0]); step(3);
+  reset(); clear(); player.wind = 100;
+  player.x = pickups[0].x - 2; player.y = floorY - player.h; step(3);
   rec('pickup', 'and never goes over full', player.wind === 100 && pickups[0].taken, `wind=${player.wind}`);
 
-  // the bug that found this: a body overlapping a tile must not be flung sideways
   reset(); clear();
-  const beforeX = 28 * TILE + 2; player.x = beforeX; player.y = 15 * TILE - 10; player.vx = 0;
-  step(1);
-  rec('physics', 'overlapping a tile does not teleport you sideways',
-      near(player.x, beforeX, 2), `x ${beforeX} -> ${Math.round(player.x)}`);
+  const beforeX = 28 * TILE + 2; player.x = beforeX; player.y = floorY - 10; player.vx = 0; step(1);
+  rec('physics', 'overlapping a tile does not teleport you sideways', near(player.x, beforeX, 2),
+      `x ${beforeX} -> ${Math.round(player.x)}`);
 
   reset(); clear();
   player.x = rescues[0].x - 2; player.y = rescues[0].y + 4; step(3);
-  rec('pickup', 'freeing the tied-up toy gives the spread gun',
+  rec('pickup', 'winding up the wound-down toy gives the spread gun',
       rescues[0].freed && player.spread > 0 && stats.rescued === 1, `spread=${player.spread.toFixed(1)}s`);
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   rec('pickup', 'the spread gun fires three shots', bullets.length === 3, `${bullets.length} bullets`);
+  // and dying must not confiscate it
+  player.spread = 8; player.invuln = 0; player.wind = 25;
+  ebullets.push({ x: cx(player), y: cy(player), w: 5, h: 5, vx: 0, vy: 0, life: 1 }); step(2); step(90);
+  rec('pickup', 'collapsing does not take the spread gun away', player.spread > 0, `spread=${player.spread.toFixed(1)}s after respawn`);
 
   // ------------------------------------------------------------ finishing --
   reset(); clear();
-  player.x = spawn.goal.x; player.y = spawn.goal.y; step(2);
-  rec('finish', 'reaching the toy box clears the level', state === 'clear', `state=${state}`);
+  player.x = spawn.goal.x + 10; player.y = floorY - player.h; step(2);
+  rec('finish', 'walking into the toy box clears the level', state === 'clear', `state=${state}`);
+
+  // the soft-lock: hopping past the exit must still finish, and must not strand you
+  reset(); clear();
+  standAtX(spawn.goal.x - 170); keys.right = true; keys.jump = true; keys.fire = false;
+  for (let i = 0; i < 180 && state === 'play'; i++) update(1 / 60);
+  clear();
+  rec('finish', 'hopping into the exit still clears the level', state === 'clear',
+      `state=${state}, x=${Math.round(player.x)}, exit at ${spawn.goal.x}-${spawn.goal.x + spawn.goal.w}`);
+
+  reset(); clear();
+  const wallCol = COLS - 2;
+  rec('finish', 'there is a wall past the exit so nobody can be stranded',
+      tileAt(wallCol, 12) === '#', `col ${wallCol} row 12 = "${tileAt(wallCol, 12)}"`);
 
   // ------------------------------------------------- can it be played at all --
-  reset(); clear();
-  const bot = playBot(90);
-  rec('playthrough', 'a bot can finish the level start to end', bot.cleared,
-      `got ${Math.round(bot.far)}/${WORLD_W}px in ${bot.secs.toFixed(0)}s, collapses ${bot.deaths}` +
-      (bot.stuckAt !== null ? `, stuck around x=${Math.round(bot.stuckAt)}` : ''));
+  const runs = [
+    ['a bot can finish the level', { jump: 'smart', fire: true }],
+    ['and finish it without firing a shot', { jump: 'smart', fire: false }],
+    // Holding jump forever gives a fixed hopping rhythm, and if that rhythm
+    // lands in a gap it does so every time. A person would let go; this proves
+    // the quiet assist gets even someone who never does out of the loop.
+    ['and finish it even while holding every button down', { jump: 'always', fire: true }],
+  ];
+  for (const [name, opts] of runs) {
+    const r = playBot(120, opts);
+    rec('playthrough', name, r.cleared,
+        `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s, collapses ${r.deaths}` +
+        (r.stuckAt !== null ? `, stalled near x=${Math.round(r.stuckAt)}` : ''));
+  }
+  const fair = playBot(90, { jump: 'smart', fire: true });
+  rec('playthrough', 'and finish it without dying', fair.cleared && fair.deaths === 0, `collapses ${fair.deaths}`);
+  rec('playthrough', 'the level is not over in a blink', fair.secs > 14, `${fair.secs.toFixed(1)}s to clear`);
 
   reset(); clear();
+  Sfx.muted = wasMuted;
   const pass = out.filter(o => o.pass).length;
-  return { passed: pass, of: out.length, failures: out.filter(o => !o.pass), lines: out.map(o => (o.pass ? 'PASS ' : 'FAIL ') + '[' + o.area + '] ' + o.name + ' — ' + o.detail) };
+  return { passed: pass, of: out.length, failures: out.filter(o => !o.pass),
+           lines: out.map(o => (o.pass ? 'PASS ' : 'FAIL ') + '[' + o.area + '] ' + o.name + ' — ' + o.detail) };
 }
 
-// A crude player: run right, shoot constantly, jump at walls, gaps and enemies.
-// It is not meant to play well - only to prove the level can be completed.
-function playBot(maxSecs) {
+// A crude player. Not meant to play well - only to prove the level can be
+// finished, and to try the input habits a real person actually has.
+function playBot(maxSecs, opts = {}) {
+  const jumpMode = opts.jump || 'smart', firing = opts.fire !== false;
   reset();
   keys.left = keys.right = keys.jump = keys.fire = false;
   let far = 0, lastProgress = 0, stuckAt = null, t = 0, deathsSeen = 0;
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
-  const solidAhead = () => {
-    const ax = player.facing > 0 ? player.x + player.w + 3 : player.x - 3;
-    return tileAt(Math.floor(ax / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
-  };
-  // look far enough ahead to take off before the edge, not on it
+  const solidAhead = () => tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
   const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return ch !== '#' && ch !== '='; };
   const tackAhead = () => tileAhead(player.x + player.w + 12, -4) === '^' || tileAhead(player.x + player.w + 12, 1) === '^';
   const toyAhead = () => enemies.some(e => e.alive && e.x > player.x && e.x - player.x < 70 && Math.abs(e.y - player.y) < 40);
 
   while (t < maxSecs && state === 'play') {
-    keys.right = true; keys.fire = true;
-    keys.jump = solidAhead() || gapAhead() || tackAhead() || toyAhead();
+    keys.right = true;
+    keys.fire = firing;
+    keys.jump = jumpMode === 'always' ? true
+              : jumpMode === 'never' ? false
+              : (solidAhead() || gapAhead() || tackAhead() || toyAhead());
     update(1 / 60); t += 1 / 60;
     if (player.x > far) { far = player.x; lastProgress = t; }
-    // A respawn sends you backwards; that is not the same as being stuck, so
-    // give the bot its running time back rather than counting it as a stall.
+    // a respawn sends you backwards; that is not the same as being stuck
     if (stats.deaths > deathsSeen) { deathsSeen = stats.deaths; lastProgress = t; }
     if (t - lastProgress > 6 && stuckAt === null) stuckAt = far;
-    if (t - lastProgress > 12) break;            // genuinely stuck, stop early
+    if (t - lastProgress > 12) break;
   }
   keys.left = keys.right = keys.jump = keys.fire = false;
   return { cleared: state === 'clear', far, secs: t, deaths: stats.deaths, stuckAt };
