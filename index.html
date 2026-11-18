@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Toy Soldiers — grey-box</title>
+<title>Toy Soldiers</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="stage">
     <canvas id="game" width="640" height="360"></canvas>
 
-    <!-- Same control convention as GrassHopper: arrows left, actions right -->
+    <div id="hud" class="hud"></div>
+    <button id="mute-btn" class="icon" title="Sound">🔊</button>
+
+    <!-- Arrows left, actions right: the layout players expect from a controller -->
     <div class="touch left">
       <button class="pad" data-key="left">◀</button>
       <button class="pad" data-key="right">▶</button>
@@ -20,8 +23,10 @@
       <button class="pad jump" data-key="jump">▲</button>
     </div>
 
-    <div id="readout" class="readout"></div>
-    <button id="reset-btn" class="reset">Reset</button>
+    <div id="splash" class="splash">
+      <h1>TOY SOLDIERS</h1>
+      <p>Tap to start</p>
+    </div>
   </div>
 <script src="game.js"></script>
 </body>
