@@ -3,6 +3,17 @@
 Written 18 November 2026, after Fahad played level 1 and said it needs a lot of
 work on animation, gameplay and sound. He is right. This is the plan to fix it.
 
+**Decisions taken 7 December 2026** (see section 5 for what each one was weighed
+against):
+
+| | |
+|---|---|
+| **Art direction** | Code-drawn still. **One character taken to a high bar first** — the tin soldier alone — for Fahad to approve or redirect before the style is applied to the other nine. |
+| **Order** | **Soldier first**, then game feel, then the rest of the animation, then sound. Changed from the original "feel first" because a toy coming apart into tin and springs *is* character art, and drawing it before the style settles means drawing it twice. |
+| **Hit-stagger** | **Yes**, and built behind a toggle so both versions can be played back to back and judged by feel. |
+| **Score and rank** | **Yes** — accuracy, toys stopped, toys rescued, time and collapses, into a score and a letter rank. |
+| **Scope** | **Hold at one level** until sound is done, then build the rest at that standard. |
+
 ---
 
 ## 1. Where it actually stands
@@ -43,7 +54,21 @@ early, we stop having done the things that mattered most.
 
 Same way we have worked all along: one phase, then you look at it, then the next.
 
-### Phase 1 — Game feel ("juice")
+### Phase 1 — The soldier (the art gate)
+*Short, and nothing else gets touched. The point is to settle the look before
+nine more characters and a drawer full of effects are drawn in it.*
+
+- The tin soldier rebuilt as a proper set of poses: idle with the key turning,
+  a 4-pose run cycle with weight in it, jump, fall, land, shoot with recoil,
+  hurt, collapse.
+- Poses drawn once into offscreen canvases and blitted, not redrawn with canvas
+  calls every frame. (GrassHopper lesson: per-frame canvas work cost 5ms a frame.)
+- Presented on a quiet screen — no enemies, no level — so the animation is what
+  is being judged and nothing else.
+- **Fahad approves or redirects before phase 2 starts.** If the style is wrong,
+  this is the cheap moment to find out.
+
+### Phase 2 — Game feel ("juice")
 *The cheapest, most visible improvement available. Nothing here is a new system.*
 
 - **Enemy deaths**: the toy comes apart — a puff of tin dust, a spring that pings
@@ -63,15 +88,12 @@ Same way we have worked all along: one phase, then you look at it, then the next
 reviewer independently called enemy death effects "the single highest-value hour
 of polish available".
 
-### Phase 2 — Animation, done properly
-*Right now every sprite is drawn with ad-hoc canvas calls inside one function.
-That will not survive seven levels and four more enemy types.*
+### Phase 3 — The rest of the animation
+*The soldier's pose system from phase 1, applied to everything else. Right now
+every other sprite is drawn with ad-hoc canvas calls inside one function, which
+will not survive seven levels and four more enemy types.*
 
-- Build a small **pose system**: each character is a set of named poses, each pose
-  drawn once into an offscreen canvas at load and then blitted. (This is the
-  GrassHopper lesson — per-frame canvas work was what cost us 5ms a frame there.)
-- **Soldier**: idle with the key slowly turning, 4-pose run cycle, jump, fall,
-  land, shoot, hurt, collapse, and a cheer at the level end.
+- **Soldier**: a cheer at the level end.
 - **Rusty soldier**: march cycle, a wind-up before it fires, a stagger when hit.
 - **Mouse**: a visible *tell* before it charges — it winds up, then goes.
 - **Jack-in-the-box**: the lid judders before it opens.
@@ -80,7 +102,7 @@ That will not survive seven levels and four more enemy types.*
 *Why second:* it needs the pose system to exist first, and phase 1 will have
 already told us which moments deserve frames.
 
-### Phase 3 — Sound and music
+### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer
 with note-name notation, per-track bass/arp/melody/drums. That is a large head
 start; we are not starting from nothing.*
@@ -93,7 +115,7 @@ start; we are not starting from nothing.*
 - **Level-clear sting**.
 - Keep the mute button and first-tap start, both of which already work.
 
-### Phase 4 — Gameplay depth
+### Phase 5 — Gameplay depth
 *These are the design questions. Each one is yours to accept or reject — I will
 bring them back with a recommendation rather than deciding.*
 
@@ -111,7 +133,7 @@ bring them back with a recommendation rather than deciding.*
 - Possibly **one gated moment** per level: something that only opens when the
   thing guarding it stops.
 
-### Phase 5 — The world
+### Phase 6 — The world
 - **Parallax layers**: wallpaper, then furniture legs and skirting, then the play
   layer, then a blurred foreground (pre-rendered, never a per-frame blur — that
   cost GrassHopper 5ms a frame).
@@ -120,7 +142,7 @@ bring them back with a recommendation rather than deciding.*
 - **Set-pieces** instead of evenly spread enemies: a squad behind a barricade of
   blocks, a mouse nest, the jack guarding the last gap.
 
-### Phase 6 — Platform and housekeeping
+### Phase 7 — Platform and housekeeping
 *Last, because none of it changes how the game feels.*
 
 - PWA: manifest, service worker, offline, cache version bumped every release.
@@ -134,41 +156,58 @@ bring them back with a recommendation rather than deciding.*
 
 ## 4. Roughly what this costs
 
-Phases 1 and 3 are where the perceived quality jumps. Phase 2 is the biggest
-single chunk of work. Phases 4–6 are smaller but phase 4 needs your decisions.
+Phases 2 and 4 are where the perceived quality jumps. Phase 3 is the biggest
+single chunk of work. Phase 1 is deliberately small — it exists to be judged.
 
-| Phase | Size | What it changes |
-|---|---|---|
-| 1 — Game feel | Small | Every second of play |
-| 2 — Animation | Large | How the game looks in motion |
-| 3 — Sound and music | Medium | How it feels to be in the room |
-| 4 — Gameplay depth | Medium | Whether it is worth replaying |
-| 5 — The world | Medium | Whether it looks like a place |
-| 6 — Platform | Small | Nothing visible; needed before release |
+| Phase | Size | What it changes | Gate |
+|---|---|---|---|
+| 1 — The soldier | Small | Settles the look | **Fahad approves before phase 2** |
+| 2 — Game feel | Small | Every second of play | |
+| 3 — The rest of the animation | Large | How the game looks in motion | |
+| 4 — Sound and music | Medium | How it feels to be in the room | **Decide on more levels after this** |
+| 5 — Gameplay depth | Medium | Whether it is worth replaying | |
+| 6 — The world | Medium | Whether it looks like a place | |
+| 7 — Platform | Small | Nothing visible; needed before release | |
 
 ---
 
-## 5. What I need from you
+## 5. The five decisions, and what they were weighed against
 
-1. **Does this order sound right?** My strong recommendation is feel first,
-   animation second, sound third — but if the silence bothers you most, sound can
-   come first and the order below it still works.
+Settled 7 December 2026. Recorded with the alternatives, so a later change of
+mind is an informed one rather than a rediscovery.
 
-2. **The art direction.** Everything is drawn in code, which we settled, but
-   within that there is a real choice:
-   - **(a) Refine what is there** — the same flat, bold shapes, but properly
-     animated. Fastest, and consistent with what you have seen.
-   - **(b) Go richer** — more detail per character, shading, outlines, more frames.
-     Slower, and the look changes.
-   - **(c) Let me build one character to a high bar first** so you can judge it
-     before I apply it to everything. *This is what I would do.*
+**1. Art direction — one character to a high bar first.**
+The alternatives were refining the flat shapes already there (fastest, but
+"well-animated simple shapes" may still read as a prototype) and going richer
+everywhere (if the direction is wrong, we find out after ten characters are
+drawn). Taking the soldier alone means the cheap moment to change course comes
+before the expensive work, not after it.
 
-3. **Hit-stagger: yes or no?** It is the one change that makes the gun matter, and
-   it will also make the game harder.
+**2. Order — soldier, then feel, then the rest of the animation, then sound.**
+Originally feel-first, because the juice needs no art decision. Changed once the
+art gate was agreed: the biggest single item in the feel work is a toy coming
+apart into tin and springs, and that is character art. Doing it first means
+doing it twice.
 
-4. **Score and rank at the end of a level?** You asked for the arcade feel early
-   on, and this is the piece that delivers it.
+**3. Hit-stagger — yes, behind a toggle.**
+It is the cheapest fix for the gun being free to ignore, and it makes the game
+harder. Since both of those are matters of feel rather than argument, it ships
+switchable so both versions can be played back to back.
 
-5. **Still one level?** I would keep it at one until the end of phase 3, then
-   decide. Building levels 2–7 before the bar is set is the mistake that cost us
-   days on the last game.
+**4. Score and rank — yes.**
+Accuracy, toys stopped, toys rescued, time and collapses, into a score and a
+letter rank. The arcade feel was one of the three things wanted from Metal Slug
+at the start, and this is the piece that delivers it.
+
+**5. Scope — hold at one level until sound is done.**
+Building levels 2–7 before the bar is set means building them twice. This is the
+mistake that cost days on GrassHopper, when the theme was decided after the
+mechanics and every asset and level had to be redone.
+
+---
+
+## 6. Where this picks up
+
+Phase 1 is unblocked and needs nothing further. The one thing it ends with is a
+decision: the soldier, animated and on screen on his own, for Fahad to approve
+or send back before anything else is drawn in that style.
