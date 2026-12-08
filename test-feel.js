@@ -47,10 +47,17 @@ function runFeelTests() {
   reset(); keysOff();
   const floorY = GROUND_ROW * TILE;
   Fx.clear();
-  // 40 frames, not 150: a shard lives 0.75-1.3s, so waiting two and a half
-  // seconds and finding nothing below the floor finds nothing at all. The
-  // count is part of the check for that reason.
-  Fx.shards(300, floorY - 40, 30, ['#ffffff'], 1);
+  // Pieces with a FIXED long life, thrown the way shards are thrown. The
+  // first version used Fx.shards, whose lifetimes are random 0.75-1.3s,
+  // and then counted how many were both alive and down at one sampled
+  // instant: a lottery that came up short 14 times in 25. The landing is
+  // the thing under test, so the lifetimes have no business being in it.
+  for (let i = 0; i < 30; i++) {
+    const a = -Math.PI * (0.32 + 0.36 * (i / 30));
+    const sp = 70 + (i % 7) * 14;
+    Fx.piece({ x: 300, y: floorY - 40, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+               w: 2, h: 2, col: '#ffffff', life: 3, land: true });
+  }
   for (let i = 0; i < 40; i++) Fx.update(1 / 60);
   const landed = Fx.count;
   const through = Fx.list.filter(p => p.y + p.h > floorY + 1);
@@ -58,12 +65,23 @@ function runFeelTests() {
       landed > 10 && through.length === 0,
       through.length ? `${through.length} of ${landed} shards ended below row ${floorY}`
                      : `${landed} shards still in play, none below row ${floorY}`);
-  for (let i = 0; i < 25; i++) Fx.update(1 / 60);
-  const resting = Fx.list.filter(p => p.y + p.h >= floorY - 1);
-  const moving = resting.filter(p => p.vy !== 0 || p.vx !== 0);
-  rec('floor', 'and it comes to rest rather than sliding for ever',
-      resting.length > 5 && moving.length === 0,
-      `${moving.length} of ${resting.length} shards on the boards are still moving`);
+  // Sampled at 1.08s, this counted however many of 30 shards with random
+  // 0.75-1.3s lifetimes happened to be both alive and down: a lottery that
+  // came up under the threshold 14 times in 25. Worse, the failure message
+  // printed only the half that passed - "0 of 5 still moving" reads as a
+  // pass, and a failure that reads like success is worse than none,
+  // because the next person decides it is a formatting quirk and stops
+  // reading failures.
+  for (let i = 0; i < 70; i++) Fx.update(1 / 60);
+  const stopped = Fx.list.filter(p => p.vx === 0 && p.vy === 0 && p.g === 0);
+  const sunk = Fx.list.filter(p => p.y + p.h > floorY + 1);
+  const why = [];
+  if (stopped.length < 28) why.push(`only ${stopped.length} of 30 shards came to rest`);
+  if (sunk.length) why.push(`${sunk.length} ended below the boards`);
+  rec('floor', 'and it comes to rest on whatever it lands on',
+      why.length === 0,
+      why.join(' and ') ||
+      `all ${stopped.length} are at a standstill, on the boards or on the shelf above them`);
 
   // ----------------------------------------------------------- the pixels ----
   // Phase 1 settled the look: square pixels, nothing resampled. An effects
@@ -89,15 +107,45 @@ function runFeelTests() {
   // The shake used to be (Math.random() - 0.5) * 4 - a fractional translate on
   // a canvas scaled up with image-rendering: pixelated, which smears every
   // pixel on the screen for as long as it runs.
-  Fx.clear(); Fx.shake(4, 0.3);
-  let frac = 0, big = 0;
-  for (let i = 0; i < 200; i++) {
+  // Sampled ACROSS FRAMES, because the shake is a function of elapsed time
+  // now. Sampling it 200 times without advancing the clock measured one
+  // instant 200 times, which an oscillation answers with sin(0) every
+  // time - a check that could only pass against the white noise it
+  // replaced.
+  Fx.clear(); Fx.shake(4, 0.3, 1, 0);
+  let frac = 0, big = 0; const trace = [];
+  for (let i = 0; i < 18; i++) {
     const o = Fx.offset();
     if (o.x % 1 || o.y % 1) frac++;
     big = Math.max(big, Math.abs(o.x), Math.abs(o.y));
+    trace.push(o.x);
+    Fx.update(1 / 60);
   }
   rec('pixels', 'the screen shake moves by whole pixels', frac === 0 && big > 0,
-      `${frac} of 200 samples were fractional, largest offset ${big}px`);
+      `${frac} of 18 frames were fractional, largest offset ${big}px`);
+
+  // It used to be R(rnd(-k,k)) per axis per frame: half of all consecutive
+  // frames flipped sign and a sampled kill went -3 +3 -1 -2 -1 +1, which
+  // on pixel art at 3x reads as the display malfunctioning. It is a damped
+  // oscillation along one axis now, so it is allowed to alternate - but on
+  // a FIXED period, and only along the axis it was hit along.
+  Fx.clear(); Fx.shake(4, 0.3, 1, 0);
+  let offAxis = 0;
+  for (let i = 0; i < 18; i++) { if (Fx.offset().y !== 0) offAxis++; Fx.update(1 / 60); }
+  rec('pixels', 'and only along the axis it was hit along', offAxis === 0,
+      `${offAxis} of 18 frames moved across the blow; trace ${trace.slice(0, 8).join(' ')}`);
+
+  // 3.12 in the first review: a bigger, SHORTER shake arriving over a
+  // longer one left t > dur, and the amplitude was amp * (t/dur). 5px
+  // asked for, 28px delivered. It could not fire with the amplitudes the
+  // game happens to use today, which is exactly why it needs a test.
+  Fx.clear();
+  Fx.shake(3, 0.30, 1, 0); Fx.update(1 / 60);
+  Fx.shake(5, 0.05, 1, 0);
+  let over = 0;
+  for (let i = 0; i < 24; i++) { over = Math.max(over, Math.abs(Fx.offset().x)); Fx.update(1 / 60); }
+  rec('pixels', 'a bigger, shorter shake never overshoots its own amplitude',
+      over <= 5, `asked for 5px, largest offset was ${over}px`);
 
   Fx.clear(); Fx.shake(6, 0.2);
   const early = Fx.shaking;
@@ -129,17 +177,65 @@ function runFeelTests() {
   rec('kill', 'and it leaves a body', !!body && body.kind === 't',
       body ? `a ${body.kind} at ${Math.round(body.x)},${Math.round(body.y)}` : 'no body');
 
-  // It goes over. A toy that dies standing up and fades on its feet is a
-  // sprite being switched off.
-  let worst = 0;
-  for (let i = 0; i < 70; i++) { update(1 / 60); if (body) worst = Math.max(worst, Math.abs(body.ang)); }
-  rec('kill', 'the body goes over rather than fading on its feet',
-      worst > Math.PI / 2 - 0.2,
-      `toppled to ${(worst * 180 / Math.PI).toFixed(0)} degrees`);
+  // It goes over, and it goes somewhere. A toy that dies standing up and
+  // fades on its feet is a sprite being switched off; the first version
+  // travelled 1.89 pixels in its whole life, which is the same thing with
+  // extra steps.
+  const from = body ? body.x : 0;
+  let air = 0;
+  for (let i = 0; i < 70 && body && !body.down; i++) { update(1 / 60); air++; }
+  rec('kill', 'the body is thrown, and it lands on its side',
+      !!body && body.down && air >= 3 && Math.abs(body.x - from) > 8,
+      body ? `${air} frames in the air, ${Math.abs(body.x - from).toFixed(1)}px of travel, down=${body.down}`
+           : 'no body');
+
+  // It rested on its STANDING box before, and was drawn rotated, so the
+  // soldier floated 5px over the boards and the mouse sank 12 into them.
+  const fallH = body ? FALLEN[body.kind].h : 0;
+  const boards = body ? Math.floor((body.y + fallH + 1) / TILE) * TILE : 0;
+  rec('kill', 'and it rests on the boards, not above or inside them',
+      !!body && body.y + fallH === boards,
+      body ? `fallen bottom at ${body.y + fallH}, boards at ${boards}` : 'no body');
 
   step(130);
   rec('kill', 'and then it is gone', corpses.length === 0,
       `${corpses.length} bodies left after 3.3s`);
+
+  // ----------------------------------------------------------- no blend ----
+  // THE BLOCKER FROM THE FIRST REVIEW. canvas anti-aliases fillRect under a
+  // rotated transform whatever imageSmoothingEnabled says, so quantising
+  // the angle to eighths of a turn did not keep the corpse on the pixel
+  // grid: 11 colours upright, 241 at 22.5 degrees, 231 of them appearing
+  // once or twice. Measured by difference against the same frame with the
+  // body taken out, so the wallpaper gradient behind it does not count.
+  reset(); keysOff();
+  const v4 = enemies.find(e => e.kind === 't');
+  player.x = v4.x - 70; player.y = v4.y; player.vx = player.vy = 0; player.invuln = 9;
+  step(20); keys.fire = true;
+  for (let i = 0; i < 300 && v4.alive; i++) update(1 / 60);
+  keysOff();
+  for (let i = 0; i < 40 && corpses.length && !corpses[0].down; i++) update(1 / 60);
+  step(25);                                  // let the debris clear
+  const game = document.getElementById('game');
+  draw();
+  const withBody = ctx.getImageData(0, 0, game.width, game.height).data;
+  const keep = corpses.slice();
+  corpses.length = 0;
+  draw();
+  const without = ctx.getImageData(0, 0, game.width, game.height).data;
+  corpses.push(...keep);
+  const cols = new Map();
+  for (let i = 0; i < withBody.length; i += 4) {
+    if (withBody[i] === without[i] && withBody[i + 1] === without[i + 1] &&
+        withBody[i + 2] === without[i + 2]) continue;
+    const hex = [withBody[i], withBody[i + 1], withBody[i + 2]]
+      .map(v => v.toString(16).padStart(2, '0')).join('');
+    cols.set(hex, (cols.get(hex) || 0) + 1);
+  }
+  const rare = [...cols.values()].filter(n => n <= 2).length;
+  rec('no blend', 'the fallen toy is drawn in flat colours, not blended ones',
+      cols.size > 0 && cols.size <= 24 && rare <= 4,
+      `${cols.size} distinct colours across its pixels, ${rare} of them appearing once or twice`);
 
   // One cog. Not none, and not a bag of them.
   reset(); keysOff();
@@ -151,6 +247,35 @@ function runFeelTests() {
   const cogs = Fx.list.filter(p => p.shape === 'cog').length;
   rec('kill', 'a toy sheds exactly one cog', cogs === 1,
       `${cogs} cogs - a toy that sheds twelve is a bag of cogs`);
+
+  // ------------------------------------------------------------ the fade ----
+  Fx.clear();
+  Fx.shards(300, 200, 24, ['#ffffff'], 1);
+  const lives = Fx.list.map(p => p.max);
+  const fades = Fx.list.map(p => p.fade);
+  rec('fade', 'the tin fades out instead of blinking out',
+      fades.every(f => f > 0 && f < 1),
+      `fade fractions ${[...new Set(fades)].join(', ')} over lives of ` +
+      `${Math.min(...lives).toFixed(2)}-${Math.max(...lives).toFixed(2)}s`);
+
+  // ------------------------------------------------------------ the hold ----
+  // The three frozen frames are the most valuable in the phase and they
+  // were being spent on 24 particles stacked in a space smaller than one
+  // tile, behind a white rectangle. The burst is run forward before the
+  // freeze starts, so the freeze shows it already out.
+  reset(); keysOff();
+  const v5 = enemies.find(e => e.kind === 't');
+  player.x = v5.x - 70; player.y = v5.y; player.vx = player.vy = 0; player.invuln = 9;
+  step(20); Fx.clear(); keys.fire = true;
+  for (let i = 0; i < 300 && v5.alive; i++) update(1 / 60);
+  keysOff();
+  const pieces = Fx.list.filter(p => p.shape !== 'flash');
+  const spanX = Math.max(...pieces.map(p => p.x)) - Math.min(...pieces.map(p => p.x));
+  const spanY = Math.max(...pieces.map(p => p.y)) - Math.min(...pieces.map(p => p.y));
+  rec('hold', 'the burst is already out when the freeze starts',
+      spanX > v5.w + 6 && spanY > v5.h - 8,
+      `debris spread ${Math.round(spanX)}x${Math.round(spanY)}px on the frame it died, ` +
+      `against a ${v5.w}x${v5.h} toy (it used to be 8x9)`);
 
   // ---------------------------------------------------------- the muzzle ----
   // phase 1's Sheet.mark exists for this. A flash at the middle of him is a
@@ -167,6 +292,30 @@ function runFeelTests() {
       !!fl && !!mk && near(fl.x, player.x + mk.x, 2) && near(fl.y, player.y + mk.y, 2),
       fl ? `flash at ${Math.round(fl.x)},${Math.round(fl.y)}, muzzle at ${Math.round(player.x + mk.x)},${Math.round(player.y + mk.y)}`
          : 'no flash was spawned');
+
+  // ----------------------------------------------------------- the spark ----
+  // b.x is the bullet's LEFT EDGE and it steps 7.6px a frame, so the spark
+  // was spawned at whatever sub-position the overlap test happened to
+  // catch - measured at 3.4px short of the tin, in the air.
+  reset(); keysOff();
+  const v6 = enemies.find(e => e.kind === 't');
+  enemies.forEach(e => { if (e !== v6) e.alive = false; });
+  player.x = v6.x - 70; player.y = v6.y; player.vx = player.vy = 0; player.invuln = 9;
+  step(30); Fx.clear(); keys.fire = true;
+  const realSpark = Fx.spark;
+  const at = [];
+  Fx.spark = (x, y, nx, ny, col, n) => { at.push({ x, y, box: { x: v6.x, y: v6.y, w: v6.w, h: v6.h } }); return realSpark(x, y, nx, ny, col, n); };
+  for (let i = 0; i < 300 && v6.alive && !at.length; i++) update(1 / 60);
+  Fx.spark = realSpark;
+  keysOff();
+  const off = at.filter(p => p.x < p.box.x || p.x > p.box.x + p.box.w ||
+                             p.y < p.box.y || p.y > p.box.y + p.box.h);
+  const miss = off.length ? Math.min(...off.map(p => Math.abs(p.x - p.box.x))) : 0;
+  rec('spark', 'the spark is struck on the tin, not in the air in front of it',
+      at.length > 0 && off.length === 0,
+      at.length ? `${at.length} hits, ${off.length} struck outside the toy` +
+                  (off.length ? `, nearest miss ${miss.toFixed(1)}px short` : '')
+                : 'nothing was hit');
 
   // ---------------------------------------------------------- the camera ----
   // Lead where you RUN, not where you face. Standing still and turning would
@@ -191,6 +340,21 @@ function runFeelTests() {
   keysOff();
   rec('camera', 'and it never shows past the ends of the room', outside === 0,
       `${outside} frames of wall outside the level over 20s of running`);
+
+  // Slow out, fast back. At a settled lead a turn used to leave the camera
+  // pointing the way you came from for 17 frames - showing 114px less of
+  // where you were now running than no lead at all would have, which is
+  // the exact failure look-ahead exists to prevent.
+  reset(); keysOff();
+  keys.right = true; step(150); keys.right = false;
+  const settled = cam.look;
+  keys.left = true;
+  let wrongWay = 0;
+  for (let i = 0; i < 60; i++) { update(1 / 60); if (cam.look > 0) wrongWay++; }
+  keysOff();
+  rec('camera', 'and it stops leading the way you came from within a few frames',
+      settled > 50 && wrongWay <= 8,
+      `${wrongWay} frames still leading right after turning left from a ${settled.toFixed(0)}px lead`);
 
   // ----------------------------------------------------------- the reset ----
   // Phase 1 lost a whole suite to art state surviving a reset. Same trap.

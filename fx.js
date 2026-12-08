@@ -33,7 +33,7 @@ const Fx = (() => {
 
   let ps = [];
   let hold = 0;                    // hit-stop remaining, in seconds
-  let sh = { t: 0, dur: 1, amp: 0 };
+  let sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1 };
 
   // The level is injected rather than imported: give it a function that says
   // whether a world pixel is solid and debris will land on the floorboards
@@ -82,6 +82,20 @@ const Fx = (() => {
     }
   }
 
+  // Boots hitting boards. The opposite physics to a toy coming apart: fast
+  // sideways, almost no lift, and it settles. Borrowing dust() for this
+  // gave a 19x6 wisp that ROSE - a puff of steam where a landing wanted
+  // displaced dust hugging the floor.
+  function scuff(x, y, n, col, power = 1) {
+    for (let i = 0; i < n; i++) {
+      const out = i % 2 ? 1 : -1;
+      piece({ x: x + out * rnd(1, 4), y: y + rnd(-1, 1),
+              vx: out * rnd(55, 120) * power, vy: rnd(-16, -2) * power,
+              g: 190, drag: 2.6, w: rnd(0, 1) < 0.4 ? 3 : 2, h: rnd(0, 1) < 0.3 ? 2 : 1,
+              col, life: rnd(0.22, 0.42), fade: 0.6 });
+    }
+  }
+
   // Tin shards: the body itself, in pieces. Heavy, spinning, and they land.
   function shards(x, y, n, cols, power = 1) {
     for (let i = 0; i < n; i++) {
@@ -91,7 +105,7 @@ const Fx = (() => {
               vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
               w: rnd(0, 1) < 0.4 ? 3 : 2, h: rnd(0, 1) < 0.45 ? 2 : 1,
               col: cols[(Math.random() * cols.length) | 0],
-              life: rnd(0.75, 1.3), spin: rnd(-14, 14), land: true });
+              life: rnd(0.75, 1.3), spin: rnd(-14, 14), land: true, fade: 0.35 });
     }
   }
 
@@ -100,12 +114,12 @@ const Fx = (() => {
   function cog(x, y, dir, col) {
     piece({ x, y, vx: rnd(40, 110) * dir, vy: rnd(-200, -130),
             w: 3, col, life: rnd(0.9, 1.4), spin: rnd(9, 16) * dir,
-            shape: 'cog', land: true });
+            shape: 'cog', land: true, fade: 0.35 });
   }
   function spring(x, y, dir, col) {
     piece({ x, y, vx: rnd(60, 150) * dir, vy: rnd(-230, -160),
             w: 5, h: 3, col, life: rnd(0.8, 1.2), spin: rnd(-20, 20),
-            shape: 'spring', land: true, bounces: 2 });
+            shape: 'spring', land: true, bounces: 2, fade: 0.35 });
   }
 
   // A bullet biting into something: a few bright pixels thrown back along the
@@ -113,7 +127,10 @@ const Fx = (() => {
   function spark(x, y, nx, ny, col = '#ffe9a8', n = 5) {
     for (let i = 0; i < n; i++) {
       const sp = rnd(60, 180);
-      piece({ x, y, vx: (-nx + rnd(-0.6, 0.6)) * sp, vy: (-ny + rnd(-0.6, 0.6)) * sp,
+      // Jittered by a pixel. Spawned at one point, all five paint the same
+      // pixel on the frame that matters most - the first one.
+      piece({ x: x + rnd(-1, 1), y: y + rnd(-1, 1),
+              vx: (-nx + rnd(-0.6, 0.6)) * sp, vy: (-ny + rnd(-0.6, 0.6)) * sp,
               g: 300, w: 1, col, life: rnd(0.07, 0.17) });
     }
   }
@@ -123,6 +140,22 @@ const Fx = (() => {
   function flash(x, y, dx, dy, col = '#ffe9a8') {
     piece({ x, y, vx: dx * 26, vy: dy * 26, g: 0, w: 3, h: 3,
             col, life: 0.05, shape: 'flash', fade: 1 });
+  }
+
+  // Run the pieces spawned since the mark forward a few frames, so a burst
+  // held by hit-stop is ALREADY out when the freeze starts. Without it the
+  // three most valuable frames in the phase show a 8x9 huddle of debris
+  // behind a white rectangle - the freeze hiding the thing it exists for.
+  function preroll(from, frames, dt = 1 / 60) {
+    for (let f = 0; f < frames; f++) {
+      for (let i = from; i < ps.length; i++) {
+        const p = ps[i];
+        if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; }
+        p.vy += p.g * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.ang += p.spin * dt;
+      }
+    }
   }
 
   // ------------------------------------------------------------ driving ----
@@ -197,24 +230,46 @@ const Fx = (() => {
     return true;
   }
 
-  // Shake with an amplitude, not a flag. A kill and a face full of tin need to
-  // feel different, and "shake > 0" could only ever say yes.
-  function shake(amp, secs) {
+  // Shake with an amplitude AND a direction. A kill and a face full of tin
+  // need to feel different, and "shake > 0" could only ever say yes.
+  //
+  // dur takes the longer of the two, not the new one: a bigger, shorter
+  // shake arriving over a longer one left t > dur, and offset() computed
+  // amp * (t/dur) - 5px asked for, 28px delivered. It could not fire with
+  // today's five call sites, whose amplitudes and durations happen to be
+  // ordered together, and it would fire the day anybody adds a short punchy
+  // one, which is exactly what a phase 3 character tell is.
+  function shake(amp, secs, dx = 0, dy = 1) {
     if (amp <= sh.amp && sh.t > 0) { sh.t = Math.max(sh.t, secs); return; }
-    sh = { t: Math.max(sh.t, secs), dur: secs, amp };
+    const d = Math.hypot(dx, dy) || 1;
+    sh = { t: Math.max(sh.t, secs), dur: Math.max(sh.t, secs), amp,
+           dx: dx / d, dy: dy / d };
   }
-  // Whole pixels only, and decaying - a shake that stops dead reads as a
-  // glitch, and a fractional one smears every pixel on the screen at 3x.
+
+  // A DAMPED OSCILLATION ALONG ONE AXIS, in whole pixels.
+  //
+  // It used to be R(rnd(-k, k)) on each axis independently, every frame:
+  // white noise. Half of all consecutive frames flipped sign, a sampled
+  // kill went -3 +3 -1 -2 -1 +1, and on pixel art at 3x a screen that jumps
+  // six pixels between frames reads as the display malfunctioning rather
+  // than as something being hit. Noise also wasted the amplitude: every
+  // shake below about 1.5px spent most of its frames rounding to zero, so
+  // the small ones were not subtle, they were absent.
+  //
+  // OMEGA is 15Hz, which at 60fps advances the phase by exactly a quarter
+  // turn a frame: the samples land on 0, +1, 0, -1 and the screen moves
+  // along the axis it was hit along, by the amplitude that was asked for.
+  const OMEGA = Math.PI * 2 * 15;
   function offset() {
     if (sh.t <= 0) return { x: 0, y: 0 };
-    const k = sh.amp * (sh.t / sh.dur);
-    return { x: R(rnd(-k, k)), y: R(rnd(-k, k)) };
+    const k = sh.amp * (sh.t / sh.dur) * Math.sin((sh.dur - sh.t) * OMEGA);
+    return { x: R(sh.dx * k), y: R(sh.dy * k) };
   }
 
-  function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0 }; }
+  function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1 }; }
 
   return {
-    dust, shards, cog, spring, spark, flash, piece,
+    dust, scuff, shards, cog, spring, spark, flash, piece, preroll,
     update, draw, clear, held, offset, shake,
     hold: holdFor,
     get count() { return ps.length; },

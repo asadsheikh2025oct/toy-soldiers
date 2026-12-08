@@ -122,7 +122,7 @@ const TERMINAL_VY = 700;
 // a tack and standing on one. The ease is deliberately slower than the
 // player: a camera that keeps up exactly is a camera nobody notices moving,
 // and one that snaps is a camera everybody notices.
-const LOOK = 60, LOOK_EASE = 2.4;
+const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 11;
 
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
@@ -239,7 +239,10 @@ function shoot() {
   // the gun through the whole recoil rather than hovering at his chest.
   const m = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
   if (m) Fx.flash(player.x + m.x, player.y + m.y, a.x, a.y);
-  Fx.shake(1, 0.05);
+  // No camera shake on the shot. One pixel for one frame is a dropped
+  // pixel, and it kept the shake live a third of the time the player held
+  // fire, so the kill's shove arrived into a camera that was already
+  // twitching. The kick the plan asked for is on the character (art.kick).
   Sfx.shoot();
 }
 
@@ -249,7 +252,8 @@ function unwind(amount, fromX = null) {
   if (player.invuln > 0 || player.down > 0) return;
   player.wind -= amount;
   player.invuln = 0.9;
-  Fx.shake(4, 0.2);
+  const knock = fromX === null ? 0 : (cx(player) < fromX ? -1 : 1);
+  Fx.shake(4, 0.2, knock, 0.35);
   Fx.hold(0.045);
   Fx.dust(cx(player), cy(player), 6, '#d6b8a2', 1.2);
   Sfx.hurt();
@@ -361,8 +365,14 @@ function update(dt) {
   if (!player.onGround) player.fellVy = Math.max(player.fellVy || 0, player.vy);
   else {
     if (wasAir && (player.fellVy || 0) > LAND_VY) {
-      Fx.dust(cx(player), player.y + player.h - 1, 5, '#cbb79c', 0.8);
-      Fx.shake(Math.min(2.5, player.fellVy / 260), 0.09);
+      // Graded, like the shake already was. Five particles for a hop off a
+      // shelf and five for a drop from the top of the room is the same
+      // ungraded impact the landing pose is still guilty of.
+      const force = Math.min(1.6, player.fellVy / 380);
+      const sole = player.y + player.h - 1;
+      Fx.scuff(player.x + 4, sole, 3 + Math.round(force * 3), '#e0d6c4', force);
+      Fx.scuff(player.x + player.w - 4, sole, 3 + Math.round(force * 3), '#e0d6c4', force);
+      Fx.shake(Math.min(2.5, player.fellVy / 260), 0.09, 0, 1);
     }
     player.fellVy = 0;
   }
@@ -507,10 +517,15 @@ function update(dt) {
       if (e.kind === 's' && e.state === 'hide') continue;      // the lid protects it
       if (hit(b, e)) {
         b.life = 0; e.hp--; e.hurt = 0.12; stats.hits++; Sfx.hitToy();
+        // On the tin, not in the air in front of it. b.x is the bullet's
+        // LEFT EDGE and it steps 7.6px a frame, so the spark landed at
+        // whatever sub-position the overlap test happened to catch.
         const d = Math.hypot(b.vx, b.vy) || 1;
-        Fx.spark(b.x, b.y, b.vx / d, b.vy / d);
+        const hx = Math.max(e.x, Math.min(e.x + e.w, b.x + b.w / 2));
+        const hy = Math.max(e.y, Math.min(e.y + e.h, b.y + b.h / 2));
+        Fx.spark(hx, hy, b.vx / d, b.vy / d);
         if (e.hp <= 0) kill(e, b.x);
-        else Fx.shake(0.8, 0.05);
+        else Fx.shake(1.4, 0.07, b.vx / d, b.vy / d);
       }
     }
     if (blocksShot(b.x, b.y)) b.life = 0;
@@ -532,20 +547,33 @@ function update(dt) {
   }
 
   // ---- what is left of the toys ----
+  // It is thrown, it falls, it lands on its side. NOTHING ROTATES: the
+  // first version quantised the angle to eighths of a turn and said that
+  // kept it on the pixel grid, which is false - only 0 and 90 degrees do,
+  // and canvas anti-aliases fillRect under a rotated transform whatever
+  // imageSmoothingEnabled says. Measured: the upright toy is 11 colours,
+  // the same toy at 22.5 degrees is 241, of which 231 appear once or
+  // twice. Three of the five frames of every death in the game were a
+  // 26x23 patch of unique blended half-tones, at the exact moment the
+  // whole phase is built around, in a game whose art gate was settled on
+  // 54 colours and square pixels.
   for (const c of corpses) {
     c.life -= dt;
     c.flash = Math.max(0, c.flash - dt);
-    c.vy += GRAV * 0.8 * dt;
+    if (c.down) continue;
+    c.vy += GRAV * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
     if (c.vy > 0 && Fx.solid(c.x + c.w / 2, c.y + c.h + 1)) {
-      c.y = Math.round(c.y); c.vy = 0; c.vx *= 0.25; c.down = true;
+      // Seat it on its FALLEN footprint, not its standing one. The first
+      // version rested the upright box and drew the rotated one, so the
+      // soldier hovered 5px over the boards and the mouse sank 12 into
+      // them - half a mouse, inside a floorboard, at 3x.
+      const f = FALLEN[c.kind];
+      c.y = Math.floor((c.y + c.h + 1) / TILE) * TILE - f.h;
+      c.x = Math.round(c.x); c.down = true;
+      Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 4, '#cfc0a8', 0.8);
+      Fx.shake(1.2, 0.07, 0, 1);
     }
-    // Toppling in eighths of a turn. A toy soldier is drawn on a pixel
-    // grid and a freely rotated one is drawn between pixels; stepping the
-    // angle keeps him on it, and reads as a toy going over rather than a
-    // sprite being spun.
-    const want = c.down ? c.lie : c.ang + c.spin * dt;
-    c.ang += (want - c.ang) * Math.min(1, (c.down ? 9 : 60) * dt);
   }
   corpses = corpses.filter(c => c.life > 0);
   Fx.update(dt);
@@ -554,8 +582,16 @@ function update(dt) {
   // direction you are facing: standing still and turning on the spot would
   // otherwise swing 120 pixels of level past you for nothing, and toys wake
   // when they come on screen, so the camera would be waking them.
+  // Slow out, fast back. A 0.42s time constant is the right number for
+  // EXTENDING a lead - slow extension is what stops the camera feeling
+  // nervous - and the wrong one for retracting it. Turning round at a
+  // settled lead left the camera pointing the way you came from for 17
+  // frames, showing 114px less of where you were now running than no lead
+  // at all would have: the exact failure look-ahead was added to prevent,
+  // moved from everywhere to every direction change.
   const want = Math.sign(player.vx) * LOOK;
-  cam.look += (want - cam.look) * Math.min(1, LOOK_EASE * dt);
+  const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
+  cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
   cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W / 2));
 }
 
@@ -573,6 +609,7 @@ const TIN = {
 };
 function kill(e, fromX) {
   e.alive = false; stats.kills++;
+  const spawnedAt = Fx.count;
   const x = cx(e), y = cy(e);
   const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
   // Scaled to the toy. A mouse is 20x12 and a jack is 20x24; the same
@@ -585,14 +622,27 @@ function kill(e, fromX) {
   // Three frames where nothing moves. It is most of what makes shooting
   // feel good and it costs two lines - but it is taken in frame(), not
   // here, so update() keeps running at exactly the rate it always did.
+  //
+  // And the burst is run forward three frames the instant it is spawned,
+  // so the freeze shows debris 25-30px out and hanging in the air rather
+  // than 24 particles stacked in a space smaller than one tile. The three
+  // frozen frames are the most valuable in the phase; they were being
+  // spent hiding the thing they exist to show.
+  Fx.preroll(spawnedAt, 3);
   Fx.hold(0.05);
-  Fx.shake(3, 0.18);
-  // It goes over, it does not take off. The first version launched the
-  // body 95px/s upward at half gravity and it sailed - a toy being thrown
-  // rather than a toy falling apart. A shove and ordinary weight.
+  Fx.shake(3, 0.18, away, 0.35);
+  // A real throw: 70px/s out, 150 up, ordinary gravity - about a quarter
+  // of a second in the air and a visible arc. The first version shoved it
+  // 34px/s at 0.8 gravity and damped vx every frame it was in contact,
+  // so it travelled 1.89 pixels in its whole life: it toppled precisely
+  // where it stood.
   corpses.push({ kind: e.kind, x: e.x, y: e.y, w: e.w, h: e.h, dir: e.dir,
-                 vx: away * 34, vy: -48, ang: 0, spin: away * 3.4,
-                 lie: away * Math.PI / 2, down: false, life: 1.7, flash: 0.09 });
+                 vx: away * 70, vy: -150, down: false, life: 1.3,
+                 // Two frames of white, not eight. A flash says THIS WAS
+                 // HIT; a white silhouette held for an eighth of a second
+                 // says THIS WAS REMOVED. The three frozen frames already
+                 // carry the announcement.
+                 flash: 0.03 });
 }
 
 function fireAt(e, dx, dy, speed) {
@@ -896,21 +946,66 @@ function drawEnemy(e) {
   }
 }
 
-// What is left of a toy, toppling. It is drawn by the same function that
-// draws the living one - phase 2 promised no new art pipeline, and a second
-// set of enemy drawings would be exactly that, kept in step by hand.
+// How big each toy is once it is down. The fallen drawings are separate
+// drawings rather than the standing ones turned on their side, which is
+// the honest version of the same promise: a drawing knows where its own
+// floor is, and it can die in character. The mouse ends on its back with
+// its legs in the air; the jack's lid simply shuts.
+const FALLEN = { t: { w: 26, h: 14 }, r: { w: 20, h: 11 }, s: { w: 20, h: 14 } };
+
 function drawCorpse(c) {
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, c.life / 0.5);
-  ctx.translate(Math.round(c.x + c.w / 2), Math.round(c.y + c.h / 2));
-  ctx.rotate(Math.round(c.ang / (Math.PI / 8)) * (Math.PI / 8));
-  // hurt > 0 is the enemy's own white flash. Five frames of it is the
-  // whole announcement: without it the toy is replaced by an identical toy
-  // and nothing in the frame says it has just been killed.
-  drawEnemy({ kind: c.kind, x: -c.w / 2, y: -c.h / 2, w: c.w, h: c.h,
-              dir: c.dir, hurt: c.flash, state: 'up', t: 9 });
-  ctx.restore();
+  ctx.globalAlpha = Math.min(1, c.life / 0.45);
+  if (!c.down) {
+    // Still in the air: the toy it was, thrown, with its hit flash on it.
+    drawEnemy({ kind: c.kind, x: Math.round(c.x), y: Math.round(c.y),
+                w: c.w, h: c.h, dir: c.dir, hurt: c.flash, state: 'up', t: 9 });
+  } else {
+    const f = FALLEN[c.kind];
+    ctx.save();
+    // Mirroring only - an integer reflection matrix, so every pixel still
+    // lands on a whole pixel. There is no rotation anywhere in here.
+    if (c.dir > 0) { ctx.translate(Math.round(c.x) * 2 + f.w, 0); ctx.scale(-1, 1); }
+    drawFallen(c.kind, Math.round(c.x), Math.round(c.y));
+    ctx.restore();
+  }
   ctx.globalAlpha = 1;
+}
+
+// The three lying drawings, head to the left; drawCorpse mirrors them.
+function drawFallen(kind, x, y) {
+  const R2 = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + a, y + b, w, h); };
+  if (kind === 't') {
+    // A rusty soldier on his side. Head, body and rifle all bottom out on
+    // row 13, which is the box's own floor, so he LIES on the boards - the
+    // first version put only the rifle on the bottom row and the body two
+    // pixels above it, which at 3x reads as a toy hovering over a shelf.
+    // The rifle lies flat and points away from him; rotating the standing
+    // drawing left it sticking straight up out of the body like a flagpole,
+    // which was the most legible thing in the corpse and the wrong story.
+    R2(0, 12, 11, 2, '#6b7280'); R2(0, 12, 3, 1, '#4a5058');     // the rifle, down
+    R2(2, 4, 4, 8, '#4b3728');                                   // the cap
+    R2(6, 5, 7, 9, '#c9a98f'); R2(6, 5, 7, 2, '#e2cab4'); R2(6, 12, 7, 2, '#9b7d66');
+    R2(10, 7, 2, 2, '#2b1f16');                                  // the eye, sideways
+    R2(12, 4, 11, 10, '#9a6b4f'); R2(12, 4, 11, 2, '#bb8a6a'); R2(12, 12, 11, 2, '#6d4833');
+    R2(20, 1, 6, 3, '#5f4a39'); R2(21, 6, 5, 3, '#5f4a39');      // the legs, in the air
+    R2(14, 7, 3, 2, 'rgba(190,120,70,0.55)'); R2(19, 9, 2, 2, 'rgba(190,120,70,0.55)');
+  } else if (kind === 'r') {
+    // A wind-up mouse on its back, legs in the air, key still turning
+    // nothing. A mouse stood on its nose read as an egg.
+    R2(5, 1, 1, 3, '#8c8599'); R2(8, 0, 1, 4, '#8c8599');
+    R2(12, 0, 1, 4, '#8c8599'); R2(15, 1, 1, 3, '#8c8599');      // four legs, up
+    R2(2, 4, 16, 6, '#b9b3c7'); R2(3, 4, 14, 2, '#d2cdda'); R2(3, 9, 14, 2, '#8c8599');
+    R2(1, 5, 4, 4, '#8c8599'); R2(1, 6, 2, 2, '#2b2733');        // head and eye
+    R2(18, 6, 2, 1, '#8c8599'); R2(19, 7, 1, 2, '#8c8599');      // the limp tail
+    R2(9, 2, 2, 3, '#e3c04a'); R2(8, 2, 4, 1, '#e3c04a');        // the key, upward
+  } else {
+    // A jack-in-the-box that has shut. Nothing of the head shows: that is
+    // what it means for this one to be finished with.
+    R2(0, 3, 20, 11, '#5c6ea8'); R2(1, 4, 18, 2, '#8fa0d4'); R2(0, 11, 20, 3, '#3c4a74');
+    R2(0, 0, 20, 4, '#44538a'); R2(1, 0, 18, 1, '#8fa0d4');      // the lid, down
+    R2(3, 5, 2, 2, '#3c4a74'); R2(14, 8, 3, 2, '#3c4a74');       // dents
+    R2(9, 4, 3, 1, '#9aa3b0');                                   // a pinch of spring
+  }
 }
 
 function drawKey(p) {
