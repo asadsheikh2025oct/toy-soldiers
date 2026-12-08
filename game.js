@@ -94,7 +94,10 @@ document.querySelectorAll('.pad').forEach(btn => {
 });
 
 // ---------------------------------------------------------------- state ----
-let player, enemies, bullets, ebullets, pickups, rescues, cam, stats, spawn, state, shake, grace, trouble, hint;
+// `shake` used to live here as a bare countdown and draw() turned it into a
+// 4px jitter. It is Fx's now, with an amplitude, because a kill and a face
+// full of tin have to feel different and a flag can only ever say yes.
+let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, spawn, state, grace, trouble, hint;
 
 // A short line across the top of the screen, used sparingly.
 function say(text) { hint = { text, until: stats.time + 4.5 }; }
@@ -113,6 +116,13 @@ const FIRE_RANGE = 200;
 // A long fall must never move so far in one frame that it skips a floor tile.
 // The frame clamp is 0.05s, so 700 covers 35px against 46px of body-plus-tile.
 const TERMINAL_VY = 700;
+// How far the camera leads you, and how fast it gets there. 60px is a fifth
+// of the way to the edge of a 640-wide screen - at RUN = 190 that is a third
+// of a second of running bought back, which is the difference between seeing
+// a tack and standing on one. The ease is deliberately slower than the
+// player: a camera that keeps up exactly is a camera nobody notices moving,
+// and one that snaps is a camera everybody notices.
+const LOOK = 60, LOOK_EASE = 2.4;
 
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
@@ -167,9 +177,15 @@ function reset() {
   player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0,
              lastGroundX: null, bestX: L.start.x, stuck: 0 };
-  bullets = []; ebullets = [];
-  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)) };
-  shake = 0;
+  bullets = []; ebullets = []; corpses = [];
+  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0 };
+  Fx.clear();
+  // Debris lands on floorboards and on shelves. Injected rather than
+  // imported: fx.js has no idea this game has tiles.
+  Fx.solid = (x, y) => {
+    const ch = tileAt(Math.floor(x / TILE), Math.floor(y / TILE));
+    return solidTile(ch) || shelfTile(ch);
+  };
   grace = GRACE;
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
@@ -218,6 +234,12 @@ function shoot() {
   }
   stats.shots++;
   player.cool = player.spread > 0 ? 0.11 : 0.15;
+  // At the muzzle, not at the middle of him. soldier.js records where the
+  // end of the barrel is while it paints each pose, so the flash sits on
+  // the gun through the whole recoil rather than hovering at his chest.
+  const m = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
+  if (m) Fx.flash(player.x + m.x, player.y + m.y, a.x, a.y);
+  Fx.shake(1, 0.05);
   Sfx.shoot();
 }
 
@@ -227,7 +249,9 @@ function unwind(amount, fromX = null) {
   if (player.invuln > 0 || player.down > 0) return;
   player.wind -= amount;
   player.invuln = 0.9;
-  shake = 0.18;
+  Fx.shake(4, 0.2);
+  Fx.hold(0.045);
+  Fx.dust(cx(player), cy(player), 6, '#d6b8a2', 1.2);
   Sfx.hurt();
   if (fromX !== null) {
     const away = cx(player) < fromX ? -1 : 1;
@@ -301,7 +325,6 @@ function respawn() {
 function update(dt) {
   if (state !== 'play') return;
   stats.time += dt;
-  if (shake > 0) shake -= dt;
   if (grace > 0) grace -= dt;
 
   // ---- player ----
@@ -327,8 +350,22 @@ function update(dt) {
   }
 
   player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
+  const wasAir = !player.onGround;
   moveBody(player, dt);
   if (player.onGround) player.lastGroundX = player.x;
+  // A puff where the boots land, decided here rather than in playerArt,
+  // because playerArt runs in draw() and dust is part of the world.
+  // onGround is not a steady signal - standing flat it alternates every
+  // frame - but one frame of gravity is 25px/s against a LAND_VY of 190,
+  // so the flicker can never reach the bar.
+  if (!player.onGround) player.fellVy = Math.max(player.fellVy || 0, player.vy);
+  else {
+    if (wasAir && (player.fellVy || 0) > LAND_VY) {
+      Fx.dust(cx(player), player.y + player.h - 1, 5, '#cbb79c', 0.8);
+      Fx.shake(Math.min(2.5, player.fellVy / 260), 0.09);
+    }
+    player.fellVy = 0;
+  }
 
   // Standing still against something, getting nowhere. The assist only knows
   // about falling, so a player who never presses jump is carried politely over
@@ -470,7 +507,10 @@ function update(dt) {
       if (e.kind === 's' && e.state === 'hide') continue;      // the lid protects it
       if (hit(b, e)) {
         b.life = 0; e.hp--; e.hurt = 0.12; stats.hits++; Sfx.hitToy();
-        if (e.hp <= 0) { e.alive = false; stats.kills++; }
+        const d = Math.hypot(b.vx, b.vy) || 1;
+        Fx.spark(b.x, b.y, b.vx / d, b.vy / d);
+        if (e.hp <= 0) kill(e, b.x);
+        else Fx.shake(0.8, 0.05);
       }
     }
     if (blocksShot(b.x, b.y)) b.life = 0;
@@ -491,7 +531,68 @@ function update(dt) {
     for (const t of rescues) if (!t.freed && hit(player, t)) { t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue(); }
   }
 
-  cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) - W / 2));
+  // ---- what is left of the toys ----
+  for (const c of corpses) {
+    c.life -= dt;
+    c.flash = Math.max(0, c.flash - dt);
+    c.vy += GRAV * 0.8 * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    if (c.vy > 0 && Fx.solid(c.x + c.w / 2, c.y + c.h + 1)) {
+      c.y = Math.round(c.y); c.vy = 0; c.vx *= 0.25; c.down = true;
+    }
+    // Toppling in eighths of a turn. A toy soldier is drawn on a pixel
+    // grid and a freely rotated one is drawn between pixels; stepping the
+    // angle keeps him on it, and reads as a toy going over rather than a
+    // sprite being spun.
+    const want = c.down ? c.lie : c.ang + c.spin * dt;
+    c.ang += (want - c.ang) * Math.min(1, (c.down ? 9 : 60) * dt);
+  }
+  corpses = corpses.filter(c => c.life > 0);
+  Fx.update(dt);
+
+  // The camera leads you in the direction you are RUNNING, not the
+  // direction you are facing: standing still and turning on the spot would
+  // otherwise swing 120 pixels of level past you for nothing, and toys wake
+  // when they come on screen, so the camera would be waking them.
+  const want = Math.sign(player.vx) * LOOK;
+  cam.look += (want - cam.look) * Math.min(1, LOOK_EASE * dt);
+  cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W / 2));
+}
+
+// How a toy comes apart. Phase 2's headline: the single biggest missing
+// piece in the game was that a killed toy simply stopped being drawn.
+//
+// Each kind sheds what it is made of - the rusty soldier is tin and paint,
+// the mouse is a spring and a tail, the jack is a box and a head on a
+// spring - and every one of them sheds exactly ONE cog. A toy that sheds
+// twelve cogs is a bag of cogs; a toy that sheds one was a mechanism.
+const TIN = {
+  t: ['#9a6b4f', '#6d4833', '#bb8a6a', '#c9a98f', '#5f4a39'],
+  r: ['#b9b3c7', '#8c8599', '#d2cdda', '#2b2733'],
+  s: ['#5c6ea8', '#3c4a74', '#8fa0d4', '#d8d2e4', '#c0533f'],
+};
+function kill(e, fromX) {
+  e.alive = false; stats.kills++;
+  const x = cx(e), y = cy(e);
+  const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
+  // Scaled to the toy. A mouse is 20x12 and a jack is 20x24; the same
+  // nine shards read as a shower off one and a shrug off the other.
+  const bulk = Math.sqrt(e.w * e.h) / 18;
+  Fx.dust(x, y, Math.round(9 * bulk), '#d9cbb8', 1.1);
+  Fx.shards(x, y, Math.round(12 * bulk), TIN[e.kind], 1.05);
+  Fx.cog(x - 1, y - 2, away, '#e3c04a');
+  if (e.kind !== 't') Fx.spring(x - 2, y - 4, -away, '#9aa3b0');
+  // Three frames where nothing moves. It is most of what makes shooting
+  // feel good and it costs two lines - but it is taken in frame(), not
+  // here, so update() keeps running at exactly the rate it always did.
+  Fx.hold(0.05);
+  Fx.shake(3, 0.18);
+  // It goes over, it does not take off. The first version launched the
+  // body 95px/s upward at half gravity and it sailed - a toy being thrown
+  // rather than a toy falling apart. A shove and ordinary weight.
+  corpses.push({ kind: e.kind, x: e.x, y: e.y, w: e.w, h: e.h, dir: e.dir,
+                 vx: away * 34, vy: -48, ang: 0, spin: away * 3.4,
+                 lie: away * Math.PI / 2, down: false, life: 1.7, flash: 0.09 });
 }
 
 function fireAt(e, dx, dy, speed) {
@@ -533,7 +634,10 @@ function resolve(o, horizontal, wasBottom) {
 
 // ----------------------------------------------------------------- draw ----
 function draw() {
-  const sx = shake > 0 ? (Math.random() - 0.5) * 4 : 0, sy = shake > 0 ? (Math.random() - 0.5) * 4 : 0;
+  // Whole pixels. The old shake was fractional, which on a canvas scaled up
+  // with image-rendering: pixelated smears every pixel on the screen for as
+  // long as it lasts - the one effect that makes the art look worse.
+  const k = Fx.offset(), sx = k.x, sy = k.y;
   drawRoom();
   ctx.save();
   ctx.translate(-Math.round(cam.x) + sx, sy);
@@ -544,6 +648,7 @@ function draw() {
   for (const t of rescues) drawRescue(t);
   if (spawn.goal) drawToyBox(spawn.goal);
   spawn.checks.forEach((c, i) => drawFlag(c, i <= spawn.at));
+  for (const c of corpses) drawCorpse(c);
   for (const e of enemies) if (e.alive) drawEnemy(e);
 
   ctx.fillStyle = '#ffd36e';
@@ -552,6 +657,9 @@ function draw() {
   for (const b of ebullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, 7); ctx.fill(); }
 
   drawPlayer();
+  // Last, so a muzzle flash is in front of the rifle that made it and a
+  // spark is in front of the toy it came off.
+  Fx.draw(ctx);
   ctx.restore();
   drawHud();
 }
@@ -788,6 +896,23 @@ function drawEnemy(e) {
   }
 }
 
+// What is left of a toy, toppling. It is drawn by the same function that
+// draws the living one - phase 2 promised no new art pipeline, and a second
+// set of enemy drawings would be exactly that, kept in step by hand.
+function drawCorpse(c) {
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, c.life / 0.5);
+  ctx.translate(Math.round(c.x + c.w / 2), Math.round(c.y + c.h / 2));
+  ctx.rotate(Math.round(c.ang / (Math.PI / 8)) * (Math.PI / 8));
+  // hurt > 0 is the enemy's own white flash. Five frames of it is the
+  // whole announcement: without it the toy is replaced by an identical toy
+  // and nothing in the frame says it has just been killed.
+  drawEnemy({ kind: c.kind, x: -c.w / 2, y: -c.h / 2, w: c.w, h: c.h,
+              dir: c.dir, hurt: c.flash, state: 'up', t: 9 });
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
 function drawKey(p) {
   ctx.strokeStyle = '#e3c04a'; ctx.lineWidth = 2;
   const bob = Math.sin(stats.time * 4 + p.x) * 2;
@@ -904,7 +1029,12 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
   artDt = dt;
-  update(dt);
+  // Hit-stop lives HERE, in the decision about whether to call update at
+  // all - never inside update itself. The gameplay suite drives update(1/60)
+  // by hand and counts frames: a pause hidden inside it would move every
+  // number in all 69 of those checks, and the bots that have to finish the
+  // level would be finishing a different one.
+  if (!Fx.held(dt)) update(dt);
   draw();
   requestAnimationFrame(frame);
 }

@@ -69,11 +69,13 @@ the later characters' gait on purpose, before character two.
 | `game.js` | The whole game: level parsing, physics, enemies, art, sound, HUD |
 | `pose.js` | The pose system: bakes a character's poses into an offscreen atlas, blits them, plays named clips. Character-agnostic — the other nine use it too |
 | `soldier.js` | The tin soldier: his palette, his rig, his 70 poses and 12 clips |
+| `fx.js` | The feel layer: debris, dust, sparks, hit-stop, screen shake. Character-agnostic, like `pose.js` — it draws small rectangles and knows nothing about this game |
 | `soldier.html` | The showcase. Open it to watch him on his own, with a contact sheet of every frame |
 | `index.html`, `style.css` | The page, the HUD, the touch pads, the splash |
 | `build-level.js` | Builds the level map from a short description — **and refuses to emit one that breaks the design rules** |
 | `test-game.js` | The gameplay tests — the simulation. Run in the browser console (see below) |
 | `test-soldier.js` | The pose-system tests — the drawing layer. Same way |
+| `test-feel.js` | The phase 2 tests — debris, hit-stop, shake, camera lead. Same way |
 | `package.json` | `npm test` checks the map in `game.js` still matches the generator |
 
 ## Changing the level
@@ -449,6 +451,14 @@ The drawing layer has its own suite, kept apart so the gameplay one stays at 69:
 
 ```js
 eval(await (await fetch('test-soldier.js?x=' + Date.now())).text()); runArtTests()
+```
+
+And the feel layer has a third, for the same reason the second one exists —
+its very first check is that hit-stop can never reach the simulation, and a
+suite sharing a file with the simulation's own checks could not prove that:
+
+```js
+eval(await (await fetch('test-feel.js?x=' + Date.now())).text()); runFeelTests()
 ```
 
 Three of its checks are counter-examples for bugs that were really there:
