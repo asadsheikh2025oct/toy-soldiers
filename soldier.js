@@ -61,9 +61,12 @@ const Soldier = (() => {
   const BL = ANCHOR.x;                     // 18 - the hitbox's left edge
   const FOOT = ANCHOR.y + BOX.h - 1;       // 49 - the row his soles stand on
   const HIP = FOOT - 11;                   // 38 - the hip row, stood up straight
-  const HEAD_W = 11, HEAD_H = 8;
-  const HEAD_X = BL + 4;                   // head 22..32, set back from the chest
-  const CAP_W = 13;
+  // A head is taller than it is wide. At 11x8 his was the other way round
+  // and he read as a bobble-head; the row it gives up goes to the tunic, so
+  // he is the same height with more soldier in him and less hat.
+  const HEAD_W = 9, HEAD_H = 7;
+  const HEAD_X = BL + 5;                   // head 23..31, set back from the chest
+  const CAP_W = 11;
   const SH_B = BL + 4, SH_F = BL + 12;     // shoulders: 22 (far), 30 (near)
   const HIP_B = BL + 5, HIP_F = BL + 12;   // hips: 23 (far), 30 (near)
 
@@ -79,7 +82,7 @@ const Soldier = (() => {
   // tick    which way the escapement gear is caught, 0 or 1.
   // flat    0 upright; 1 and 2 are the two drawings of him on the floor.
   const NEUTRAL = {
-    squash: 0, tors: 12, lean: 0,
+    squash: 0, tors: 13, lean: 0,
     headX: 0, headY: 0, capX: 0, capY: 0, plumeX: 0,
     back:  { ex: -2, ey: 5, hx: -3, hy: 10 },
     front: { ex:  2, ey: 5, hx:  4, hy: 10 },
@@ -126,11 +129,9 @@ const Soldier = (() => {
     p.rect(bolt[0], bolt[1], 2, 2, C.steel.lit);    // the bolt handle
     span(-2, 0, 1, C.brass, 3);                     // the trigger guard
     span(1, 17, 2, C.steel);                        // the barrel
-    [5, 11].forEach(d => {                          // the barrel bands
-      const q = at(d);
-      p.rect(q[0], q[1] - 1, 1, 3, C.brass.body);
-      p.px(q[0], q[1] - 1, C.brass.lit);
-    });
+    const band = at(6);                             // one barrel band, read as one
+    p.rect(band[0] - 1, band[1] - 1, 2, 3, C.brass.body);
+    p.rect(band[0] - 1, band[1] - 1, 2, 1, C.brass.lit);
     const sight = at(15, -2);
     p.rect(sight[0], sight[1], 1, 2, C.steel.lit);  // the front sight
     const m = at(19);
@@ -150,28 +151,28 @@ const Soldier = (() => {
   // separately because it sits ON the tunic while the shaft and the bow are
   // behind it, and one drawing cannot be on both sides of another.
   function windingPlate(p, cx, cy, ux, uy) {
-    const w = uy ? 5 : 4, h = uy ? 4 : 5;
-    p.round(cx - (uy ? 2 : 1), cy - (uy ? 1 : 2), w, h, far(C.steel));
-    p.px(cx - (uy ? 1 : 0), cy - (uy ? 0 : 1), C.steel.light);
-    p.px(cx + 1, cy + 1, C.steel.dark);
+    const w = uy ? 4 : 3, h = uy ? 3 : 4;
+    p.rect(cx - (uy ? 2 : 1), cy - (uy ? 1 : 2), w, h, far(C.steel).shade);
+    p.px(cx - (uy ? 1 : 0), cy - (uy ? 0 : 1), far(C.steel).body);
   }
 
   function drawKey(p, cx, cy, turn, r, ux = -1, uy = 0, info) {
     const sx = cx + ux * 3, sy = cy + uy * 3;
     p.limb(cx, cy, sx, sy, 2, r);                   // the square shaft
 
+    // Always a ring, never a bar. A flat shape turned edge-on used to be
+    // drawn as a filled rectangle, which the rim pass lit up into a yellow
+    // stick on his back; squashing the ring down to two pixels across keeps
+    // the hole in it, and the hole is the whole difference between a key and
+    // a lump of brass. It darkens as it turns away from the lamp as well,
+    // which is both true of brass and the thing that stops it shouting.
     const open = Math.abs(Math.cos(turn * Math.PI * 2));   // 1 flat on, 0 edge on
-    const thin = 0.6 + open * 2.2, lng = 3;
+    const thin = 1 + open * 2.4, lng = 3.2;
     const vert = uy !== 0;
     const bx = sx + ux * (1 + (vert ? 0 : thin)), by = sy + uy * (1 + (vert ? thin : 0));
     const ex = vert ? lng : thin, ey = vert ? thin : lng;
-    if (open > 0.45) {
-      p.ring(bx, by, ex, ey, r.body);
-      p.px(bx + (vert ? ex : 0), by - (vert ? 0 : ey), r.light);
-    } else {
-      p.rect(bx - (vert ? lng : 0), by - (vert ? 0 : lng),
-             vert ? lng * 2 + 1 : 1, vert ? 1 : lng * 2 + 1, r.body);
-    }
+    p.ring(bx, by, ex, ey, open > 0.7 ? r.body : open > 0.3 ? r.shade : r.dark);
+    if (open > 0.5) p.px(bx + (vert ? ex : 0), by - (vert ? 0 : ey), r.light);
     if (info) info.mark('key', Math.round(bx), Math.round(by));
   }
 
@@ -181,21 +182,20 @@ const Soldier = (() => {
   // soldier in a red coat, and this is small enough to sit under the cross
   // belt without taking the drawing over. Two frames of it is a tick.
   function escapement(p, x, y, tick) {
-    p.rect(x, y, 5, 5, C.brass.body);
-    p.px(x + 4, y, C.brass.lit);
-    p.px(x, y + 4, C.brass.dark);
-    p.rect(x + 1, y + 1, 3, 3, '#090d14');          // the dark behind the glass
-    p.px(x + 2, y + 2, C.steel.body);               // the hub
-    if (tick) { p.px(x + 1, y + 1, C.steel.light); p.px(x + 3, y + 3, C.steel.shade); }
-    else      { p.px(x + 3, y + 1, C.steel.light); p.px(x + 1, y + 3, C.steel.shade); }
+    p.rect(x, y, 4, 4, C.brass.shade);
+    p.px(x + 3, y, C.brass.light);                  // one corner catching it
+    p.px(x, y + 3, C.brass.dark);
+    p.rect(x + 1, y + 1, 2, 2, '#0b0f17');          // the dark behind the glass
+    if (tick) p.px(x + 1, y + 1, C.steel.light);    // a tooth going by
+    else      p.px(x + 2, y + 2, C.steel.body);
   }
 
   // ----------------------------------------------------- limbs, boots -----
   function boot(p, x, y, r) {                       // y = the top row of the boot
     p.round(x, y, 7, 4, r);
     p.rect(x, y + 3, 8, 1, r.dark);                 // the sole, out over the toe
-    p.rect(x + 4, y + 1, 3, 1, C.brass.shade);      // a brass toe cap
-    p.px(x + 6, y + 1, C.brass.light);
+    p.rect(x + 5, y + 1, 2, 1, C.brass.shade);      // a brass toe cap
+    p.px(x + 6, y + 1, C.brass.body);
   }
 
   // The sleeve of his coat, not a separate blue limb: red, with a brass
@@ -244,7 +244,7 @@ const Soldier = (() => {
                         : { x: SH_B + s0 + R.back.hx, y: shY + R.back.hy };
 
     // --- behind him: the key, the far arm, the far leg --------------------
-    const keyX = BL + shear(4), keyY = torsoTop + 5;
+    const keyX = BL + shear(3), keyY = torsoTop + 3;
     drawKey(p, keyX, keyY, R.key, C.keyb, -1, 0, info);
     arm(p, SH_B + s0, shY, SH_B + s0 + R.back.ex, shY + R.back.ey,
         backHand.x, backHand.y, far(C.red), far(C.face));
@@ -278,19 +278,21 @@ const Soldier = (() => {
     p.rect(BL + 1 + e1, torsoTop + 1, 4, 1, C.brass.shade);
     p.rect(BL + 13 + e1, torsoTop + 1, 5, 1, C.brass.light);
     p.px(BL + 17 + e1, torsoTop + 2, C.brass.body);          // the fringe of it
-    // The cross belt: a strap over the near shoulder and down to the far hip.
-    // Two pale pixels wide across a red chest, which is the single loudest
-    // thing on him and most of the reason the silhouette reads as a uniform.
-    p.seg(BL + 15 + e1, torsoTop + 2, BL + 5 + shear(beltI - 1), torsoTop + beltI - 1,
+    // The cross belt: over the FAR shoulder and down to the near hip. The
+    // other way round - which is how it started - puts the top of it under
+    // the near arm, and all that is left is a pale slash across his ribs.
+    // Two pale pixels on a red chest, and most of the reason the silhouette
+    // reads as a uniform rather than a coat.
+    p.seg(BL + 3 + e1, torsoTop + 2, BL + 13 + shear(beltI - 1), torsoTop + beltI - 1,
           2, C.strap.body);
-    p.seg(BL + 16 + e1, torsoTop + 2, BL + 6 + shear(beltI - 1), torsoTop + beltI - 1,
+    p.seg(BL + 4 + e1, torsoTop + 2, BL + 14 + shear(beltI - 1), torsoTop + beltI - 1,
           1, C.strap.light);
     for (let i = 3; i <= n - 5; i += 2) {           // two rows of brass buttons
       const sx = shear(i);
       p.px(BL + 11 + sx, torsoTop + i, C.brass.light);
       p.px(BL + 14 + sx, torsoTop + i, C.brass.lit);
     }
-    escapement(p, BL + 5 + shear(5), torsoTop + 5, R.tick);
+    escapement(p, BL + 3 + shear(5), torsoTop + 5, R.tick);
     windingPlate(p, keyX, keyY, -1, 0);
     const bx = shear(beltI);
     p.rect(BL + 12 + bx, torsoTop + beltI, 3, 1, C.brass.lit);   // the buckle
@@ -299,7 +301,6 @@ const Soldier = (() => {
     // hem and a scratch across the ribs.
     p.rect(BL + 2 + shear(n - 1), torsoTop + n - 1, 3, 1, C.steel.shade);
     p.px(BL + 16 + shear(n - 2), torsoTop + n - 2, C.steel.body);
-    p.px(BL + 7 + shear(7), torsoTop + 7, C.red.dark);
 
     // --- the near leg -----------------------------------------------------
     leg(p, HIP_F, hipY, R.legF, C.trous, C.boot);
@@ -309,7 +310,7 @@ const Soldier = (() => {
     // collar, so a head thrown back cannot leave a hole where his throat is.
     const neckTop = headY + HEAD_H;
     if (neckTop < torsoTop) {
-      p.rect(headX + 3, neckTop, 5, torsoTop - neckTop, C.face.shade);
+      p.rect(headX + 3, neckTop, 3, torsoTop - neckTop, C.face.shade);
       p.rect(headX + 3, neckTop, 1, torsoTop - neckTop, C.face.dark);
     }
 
@@ -317,46 +318,46 @@ const Soldier = (() => {
     // A toy's face is PAINTED ON, not sculpted: enamel, a hard gloss
     // highlight, two dots for eyes and a dab of red on the cheek. Nothing
     // here could be mistaken for a person, which is the point.
-    info.mark('headTop', headX + 5, headY);
+    info.mark('headTop', headX + 4, headY);
     p.round(headX, headY, HEAD_W, HEAD_H, C.face);
-    p.rect(headX + HEAD_W - 1, headY + 2, 1, 3, C.face.light);   // the brow, lit
+    // Not a flat slab: lit across the forehead, the body colour through the
+    // eyes, in shade along the jaw and dark where the skull turns away.
+    p.rect(headX + 1, headY + 1, HEAD_W - 2, 1, C.face.light);
+    p.rect(headX + 1, headY + 5, HEAD_W - 2, 1, C.face.shade);
+    p.rect(headX, headY + 1, 1, 5, C.face.shade);                // back of the head
+    p.px(headX, headY + 4, C.face.dark);
+    p.px(headX + 5, headY + 1, C.face.lit);                      // gloss on the enamel
     p.px(headX + HEAD_W, headY + 3, C.face.body);                // the nose
     p.px(headX + HEAD_W, headY + 4, C.face.shade);
-    p.rect(headX + 7, headY + 2, 2, 1, C.navy.dark);             // the brows
-    p.px(headX + 4, headY + 2, C.navy.shade);
-    p.rect(headX + 7, headY + 3, 2, 1, C.navy.dark);             // the near eye
-    p.px(headX + 8, headY + 3, C.steel.lit);
-    p.px(headX + 4, headY + 3, C.navy.dark);                     // the far one
-    p.rect(headX + 2, headY + 4, 2, 1, C.red.light);             // a painted cheek
+    p.rect(headX + 5, headY + 2, 3, 1, C.navy.shade);            // the near brow
+    p.rect(headX + 6, headY + 3, 2, 1, C.navy.dark);             // the near eye
+    p.px(headX + 2, headY + 2, C.navy.shade);                    // the far brow
+    p.px(headX + 3, headY + 3, C.navy.dark);                     // the far eye
+    p.px(headX + 1, headY + 4, C.red.light);                     // a painted cheek
     p.px(headX + 8, headY + 4, C.red.body);
-    p.rect(headX + 5, headY + 5, 5, 1, C.navy.dark);             // the moustache
-    p.px(headX + 5, headY + 5, C.navy.shade);
-    p.rect(headX + 7, headY + 6, 2, 1, C.face.dark);             // the mouth
-    p.rect(headX + 1, headY + 1, 1, 5, C.face.shade);            // back of the head
-    p.px(headX + 6, headY + 1, C.face.lit);                      // gloss on the enamel
-    p.px(headX + 7, headY + 1, C.face.light);
-    p.rect(headX + 1, headY + 6, 4, 1, C.brass.shade);           // the chin strap
+    p.rect(headX + 4, headY + 5, 5, 1, C.navy.dark);             // the moustache
+    p.px(headX + 4, headY + 5, C.navy.shade);
+    p.rect(headX + 1, headY + 6, 3, 1, C.brass.shade);           // the chin strap
 
     // --- the shako --------------------------------------------------------
     const cx0 = headX - 1 + R.capX, brimY = headY - 1 + R.capY;
-    const crownTop = brimY - 7;
-    info.mark('capBrim', cx0 + 6, brimY);
-    p.round(cx0, crownTop, CAP_W, 7, C.navy);
-    p.rect(cx0 + CAP_W - 3, crownTop + 1, 2, 5, C.navy.light);   // lit down the front
+    const crownTop = brimY - 6;
+    info.mark('capBrim', cx0 + 5, brimY);
+    p.round(cx0, crownTop, CAP_W, 6, C.navy);
+    p.rect(cx0 + CAP_W - 3, crownTop + 1, 2, 4, C.navy.light);   // lit down the front
     p.px(cx0 + 1, crownTop + 1, C.navy.dark);
-    p.rect(cx0 + 7, crownTop + 2, 4, 3, C.brass.body);           // the regimental plate
-    p.px(cx0 + 7, crownTop + 2, C.brass.lit);
-    p.px(cx0 + 10, crownTop + 4, C.brass.dark);
-    p.px(cx0 + 9, crownTop + 3, C.brass.lit);
+    p.rect(cx0 + 6, crownTop + 2, 3, 2, C.brass.body);           // the regimental plate
+    p.px(cx0 + 6, crownTop + 2, C.brass.lit);
+    p.px(cx0 + 8, crownTop + 3, C.brass.dark);
     p.rect(cx0, brimY - 1, CAP_W, 1, C.brass.shade);             // the band
-    p.rect(cx0 + 8, brimY - 1, 3, 1, C.brass.light);
-    p.rect(cx0 - 2, brimY, CAP_W + 4, 1, C.navy.dark);           // the brim
-    p.rect(cx0 - 1, brimY, CAP_W + 2, 1, C.navy.shade);
-    p.px(cx0 + CAP_W + 1, brimY, C.navy.body);
+    p.rect(cx0 + 7, brimY - 1, 3, 1, C.brass.light);
+    p.rect(cx0 - 1, brimY, CAP_W + 2, 1, C.navy.dark);           // the brim
+    p.rect(cx0, brimY, CAP_W, 1, C.navy.shade);
+    p.px(cx0 + CAP_W, brimY, C.navy.body);
     // The plume. Cloth arrives late at everything, so plumeX swings it a
     // frame behind whatever the head just did - that lag is most of what
     // makes a pose feel like it came from somewhere.
-    const px0 = cx0 + 8, pw = R.plumeX;
+    const px0 = cx0 + 7, pw = R.plumeX;
     p.tri(px0, crownTop + 1, px0 + 3, crownTop + 1, px0 + 1 + pw, crownTop - 6, C.red.body);
     p.tri(px0 + 2, crownTop + 1, px0 + 3, crownTop + 1, px0 + 2 + pw, crownTop - 5, C.red.light);
     p.px(px0 + 1 + pw, crownTop - 6, C.red.lit);
@@ -458,9 +459,11 @@ const Soldier = (() => {
   for (let i = 0; i < 8; i++) {
     const b = IDLE_BREATH[i];
     poses['idle' + (i + 1)] = rig({
-      tors: 12 + b, key: i / 8, tick: i & 1, plumeX: IDLE_PLUME[i],
-      gun: { x: 38, y: 36 - b, ang: 74 + b },
-      legB: { kx: -1, fx: -1 }, legF: { kx: 1, fx: 1 },
+      tors: 13 + b, key: i / 8, tick: i & 1, plumeX: IDLE_PLUME[i],
+      // Out at his side and clear of the silhouette entirely. Through his
+      // body it was a grey pole with a brown lump on the end of it.
+      gun: { x: 42, y: 38 - b, ang: 78 + b },
+      legB: { kx: 0, fx: 1 }, legF: { kx: 0, fx: -1 },
       back: { ex: -2, ey: 4, hx: -3, hy: 9 - b },
     });
   }
@@ -486,19 +489,19 @@ const Soldier = (() => {
   // push off behind, lift, swing through high, reach forward again.
   const STRIDE = [
     // contact: the lead heel out in front, the trailing toe just off behind
-    { squash:  1, lean: 5, gunY:  1, gunAng: -30, plume:  2,
+    { squash:  1, lean: 5, gunY:  1, gunAng: -18, plume:  2,
       lead:  { kx:  4, ky: 4, fx:  8, lift: 0 },
       trail: { kx: -3, ky: 3, fx: -8, lift: 3 } },
     // down: the weight arrives, the standing knee folds, the back leg rises
-    { squash:  3, lean: 4, gunY:  2, gunAng: -34, plume:  3,
+    { squash:  3, lean: 4, gunY:  2, gunAng: -22, plume:  3,
       lead:  { kx:  3, ky: 5, fx:  4, lift: 0 },
       trail: { kx: -1, ky: 2, fx: -7, lift: 5 } },
     // pass: the back knee drives through under him, the heel tucked behind it
-    { squash:  0, lean: 4, gunY:  0, gunAng: -24, plume: -1,
+    { squash:  0, lean: 4, gunY:  0, gunAng: -14, plume: -1,
       lead:  { kx:  1, ky: 5, fx:  0, lift: 0 },
       trail: { kx:  3, ky: 1, fx: -3, lift: 5 } },
     // up: off the toe, the highest he gets, the far foot reaching forward
-    { squash: -2, lean: 3, gunY: -1, gunAng: -18, plume: -2,
+    { squash: -2, lean: 3, gunY: -1, gunAng: -10, plume: -2,
       lead:  { kx: -1, ky: 4, fx: -4, lift: 2 },
       trail: { kx:  5, ky: 3, fx:  4, lift: 2 } },
   ];
@@ -518,19 +521,19 @@ const Soldier = (() => {
   // Two frames each way, because one is a statue. Going up he is still
   // folded from the push; at the top he has opened out. Coming down he
   // reaches for the floor with the leading leg and the plume streams up.
-  poses.rise1 = rig({ squash: -2, tors: 11, lean: 1, key: 0.125, plumeX: 3, capY: 1,
+  poses.rise1 = rig({ squash: -2, tors: 12, lean: 1, key: 0.125, plumeX: 3, capY: 1,
                       gun: { x: 37, y: 31, ang: -4 },
                       legF: { kx: 4, ky: 2, fx: 2, lift: 7 }, legB: { kx: 2, ky: 2, fx: -1, lift: 5 },
                       back: { ex: -3, ey: 2, hx: -5, hy: 4 }, front: { ex: 1, ey: 3 } });
-  poses.rise2 = rig({ squash: -3, tors: 13, lean: -2, key: 0.25, plumeX: 4, capY: 1,
+  poses.rise2 = rig({ squash: -3, tors: 14, lean: -2, key: 0.25, plumeX: 4, capY: 1,
                       gun: { x: 38, y: 29, ang: 14 },
                       legF: { kx: 2, ky: 4, fx: 4, lift: 4 }, legB: { kx: -1, ky: 4, fx: -3, lift: 3 },
                       back: { ex: -4, ey: 1, hx: -7, hy: -1 }, front: { ex: 2, ey: 2 } });
-  poses.fall1 = rig({ squash: -1, tors: 12, lean: 0, key: 0.5, plumeX: -3, capX: -1,
+  poses.fall1 = rig({ squash: -1, tors: 13, lean: 0, key: 0.5, plumeX: -3, capX: -1,
                       gun: { x: 38, y: 33, ang: -2 },
                       legF: { kx: 3, ky: 4, fx: 5, lift: 2 }, legB: { kx: -2, ky: 4, fx: -4, lift: 4 },
                       back: { ex: -4, ey: 2, hx: -6, hy: 1 }, front: { ex: 3, ey: 2 } });
-  poses.fall2 = rig({ squash: 1, tors: 12, lean: 2, key: 0.75, plumeX: -4, capX: -2,
+  poses.fall2 = rig({ squash: 1, tors: 13, lean: 2, key: 0.75, plumeX: -4, capX: -2,
                       gun: { x: 39, y: 35, ang: -14 },
                       legF: { kx: 4, ky: 5, fx: 6, lift: 0 }, legB: { kx: -2, ky: 3, fx: -5, lift: 2 },
                       back: { ex: -4, ey: 3, hx: -6, hy: 3 }, front: { ex: 3, ey: 3 } });
@@ -541,15 +544,15 @@ const Soldier = (() => {
   // bounces up off his head and the plume carries straight on down. Then two
   // frames of coming back up, which is what makes the drop read as a drop
   // rather than a crouch he was always in.
-  poses.land1 = rig({ squash: 7, tors: 10, lean: 3, key: 0.5, plumeX: -3, capX: -2, headY: 1,
+  poses.land1 = rig({ squash: 7, tors: 11, lean: 3, key: 0.5, plumeX: -3, capX: -2, headY: 1,
                       gun: { x: 37, y: 38, ang: -40 },
                       legF: { kx: 5, ky: 2, fx: 5 }, legB: { kx: -5, ky: 2, fx: -5 },
                       back: { ex: -3, ey: 3, hx: -5, hy: 6 }, front: { ex: 4, ey: 2 } });
-  poses.land2 = rig({ squash: 4, tors: 11, lean: 2, key: 0.625, plumeX: 2, capY: 1,
+  poses.land2 = rig({ squash: 4, tors: 12, lean: 2, key: 0.625, plumeX: 2, capY: 1,
                       gun: { x: 38, y: 36, ang: -30 },
                       legF: { kx: 3, ky: 3, fx: 3 }, legB: { kx: -3, ky: 3, fx: -3 },
                       back: { ex: -2, ey: 4, hx: -4, hy: 8 }, front: { ex: 3, ey: 3 } });
-  poses.land3 = rig({ squash: 1, tors: 12, lean: 1, key: 0.75, plumeX: 1,
+  poses.land3 = rig({ squash: 1, tors: 13, lean: 1, key: 0.75, plumeX: 1,
                       gun: { x: 38, y: 34, ang: -22 },
                       legF: { kx: 2, ky: 4, fx: 1 }, legB: { kx: -2, ky: 4, fx: -2 } });
 
@@ -587,7 +590,7 @@ const Soldier = (() => {
   // Three frames: the impact, the stagger, the recovery. One frame of being
   // hurt is a flicker; three is something that happened to him.
   poses.hurt1 = rig({ squash: -2, lean: -6, key: 0.375, headX: -2, headY: -1,
-                      capX: -4, plumeX: 5, tors: 13,
+                      capX: -4, plumeX: 5, tors: 14,
                       gun: { x: 38, y: 28, ang: 52 },
                       legF: { kx: 4, ky: 2, fx: 5, lift: 4 }, legB: { kx: -2, ky: 4, fx: -4 },
                       back: { ex: -5, ey: 0, hx: -8, hy: -4 }, front: { ex: 1, ey: -2 } });
@@ -605,17 +608,17 @@ const Soldier = (() => {
   // Five frames: the spring gives, he folds onto a knee, he pitches over, he
   // hits the floor, and a beat later everything has stopped. The key slows
   // across the first three and then stands still, which is the actual story.
-  poses.collapse1 = rig({ squash: 4, tors: 11, lean: 1, key: 0.88, headY: 2,
+  poses.collapse1 = rig({ squash: 4, tors: 12, lean: 1, key: 0.88, headY: 2,
                           capY: 1, capX: -1, plumeX: -2,
                           gun: { x: 37, y: 37, ang: -44 },
                           legF: { kx: 3, ky: 3, fx: 2 }, legB: { kx: -3, ky: 3, fx: -3 },
                           back: { ex: -2, ey: 4, hx: -3, hy: 8 }, front: { ex: 2, ey: 4 } });
-  poses.collapse2 = rig({ squash: 8, tors: 10, lean: 6, key: 0.96, headY: 3,
+  poses.collapse2 = rig({ squash: 8, tors: 11, lean: 6, key: 0.96, headY: 3,
                           capX: -4, plumeX: -4,
                           gun: { x: 40, y: 42, ang: -16 },
                           legF: { kx: 6, ky: 1, fx: 3 }, legB: { kx: -2, ky: -1, fx: -7 },
                           back: { ex: 0, ey: 4, hx: 4, hy: 7 }, front: { ex: 4, ey: 4 } });
-  poses.collapse3 = rig({ squash: 11, tors: 9, lean: 9, key: 1, headY: 4,
+  poses.collapse3 = rig({ squash: 11, tors: 10, lean: 9, key: 1, headY: 4,
                           capX: -7, capY: -3, plumeX: -5,
                           gun: { x: 43, y: 46, ang: 2 },
                           legF: { kx: 7, ky: -2, fx: 6 }, legB: { kx: -1, ky: -3, fx: -9 },
