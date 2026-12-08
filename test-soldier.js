@@ -190,6 +190,22 @@ function runArtTests() {
     SH.blitFrame(x, name, 1, 0, 0, 1);
     return x.getImageData(0, 0, FR.w, FR.h).data;
   };
+  // The lowest row a pose actually PAINTS, ignoring the dark contour the
+  // edge pass lays outside him. Two checks below used to resolve the rig
+  // arithmetic to guess at this; both read it now.
+  const CONTOUR = '0a0c14';
+  const lowestRow = name => {
+    const d = pixels(name);
+    for (let y = FR.h - 1; y >= 0; y--)
+      for (let x = 0; x < FR.w; x++) {
+        const i = (y * FR.w + x) * 4;
+        if (d[i + 3] < 128) continue;
+        const hex = [d[i], d[i + 1], d[i + 2]]
+          .map(v => v.toString(16).padStart(2, '0')).join('');
+        if (hex !== CONTOUR) return y;
+      }
+    return -1;
+  };
   const upright = Object.keys(Soldier.poses).filter(n => !Soldier.poses[n].flat);
 
   // 1 + 2. Bones. A pose says where the foot goes; the solver places the knee.
@@ -410,10 +426,12 @@ function runArtTests() {
   // rows of leg through the floorboards on the most emphatic frame in the
   // game, and the suite had no way to see it - test 7 below only ever asks
   // whether a sole is HIGHER than the floor.
-  // The boots are left out: boot()'s pitched branch draws one row past the
-  // flat sole, so the firing poses put a toe or a heel on row 50, and since
-  // the player is drawn after the tiles that reads as a boot resting ON the
-  // board rather than through it. Legs are a different matter.
+  // Read off the atlas, boots included. They used to be left out, because
+  // boot()'s pitched branch drew a row past the flat sole and six poses
+  // put a toe or a heel on row 50 - excluded rather than fixed, and then
+  // the sixteen-frame run quietly added four more. The roll is drawn
+  // inside the boot's own footprint now, so the rule can be the whole of
+  // him: nothing he is standing on his feet in paints below the floor.
   // Scoped to the poses that declare themselves standing. collapse2 and
   // collapse3 are the two frames of him pitching over, with the hip three
   // rows and then zero rows above the ankle - he is on his way to the floor
@@ -421,38 +439,26 @@ function runArtTests() {
   // than being worked out from their numbers here, because a test that
   // decides for itself which poses to hold to a rule is fitting the rule to
   // the output. collapse1 is still standing and is still checked.
-  const THICK = { thigh: 5, shin: 4 };
   const standingPoses = upright.filter(n => Soldier.poses[n].onFeet !== 0);
-  let sunk = [];
-  for (const name of standingPoses) {
-    const R = Soldier.poses[name], hipY = HIP_ROW + R.squash;
-    for (const side of ['legF', 'legB']) {
-      const k = R[side], hx = side === 'legF' ? 30 : 23;
-      const ax = hx + k.fx, ay = FOOT_ROW - 3 - (k.lift || 0);
-      const j = Pose.joint(hx, hipY, ax, ay, THIGH, SHIN, -1);
-      const ky = Math.round(j.y);
-      const low = Math.max(
-        Math.max(hipY, ky) + ((THICK.thigh - 1) >> 1),
-        Math.max(ky, ay) + ((THICK.shin - 1) >> 1));
-      if (low > FOOT_ROW) sunk.push(`${name}.${side} to row ${low}`);
-    }
-  }
-  rec('sheet', 'no leg is drawn through the floor in a pose he is standing in',
+  const sunk = standingPoses.filter(n => lowestRow(n) > FOOT_ROW)
+                            .map(n => `${n} to row ${lowestRow(n)}`);
+  rec('sheet', 'nothing is drawn through the floor in a pose he is standing in',
       sunk.length === 0,
-      sunk.join(', ') || `every leg in the ${standingPoses.length} standing poses stops at row ${FOOT_ROW}`);
+      sunk.join(', ') || `all ${standingPoses.length} standing poses stop at row ${FOOT_ROW}`);
 
   // 7. It is a RUN, which means there is a moment with nothing on the floor.
   // Buying ground out of contact time once took that moment away and left a
   // march under a clip called run - which, with nine more characters coming,
-  // is how a game like this drifts into a uniformed mass moving in step. The
-  // sole of a boot is its top row plus three, plus one more if it is pitched.
-  const sole = k => (FOOT_ROW - 3 - (k.lift || 0)) + 3 + ((k.pitch || 0) ? 1 : 0);
+  // is how a game like this drifts into a uniformed mass moving in step.
+  //
+  // READ OFF THE ATLAS. This used to resolve the rig table and add a row
+  // for pitch, mirroring what boot() did - and when half a pixel of lift
+  // began rounding the boot back down onto the boards, it went on
+  // reporting six airborne frames while the drawing had two. A model of
+  // the drawing agrees with the drawing until the moment the drawing
+  // changes, which is the only moment the check is for.
   const airborne = [], planted = [];
-  RUN.forEach((n, i) => {
-    const R = Soldier.poses[n];
-    const lo = Math.max(sole(R.legF), sole(R.legB));
-    (lo < FOOT_ROW ? airborne : planted).push(i + 1);
-  });
+  RUN.forEach((n, i) => (lowestRow(n) < FOOT_ROW ? airborne : planted).push(i + 1));
   rec('art', 'the run leaves the ground, and comes back to it',
       airborne.length >= 2 && planted.length >= 4,
       `airborne on ${airborne.join(' and ') || 'NO frame - this is a march'}, planted on ${planted.length} of ${RUN_N}`);

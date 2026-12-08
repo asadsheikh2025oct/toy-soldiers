@@ -199,8 +199,10 @@ soldier.html
 ```
 
 Pick a clip, step through it a frame at a time, flip him, magnify him, or read
-the contact sheet at the bottom — one row per clip, every frame in order, with
-how long the clip runs.
+the contact sheet at the bottom — one block per clip, every frame in order,
+with how long the clip runs. Clips wrap at eight frames a line, which keeps
+the sheet at 1:1 inside the page and puts the two halves of a sixteen-frame
+cycle one above the other.
 
 **The showcase stands him in the game's own room** — the same wallpaper
 gradient, the same skirting board, the same floorboards. It used to be a dark
@@ -394,6 +396,30 @@ have to learn them again:
   gear test needed two poses differing in one rig channel and no two poses
   in the real atlas differ in only one — so without this the only honest way
   to measure a single channel was not available at all.
+* **A test that models the drawing agrees with the drawing, right up until
+  the drawing changes.** The check named *the run leaves the ground, and
+  comes back to it* resolved the rig table and added a row for pitch,
+  because that is what `boot()` did. When the sixteen-frame run started
+  handing it half a pixel of lift, the rounding put boots back on the
+  boards and the check went on reporting six airborne frames where the
+  pixels had two. It passed through the one commit it existed to catch.
+  Both floor checks read `getImageData` now: the lowest row he actually
+  paints, contour aside.
+* **An exclusion in a test is a defect with a note on it.** *No leg is
+  drawn through the floor* left the boots out on purpose, with a comment
+  explaining that a pitched boot's extra row reads as a toe resting on the
+  plank. It did not: it was six poses painting under the floor, the next
+  commit quietly made it ten, and the test could not say so because the
+  exclusion was written to stop it saying so. The roll happens about the
+  end that is on the floor, so it must not make the boot deeper — a pitched
+  boot starts a row higher and lands exactly where a flat sole does. The
+  rule is the whole of him again: all 66 standing poses stop at row 49.
+* **A component that is all edge is all rim light.** The rifle's trigger
+  guard hung one column clear of the receiver it should hang from. Three
+  pixels — but being detached it had no interior, so the rim pass lifted
+  every one of them to `brass.light`, making them the brightest thing on
+  him bar the buckle, in the pose he spends most of the game in. The rim
+  pass is an amplifier: it finds whatever is floating and makes it glow.
 * **Measure the thing, do not read the code for it.** Every defect fixed in the
   fourth and fifth passes was found by someone resolving the rig arithmetic or reading
   `getImageData` off the baked atlas. All of them had survived several

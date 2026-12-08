@@ -175,7 +175,9 @@ const Soldier = (() => {
     span(-5, 1, 3, C.steel);                        // the receiver
     const bolt = at(-2, -1);                        // touching the receiver,
     p.rect(bolt[0], bolt[1], 2, 2, C.steel.body);   // not floating above it
-    span(-2, 0, 1, C.brass, 3);                     // the trigger guard
+    // Offset 2, not 3: the receiver is t = 3 and so reaches +/-1, and a
+    // guard one column further out hangs off nothing.
+    span(-2, 0, 1, C.brass, 2);                     // the trigger guard
     span(1, 17, 2, BARREL);                         // the barrel
     const band = at(6);                             // one barrel band, read as one
     p.rect(band[0] - 1, band[1] - 1, 2, 3, C.brass.body);
@@ -267,6 +269,14 @@ const Soldier = (() => {
   // rolls stays on the ground through the whole of the heel-to-toe distance
   // as well, which is several pixels he was not getting.
   function boot(p, x, y, r, pitch = 0) {            // y = the top row of the boot
+    // The roll happens about the end that is on the floor, so it must not
+    // make the boot DEEPER. Both pitched branches draw a row below the flat
+    // sole, so a pitched boot starts a row higher and its lowest row lands
+    // exactly where a flat sole's does. Without this the toe or the heel is
+    // drawn a row into the floorboards - six poses for three reviews, and
+    // four more once the run was finely sampled, because half a pixel of
+    // lift rounds the boot back down onto the boards it had just left.
+    if (pitch) y -= 1;
     p.round(x, y, 7, 4, r);
     p.rect(x, y + 3, 8, 1, r.dark);                 // the sole, out over the toe
     if (pitch > 0) {                                // up on the toe
@@ -420,9 +430,15 @@ const Soldier = (() => {
       p.px(BL + 14 + sx, torsoTop + i, C.brass.lit);
     }
     // Anchored to the belt as well, or the clockwork window slides down his
-    // chest as he dies. Five rows now, so it starts one higher and still
-    // finishes a row clear of the belt.
-    const escI = beltI - 5;
+    // chest as he dies. Five rows now, so it starts one higher and ends on
+    // the row above the belt - they touch, which is why the window reads as
+    // set into the tunic rather than floating on it.
+    //
+    // Clamped like the buttons two lines up. Nothing in this character has a
+    // torso shallower than 10, which leaves one row of headroom, and nine
+    // more characters are going to write their own tors tables against this
+    // same paint function.
+    const escI = Math.max(1, beltI - 5);
     escapement(p, BL + 3 + shear(escI), torsoTop + escI, R.tick);
     windingPlate(p, keyX, keyY, -1, 0);
     const bx = shear(beltI);
@@ -724,7 +740,7 @@ const Soldier = (() => {
   const STRIDE = [
     // contact: he lands on the heel, out in front, hips already coming down
     { squash:  2, lean: 5, gunY:  1, gunAng: -18, plume:  2, capY: 0,
-      lead:  { fx:  6, lift: 1, pitch: -1 },
+      lead:  { fx:  6, lift: 0, pitch: -1 },   // the heel is ON it
       trail: { fx: -6, lift: 4 } },
     // down: the weight arrives and the standing knee folds right up
     { squash:  5, lean: 4, gunY:  2, gunAng: -22, plume:  3, capY: 1,
@@ -957,7 +973,7 @@ const Soldier = (() => {
   // across the first three and then stands still, which is the actual story.
   poses.collapse1 = rig({ squash: 4, tors: 12, lean: 1, key: 0.88, headY: 2,
                           capY: 1, capX: -1, plumeX: -2,
-                          gun: { x: 37, y: 37, ang: -44 },
+                          gun: { x: 37, y: 36, ang: -44 },
                           legF: { fx: 2 }, legB: { fx: -3 },
                           back: { hx: -3, hy: 8 } });
   poses.collapse2 = rig({ onFeet: 0, squash: 8, tors: 11, lean: 6, key: 0.96, headY: 3,

@@ -47,11 +47,13 @@
   <p class="sub">
     Every pose below is painted once into an offscreen canvas when the page loads and then
     blitted — the game never draws him with canvas calls per frame.
-    Pick a clip, watch it move, or read the contact sheet at the bottom for every frame at once.<br>
+    Pick a clip, watch it move, or read the contact sheet at the bottom for every frame at once.
+    The game canvas scales with the window, so he is drawn somewhere between about 1.5× and 3× in play —
+    2:1 is a 1280-wide window.<br>
     <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> step a frame &nbsp; <kbd>1</kbd>–<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd><kbd>=</kbd> clips
   </p>
 
-  <div class="scroll"><canvas id="stage" width="1060" height="440"></canvas></div>
+  <div class="scroll"><canvas id="stage" width="960" height="440"></canvas></div>
 
   <div class="bar" id="clips"></div>
   <div class="bar">
@@ -134,7 +136,7 @@
     const z = S.zoom;
 
     // the big view, left
-    const bx = 56, soleRow = A.y + BOX.h - 1;           // the row his soles stand on
+    const bx = 44, soleRow = A.y + BOX.h - 1;           // the row his soles stand on
     const by = floor - (soleRow + 1) * z;
     shadow(bx + (A.x + BOX.w / 2) * z, floor, BOX.w * z * 0.62);
     sheet.blitFrame(sx, anim.pose(), S.facing, bx, by, z);
@@ -146,10 +148,13 @@
       sx.strokeRect(bx + ox * z + 0.5, by + A.y * z + 0.5, BOX.w * z - 1, BOX.h * z - 1);
     }
 
-    // reference sizes, right
-    ref(540, floor, 3, 'three times size');
-    ref(772, floor, 2, 'in the game, 2:1');
-    ref(920, floor, 2, 'mirrored', -S.facing);
+    // Reference sizes, right. The whole row is laid out to end inside 960:
+    // the hero at 6x runs 44-428, then 192px, 128px and 128px of figure
+    // with a margin at the end. A canvas wider than the column a 1024-wide
+    // window gives it puts a scrollbar under the thing being judged.
+    ref(456, floor, 3, 'three times size');
+    ref(668, floor, 2, '2:1 — a 1280-wide window');
+    ref(816, floor, 2, 'mirrored', -S.facing);
 
     const f = anim.clip.frames;
     readEl.innerHTML = `<b>${anim.name}</b> &nbsp;·&nbsp; pose ${anim.pose()}` +
@@ -178,21 +183,31 @@
   // you only want to look at one picture.
   // Clips flow left to right and wrap, so a nine-clip character fits in a
   // picture you can take in at once rather than a column you have to scroll.
+  // PER_LINE is why the page is 1680 wide: 16 + 8 * 198 + 16 is 1616px, and
+  // a canvas is only honest at 1:1. Sixteen-frame clips would have made it
+  // 3200 and resampled the whole sheet to fit, which is the fault the
+  // canvas CSS above was written to stop.
   const Z = 3, CW = F.w * Z + 6, CH = F.h * Z + 16, HEAD = 20, PAD = 16, GAP = 16;
+  const PER_LINE = 8, LINE_GAP = 4;
   function paintSheet() {
-    // One row per clip. The row is as wide as the longest clip and the canvas
-    // is sized to suit, so nothing runs off the edge and every clip can be
-    // read straight across as the sequence it is.
-    const widest = Math.max(...Soldier.clipList.map(c => Soldier.clips[c.key].frames.length));
+    // One block per clip, its frames in order, wrapping every eight so a
+    // sixteen-frame cycle reads as two lines of eight rather than running
+    // off the edge of the page. Eight to a line also puts the two halves of
+    // a cycle one above the other, which is the comparison you want.
+    const rows = Soldier.clipList.map(c => {
+      const frames = Soldier.clips[c.key].frames;
+      return { c, frames, lines: Math.ceil(frames.length / PER_LINE) };
+    });
+    const widest = Math.min(PER_LINE, Math.max(...rows.map(r => r.frames.length)));
     sheetC.width = PAD * 2 + widest * CW;
-    const rows = Soldier.clipList.map(c => ({ c, frames: Soldier.clips[c.key].frames }));
-    sheetC.height = PAD * 2 + rows.length * (HEAD + CH + GAP) - GAP;
+    sheetC.height = PAD * 2 + rows.reduce((a, r) =>
+      a + HEAD + r.lines * CH + (r.lines - 1) * LINE_GAP + GAP, 0) - GAP;
 
     hx.fillStyle = '#39405e';                   // the game's wall, flattened
     hx.fillRect(0, 0, sheetC.width, sheetC.height);
 
-    rows.forEach((g, ri) => {
-      const gy = PAD + ri * (HEAD + CH + GAP);
+    let gy = PAD;
+    rows.forEach(g => {
       hx.fillStyle = '#e8c75a';
       hx.font = '600 12px system-ui, sans-serif';
       hx.fillText(g.c.label.toUpperCase(), PAD, gy + 11);
@@ -206,7 +221,9 @@
       hx.fillRect(PAD, gy + 16, sheetC.width - PAD * 2, 1);
 
       g.frames.forEach(([pose, hold], i) => {
-        const cx = PAD + i * CW, cy = gy + HEAD;
+        const line = Math.floor(i / PER_LINE);
+        const cx = PAD + (i % PER_LINE) * CW;
+        const cy = gy + HEAD + line * (CH + LINE_GAP);
         hx.fillStyle = i % 2 ? '#333a56' : '#3f4668';
         hx.fillRect(cx, cy, CW - 4, CH);
         sheet.blitFrame(hx, pose, 1, cx + 1, cy + 2, Z);
@@ -214,6 +231,7 @@
         hx.font = '10px system-ui, sans-serif';
         hx.fillText(`${pose} · ${hold}f`, cx + 3, cy + CH - 5);
       });
+      gy += HEAD + g.lines * CH + (g.lines - 1) * LINE_GAP + GAP;
     });
   }
 
@@ -272,7 +290,11 @@
       if (BRIDGE[key] || !GROUND[key] || !GROUND[at]) anim.set(key, true);
       else if (at === 'idle') anim.set(key === 'shoot' ? 'raise' : 'shoulder', true, false, key);
       else if (key === 'idle') anim.set('rest', true, false, key);
-      else anim.set(key, true);
+      // Carry the phase, exactly as playerArt's go() does for this one pair.
+      // Forcing it restarted the stride at frame 1 on run <-> run + fire, so
+      // the page showed a leg snap the game does not have. sharesPhase is the
+      // guard: only run and runShoot declare a phase, so nothing else carries.
+      else anim.set(key, true, true);
     }
     S.playing = true;
     syncButtons(); paintStage();
