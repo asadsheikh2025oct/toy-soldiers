@@ -43,7 +43,13 @@ const Soldier = (() => {
     boot:  ramp('#0d111a', '#171d2a', '#28334a', '#3f4f6e', '#5c6f96'),
     brass: ramp('#7a5a16', '#9c7520', '#c89a2c', '#eccb5e', '#fff3bd'),
     // The key lives between his shoulder blades, round the back and out of
-    // the light. In the same brass as the sash it shouted louder than his face.
+    // the light. In the same brass as the sash it shouted louder than his
+    // face - so it was dimmed, and then nobody checked it against anything
+    // but his face. Measured against the room it is drawn on, the bow sat
+    // within 4 luma of a wallpaper stripe and survived on hue alone, and
+    // it is the most distinctive shape in his silhouette. It is drawn one
+    // step up this ramp now: still the darkest brass on him, still under
+    // his buckle and his buttons, and no longer invisible against a wall.
     keyb:  ramp('#3f2e0c', '#574010', '#775815', '#9a7520', '#c59a30'),
     steel: ramp('#262c37', '#3b4252', '#5c6578', '#8a93a6', '#c6cedc'),
     // Enamel, not skin. A painted face on a tin head: flat, warm, and with a
@@ -220,10 +226,11 @@ const Soldier = (() => {
     const vert = uy !== 0;
     const bx = sx + ux * (1 + (vert ? 0 : thin)), by = sy + uy * (1 + (vert ? thin : 0));
     const ex = vert ? lng : thin, ey = vert ? thin : lng;
-    p.ring(bx, by, ex, ey, open > 0.6 ? r.body : r.shade);
+    // One step up from where this sat. See the note on the keyb ramp.
+    p.ring(bx, by, ex, ey, open > 0.6 ? r.light : r.body);
     const a = turn * Math.PI * 2;                          // the gleam goes round
     p.px(bx + Math.cos(a) * (vert ? lng : thin),
-         by - Math.sin(a) * (vert ? thin : lng), r.light);
+         by - Math.sin(a) * (vert ? thin : lng), r.lit);
     if (info) info.mark('key', Math.round(bx), Math.round(by));
   }
 
@@ -231,14 +238,26 @@ const Soldier = (() => {
   // A brass-rimmed window in his chest with a gear caught behind it. The
   // clockwork has to be visible somewhere on the FRONT of him or he is just a
   // soldier in a red coat, and this is small enough to sit under the cross
-  // belt without taking the drawing over. Two frames of it is a tick.
+  // belt without taking the drawing over.
+  //
+  // A two-tooth gear, seen through a 3x3 glass, turning 45 degrees a step.
+  // Four positions, four pixels changing on every one of them. The old
+  // window was 4x4 with a 2x2 glass and a single pixel hopping between two
+  // corners: two changed pixels, which is small enough that the eye reads
+  // the window as a painted-on detail rather than as something running.
+  // The tooth positions, as offsets from the centre of the glass:
+  const GEAR = [[-1, 0], [-1, -1], [0, -1], [1, -1]];   // 0, 45, 90, 135 deg
   function escapement(p, x, y, tick) {
-    p.rect(x, y, 4, 4, C.brass.shade);
-    p.px(x + 3, y, C.brass.light);                  // one corner catching it
-    p.px(x, y + 3, C.brass.dark);
-    p.rect(x + 1, y + 1, 2, 2, '#0b0f17');          // the dark behind the glass
-    if (tick) p.px(x + 1, y + 1, C.steel.light);    // a tooth going by
-    else      p.px(x + 2, y + 2, C.steel.body);
+    p.rect(x, y, 5, 5, C.brass.shade);
+    p.px(x + 4, y, C.brass.light);                  // one corner catching it
+    p.px(x + 3, y, C.brass.body);
+    p.px(x, y + 4, C.brass.dark);
+    p.rect(x + 1, y + 1, 3, 3, '#0b0f17');          // the dark behind the glass
+    const cx = x + 2, cy = y + 2;
+    const t = GEAR[((Math.round(tick) % GEAR.length) + GEAR.length) % GEAR.length];
+    p.px(cx, cy, C.steel.body);                     // the arbor
+    p.px(cx + t[0], cy + t[1], C.steel.light);      // and its two teeth
+    p.px(cx - t[0], cy - t[1], C.steel.shade);      // the far one, in shadow
   }
 
   // ----------------------------------------------------- limbs, boots -----
@@ -302,7 +321,7 @@ const Soldier = (() => {
     const ax = hx + k.fx, ay = FOOT - 3 - k.lift;
     const j = Pose.joint(hx, hy, ax, ay, THIGH, SHIN, -1);
     const kx = Math.round(j.x), ky = Math.round(j.y);
-    p.limb(hx, hy, kx, ky, 5, r);                   // the thigh
+    p.limb(hx, hy, kx, ky, 5, r, true);             // the thigh, turned over
     p.limb(kx, ky, ax, ay, 4, r);                   // the shin
     p.px(kx + 1, ky, C.steel.light);                // the rivet at the knee
     p.px(kx - 1, ky + 1, r.dark);
@@ -339,8 +358,9 @@ const Soldier = (() => {
 
     // --- the tunic --------------------------------------------------------
     // A tin cylinder with a coat painted on it. Drawn as rows so the shear
-    // can bend it, lit down the front and shaded down the back, with one
-    // half-tone column between the two so the curve does not read as a step.
+    // can bend it: shade and shade round the back, mid, then body across
+    // the barrel, then sheen, then light and light down the chest. Four
+    // bands of falloff on the widest surface he has.
     const n = R.tors, beltI = n - 4;
     for (let i = 0; i < n; i++) {
       const y = torsoTop + i, sx = shear(i);
@@ -355,14 +375,19 @@ const Soldier = (() => {
       const r = i === beltI ? C.navy : C.red;
       p.rect(x, y, w, 1, r.body);
       p.rect(x, y, 2, 1, r.shade);                  // the fold round his back
+      p.px(x + 2, y, r.mid);                        // half-tone out of the fold
       p.rect(x + w - 2, y, 2, 1, r.light);          // the light down his chest
+      p.px(x + w - 3, y, r.sheen);                  // and half-tone into it
       if (i === 0) p.rect(x + 2, y, w - 4, 1, r.light);
       if (i === n - 1) {                            // the hem, in shadow and
         p.rect(x, y, w, 1, r.dark);                 // broken, not ruled
         p.px(x + 2, y, r.shade);
         p.px(x + w - 4, y, r.shade);
       }
-      else if ((i & 1) === 0) p.px(x + 2, y, r.shade);
+      // The dither that used to sit here - a shade pixel on every other
+      // row at x+2 - was a half-tone made out of alternation because the
+      // palette had no half-tone in it. It has mid now, on every row, so
+      // the curve is a curve rather than a flicker.
     }
 
     // the collar, the epaulettes, the cross belt, the buttons, the buckle
@@ -395,8 +420,9 @@ const Soldier = (() => {
       p.px(BL + 14 + sx, torsoTop + i, C.brass.lit);
     }
     // Anchored to the belt as well, or the clockwork window slides down his
-    // chest as he dies.
-    const escI = beltI - 4;
+    // chest as he dies. Five rows now, so it starts one higher and still
+    // finishes a row clear of the belt.
+    const escI = beltI - 5;
     escapement(p, BL + 3 + shear(escI), torsoTop + escI, R.tick);
     windingPlate(p, keyX, keyY, -1, 0);
     const bx = shear(beltI);
@@ -451,7 +477,7 @@ const Soldier = (() => {
     const cx0 = headX - 1 + R.capX, brimY = headY - 1 + R.capY;
     const crownTop = brimY - 6;
     info.mark('capBrim', cx0 + 5, brimY);
-    p.round(cx0, crownTop, CAP_W, 6, C.navy);
+    p.round(cx0, crownTop, CAP_W, 6, C.navy, true);   // the crown is a drum
     p.rect(cx0 + CAP_W - 3, crownTop + 1, 2, 4, C.navy.light);   // lit down the front
     p.px(cx0 + 1, crownTop + 1, C.navy.dark);
     // HIS CAP CARRIES NO BADGE, and that is the decision, not an omission.
@@ -501,16 +527,16 @@ const Soldier = (() => {
 
     // The legs, trailing away behind him. Far one first and a row higher, so
     // the two read as two rather than as one thick leg.
-    p.limb(30, G - 7 + s, 23, G - 4, 5, far(C.trous));
+    p.limb(30, G - 7 + s, 23, G - 4, 5, far(C.trous), true);
     p.limb(23, G - 4, 17, G - 3, 4, far(C.trous));
     boot(p, 10, G - 5, far(C.boot));
-    p.limb(30, G - 4, 23, G - 2, 5, C.trous);
+    p.limb(30, G - 4, 23, G - 2, 5, C.trous, true);
     p.limb(23, G - 2, 17, G - 1, 4, C.trous);
     boot(p, 10, G - 3, C.boot);
 
     // The coat, on its side: the hem crumpled to the left, the collar to the
     // right, the belt straight across the middle of it.
-    p.round(24, G - 10, 15, 10, C.red);
+    p.round(24, G - 10, 15, 10, C.red, true);
     p.rect(24, G - 9, 2, 8, C.red.dark);                   // the hem, crumpled
     p.rect(25, G - 1, 13, 1, C.red.dark);                  // in his own shadow
     p.rect(25, G - 2, 4, 1, C.steel.shade);                // bare steel at the hem
@@ -562,7 +588,7 @@ const Soldier = (() => {
     p.rect(42, G - 2, 3, 1, C.brass.shade);                // the chin strap
 
     // The shako, rolled on ahead of him.
-    p.round(51, G - 6 - s, 10, 6, C.navy);
+    p.round(51, G - 6 - s, 10, 6, C.navy, true);
     p.rect(51, G - 2 - s, 9, 1, C.brass.shade);            // the band, and
                                                            // no badge, as above
     p.rect(50, G - 1 - s, 11, 1, C.navy.dark);             // the brim, flat down
@@ -591,17 +617,29 @@ const Soldier = (() => {
   // makes a body look like a body rather than a diagram. The chest fills, the
   // hips settle a row under it, the head bobs and sways a frame late, and the
   // plume arrives two frames after the head. The feet never move.
-  const IDLE_BREATH = [0, 0, 1, 1, 1, 0, 0, 0];     // the chest
-  const IDLE_HIP    = [1, 1, 0, 0, 0, 1, 1, 1];     // the hips, under it
-  const IDLE_HEAD   = [0, 0, 0, -1, -1, -1, 0, 0];  // the head, a frame behind
-  const IDLE_SWAY   = [0, 0, 1, 1, 0, 0, -1, -1];   // and swaying with it
-  const IDLE_PLUME  = [1, 0, 1, 1, 0, -1, -1, 0];   // two frames behind the head
-  for (let i = 0; i < 8; i++) {
-    const b = IDLE_BREATH[i];
+  const IDLE_N = 16;
+  const TAU = Math.PI * 2;
+  // One breath, in and out, over the whole loop. Everything else is this
+  // curve read at a lag.
+  const breath = i => (1 - Math.cos(TAU * ((i + IDLE_N) % IDLE_N) / IDLE_N)) / 2;
+  const sway   = i => Math.sin(TAU * ((i + IDLE_N) % IDLE_N) / IDLE_N);
+  // Where the top of his head has to be. The chest can only fill by whole
+  // rows and the hips can only settle by whole rows, so left to themselves
+  // they land on the same frame and move his head two rows at once. The
+  // head's own offset is then whatever it takes to put the crown on this
+  // line - which keeps every step to a single pixel by construction
+  // instead of by luck. headTop = HIP + squash - tors - HEAD_H + 1 + headY.
+  const IDLE_CROWN = i => 20 - Math.round(3 * breath(i));
+  for (let i = 0; i < IDLE_N; i++) {
+    const b = Math.round(breath(i));
+    const hip = 1 - b, tors = 13 + b;
+    const headY = IDLE_CROWN(i) - (HIP + hip - tors - HEAD_H + 1);
+    const swayX = Math.round(sway(i - 2));          // the head, lagging
     poses['idle' + (i + 1)] = rig({
-      squash: IDLE_HIP[i], tors: 13 + b, key: i / 8, tick: i & 1,
-      headY: IDLE_HEAD[i], headX: IDLE_SWAY[i], capX: IDLE_SWAY[i],
-      plumeX: IDLE_PLUME[i],
+      squash: hip, tors, key: i / IDLE_N, tick: (i >> 1) & 3,
+      headY, headX: swayX, capX: swayX,
+      plumeX: Math.round(sway(i - 4) + breath(i - 4)),   // two behind the head
+
       // Out at his side and clear of the silhouette entirely. Through his
       // body it was a grey pole with a brown lump on the end of it. Two rows
       // higher than it was, or the butt is buried in the floor he stands on.
@@ -710,10 +748,39 @@ const Soldier = (() => {
       lead:  { fx: -6, lift: 3, pitch: 1 },
       trail: { fx:  5, lift: 2 } },
   ];
+  // The cycle the table describes, flattened to front and back legs. Frames
+  // 0-3 lead with the front leg and 4-7 with the back one; written this way
+  // the eight are one continuous sequence that can be blended through.
+  const CYCLE = [];
   for (let i = 0; i < 8; i++) {
     const s = STRIDE[i % 4], swap = i >= 4;
+    CYCLE.push({ squash: s.squash, lean: s.lean, gunY: s.gunY, gunAng: s.gunAng,
+                 plume: s.plume, capY: s.capY,
+                 legF: swap ? s.trail : s.lead, legB: swap ? s.lead : s.trail });
+  }
+  const tw = (a, b, t) => a + (b - a) * t;
+  const twLeg = (a, b, t) => ({ fx: tw(a.fx, b.fx, t), lift: tw(a.lift, b.lift, t),
+                                pitch: tw(a.pitch || 0, b.pitch || 0, t) });
+  const twPhase = (a, b, t) => ({
+    squash: tw(a.squash, b.squash, t), lean: tw(a.lean, b.lean, t),
+    gunY: tw(a.gunY, b.gunY, t), gunAng: tw(a.gunAng, b.gunAng, t),
+    plume: tw(a.plume, b.plume, t), capY: tw(a.capY, b.capY, t),
+    legF: twLeg(a.legF, b.legF, t), legB: twLeg(a.legB, b.legB, t),
+  });
+  // Fractions survive all the way to the paint call, which rounds every
+  // coordinate it is given - so a half-pixel of lift is a real half-pixel
+  // of blend and not a rounding error introduced here.
+  const RUN_N = 16;
+  for (let i = 0; i < RUN_N; i++) {
+    const at = i / 2, lo = Math.floor(at) % 8, hi = Math.ceil(at) % 8;
+    const s = (i & 1) ? twPhase(CYCLE[lo], CYCLE[hi], 0.5) : CYCLE[lo];
     poses['run' + (i + 1)] = rig({
-      squash: s.squash, lean: s.lean, brace: true, key: i / 8, tick: i & 1,
+      squash: s.squash, lean: s.lean, brace: true, key: i / RUN_N,
+      // The gear turns a quarter of the way round every four ticks here
+      // against every twelve in the idle: three times the speed, because
+      // he is spending three times the spring. Not every frame - at
+      // sixteen frames of one tick that would be a 30Hz flicker.
+      tick: (i >> 2) & 3,
       // capY comes from the table now. It used to be
       //   capY: s.squash > 0 ? 1 : 0,  capX: s.squash < -1 ? -1 : 0
       // which was written against an older set of squash values; the current
@@ -728,8 +795,8 @@ const Soldier = (() => {
       // already carries the horizontal story.
       plumeX: s.plume, capY: s.capY,
       gun: { x: 38, y: 33 + s.gunY + s.squash, ang: s.gunAng },
-      legF: swap ? s.trail : s.lead,
-      legB: swap ? s.lead : s.trail,
+      legF: s.legF,
+      legB: s.legB,
     });
   }
 
@@ -826,7 +893,7 @@ const Soldier = (() => {
   //                       eight frames. One pixel off the run's own lean
   //                       keeps the aiming body steadier than the running one
   //                       without standing it up, and keeps the swing.
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= RUN_N; i++) {
     const r = poses['run' + i];
     poses['runAim' + i] = rig(r, {
       brace: true, lean: Math.max(2, r.lean - 1), plumeX: r.plumeX,
@@ -923,18 +990,21 @@ const Soldier = (() => {
   // sliding rather than from his feet; at a flat 2 it takes 16. The beat that
   // the uneven holds used to give it comes from the hips instead, which is
   // where a run's beat belongs.
-  const eight = a => [[a + '1', 2], [a + '2', 2], [a + '3', 2], [a + '4', 2],
-                      [a + '5', 2], [a + '6', 2], [a + '7', 2], [a + '8', 2]];
+  // One tick a frame over sixteen frames: the same sixteen-tick cycle the
+  // eight-frame run had, sampled twice as finely.
+  const cycle = a => Array.from({ length: RUN_N }, (_, i) => [a + (i + 1), 1]);
   const clips = {
-    idle: { loop: true, frames: [['idle1', 13], ['idle2', 11], ['idle3', 12], ['idle4', 13],
-                                 ['idle5', 12], ['idle6', 11], ['idle7', 12], ['idle8', 13]] },
+    // Sixteen frames at six ticks each: 96 ticks, within a tick of the 97
+    // the eight-frame idle took, so the breath is the same length and twice
+    // as finely sampled.
+    idle: { loop: true, frames: Array.from({ length: IDLE_N }, (_, i) => ['idle' + (i + 1), 6]) },
     // These two are the same legs with a different upper body, so they say
     // so and Anim carries the phase between them. Nothing else in the table
     // declares a phase, which means nothing else can carry into anything -
-    // and in particular the idle, which is also eight frames but holds for
-    // eleven to thirteen ticks a frame, cannot any more.
-    run:      { loop: true,  phase: 'stride', frames: eight('run') },
-    runShoot: { loop: true,  phase: 'stride', frames: eight('runAim') },
+    // and in particular the idle, which is also sixteen frames now but holds
+    // for six ticks a frame against the run's one, cannot any more.
+    run:      { loop: true,  phase: 'stride', frames: cycle('run') },
+    runShoot: { loop: true,  phase: 'stride', frames: cycle('runAim') },
     rise:     { loop: false, frames: [['rise1', 7], ['rise2', 10]] },
     fall:     { loop: false, frames: [['fall1', 6], ['fall2', 10]] },
     // land and hurt settle through 'rest' rather than cutting to the idle,
@@ -966,9 +1036,16 @@ const Soldier = (() => {
     { key: 'runShoot', label: 'Run + fire' },
     { key: 'hurt',     label: 'Hurt' },
     { key: 'collapse', label: 'Collapse' },
+    // The three bridges. They were built and then left off this list, so the
+    // showcase - the page phase 1 is signed off from - laid out 42 of 46
+    // poses under a heading promising every frame of every clip, and the
+    // newest work in the character was the part nobody could see.
+    { key: 'shoulder', label: 'Rifle down' },
+    { key: 'raise',    label: 'Rifle up' },
+    { key: 'rest',     label: 'Back to rest' },
   ];
 
-  const sheet = new Pose.Sheet({
+  const def = {
     frame: FRAME, box: BOX, anchor: ANCHOR, poses, paint,
     // A rim of lamplight along his top and front edges and a dark contour
     // under the rest. Without it he is a flat shape that sinks into whatever
@@ -981,9 +1058,14 @@ const Soldier = (() => {
     // The key is left out of the map deliberately: a one-pixel ring is almost
     // all edge, so any rim at all turns dim bronze into bright gold.
     edge: { up: Pose.rimMap(C, ['keyb']), contour: '#0a0c14' },
-  });
+  };
+  const sheet = new Pose.Sheet(def);
+  // Bake a sheet of your own from this character, with poses you supply -
+  // how the tests ask what a single rig channel is worth in pixels.
+  def.bake = extra => new Pose.Sheet(Object.assign({}, def, { poses: extra }));
 
-  return { sheet, clips, clipList, poses, palette: C, frame: FRAME, box: BOX, anchor: ANCHOR };
+  return { sheet, def, clips, clipList, poses, palette: C,
+           frame: FRAME, box: BOX, anchor: ANCHOR };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Soldier;

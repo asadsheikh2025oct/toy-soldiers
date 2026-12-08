@@ -41,19 +41,42 @@ const Pose = (() => {
   // read. Lighting the front also means the wind-up key, which lives between
   // his shoulder blades, sits in shade where it belongs instead of competing
   // with him. The light mirrors with him, so it is always on his face.
-  const ramp = (dark, shade, body, light, lit) => ({ dark, shade, body, light, lit });
+  // A material is still AUTHORED as five colours. Two more are mixed in
+  // between - mid, halfway from shade to body, and sheen, halfway from body
+  // to light - so a surface wide enough to show it can fall off in four
+  // bands instead of two. Derived rather than picked: five hand-chosen
+  // colours per material times ten materials is a palette nobody can keep
+  // in their head, and the midpoint is the one value that cannot be wrong.
+  const mix = (a, b) => {
+    const p = hexRGB(a), q = hexRGB(b);
+    return '#' + [0, 1, 2].map(i => R((p[i] + q[i]) / 2).toString(16).padStart(2, '0')).join('');
+  };
+  const ramp = (dark, shade, body, light, lit) => ({
+    dark, shade, mid: mix(shade, body), body, sheen: mix(body, light), light, lit,
+  });
 
   // The same material seen on the far side of the body. TWO steps darker,
   // not one. One step put far(r).light exactly equal to r.body for every
   // material in the palette, so a far limb's highlight was painted in the
   // near limb's base colour and the depth cue cancelled itself wherever the
   // two touched - which is most of why the legs read as one block.
-  const STEPS = ['dark', 'shade', 'body', 'light', 'lit'];
+  const STEPS = ['dark', 'shade', 'mid', 'body', 'sheen', 'light', 'lit'];
+  // Written out rather than computed as an index shift. The five authored
+  // steps are no longer evenly spaced in the list, so a shift of three
+  // would have sent light to mid where it used to go to shade, and the far
+  // side of him would have got lighter without anyone deciding it should.
+  const FAR = { dark: 'dark', shade: 'dark', mid: 'dark', body: 'dark',
+                sheen: 'shade', light: 'shade', lit: 'body' };
   const far = r => {
     const o = {};
-    STEPS.forEach((k, i) => { o[k] = r[STEPS[Math.max(0, i - 2)]]; });
+    STEPS.forEach(k => { o[k] = r[FAR[k]]; });
     return o;
   };
+  // The rim steps to the next AUTHORED colour, skipping the mixed ones. A
+  // rim that stepped to the midpoint would be half as strong as the one
+  // three reviews measured and signed off.
+  const RIM = { dark: 'shade', shade: 'body', mid: 'body', body: 'light',
+                sheen: 'light', light: 'lit', lit: 'lit' };
 
   // --------------------------------------------------------------- IK ------
   // Two bones of FIXED length between a root and a target, which is the one
@@ -119,13 +142,23 @@ const Pose = (() => {
   // ramp, 30% of the painted atlas. Stepping up the ramp gives the same
   // separation, dark things stop glowing, and the palette stays closed.
   const rimMap = (ramps, exclude = []) => {
-    const m = {};
+    const m = {}, owner = {};
     for (const name of Object.keys(ramps)) {
       if (exclude.includes(name)) continue;
       const r = ramps[name];
       for (let i = 0; i < STEPS.length; i++) {
-        const from = r[STEPS[i]], to = r[STEPS[Math.min(STEPS.length - 1, i + 1)]];
-        m[hexRGB(from).join(',')] = hexRGB(to);
+        const from = r[STEPS[i]], to = r[RIM[STEPS[i]]];
+        const key = hexRGB(from).join(',');
+        // Two ramps sharing a colour would make the rim step one pixel up
+        // whichever ramp was declared LAST, silently, on a material that
+        // belongs to the other one. The map cannot tell them apart, so the
+        // palette has to keep them apart.
+        if (owner[key] && owner[key] !== name) {
+          throw new Error('pose.js: rimMap - ' + name + '.' + STEPS[i] + ' is ' + from +
+            ', which ' + owner[key] + ' already declares. Two ramps cannot share a step.');
+        }
+        owner[key] = name;
+        m[key] = hexRGB(to);
       }
     }
     return m;
@@ -176,18 +209,23 @@ const Pose = (() => {
 
     // A flat tin panel: lit along the top edge, dark along the bottom, and
     // shaded down the back edge, which is the left one.
-    plate(x, y, w, h, r) {
+    plate(x, y, w, h, r, soft = false) {
       needRamp(r, 'plate');
       this.rect(x, y, w, h, r.body);
       if (h >= 2) this.rect(x, y, w, 1, r.light);
       if (h >= 3) this.rect(x, y + h - 1, w, 1, r.dark);
       if (w >= 3 && h >= 3) this.rect(x, y + 1, 1, h - 2, r.shade);
+      if (soft && h >= 5) {                       // asked for, and room for it
+        this.rect(x, y + 1, w, 1, r.sheen);
+        this.rect(x, y + h - 2, w, 1, r.mid);
+        if (w >= 3) this.rect(x, y + 1, 1, h - 2, r.shade);
+      }
     }
 
     // A panel with its corner pixels cut away, which is how a small shape
     // reads as rounded. Light down the front - the right side - and shade
     // down the back.
-    round(x, y, w, h, r) {
+    round(x, y, w, h, r, soft = false) {
       needRamp(r, 'round');
       x = R(x); y = R(y); w = R(w); h = R(h);
       for (let i = 0; i < h; i++) {
@@ -195,9 +233,20 @@ const Pose = (() => {
         this.rect(x + inset, y + i, w - inset * 2, 1,
                   i === 0 ? r.light : i === h - 1 ? r.dark : r.body);
       }
+      // A form that asks to be soft, and is deep enough to show it, takes
+      // the midpoints on the row under its lit top and the row over its
+      // shaded bottom, so the curve turns over instead of stepping.
+      if (soft && h >= 6) {
+        this.rect(x + 1, y + 1, w - 2, 1, r.sheen);
+        this.rect(x + 1, y + h - 2, w - 2, 1, r.mid);
+      }
       if (w >= 4 && h >= 3) {
         this.rect(x + w - 1, y + 1, 1, h - 2, r.light);
         this.rect(x, y + 1, 1, h - 2, r.shade);
+      }
+      if (soft && w >= 7 && h >= 3) {             // and across, on a wide one
+        this.rect(x + w - 2, y + 1, 1, h - 2, r.sheen);
+        this.rect(x + 1, y + 1, 1, h - 2, r.mid);
       }
     }
 
@@ -287,7 +336,7 @@ const Pose = (() => {
     // largest moving shape on him. Now the lit edge is whichever normal faces
     // the lamp, which is up and ahead, so a swinging limb rotates its
     // highlight instead of snapping it somewhere else.
-    limb(x0, y0, x1, y1, t, r) {
+    limb(x0, y0, x1, y1, t, r, soft = false) {
       needRamp(r, 'limb');
       this.seg(x0, y0, x1, y1, t, r.body);
       if (t < 2) return;
@@ -296,6 +345,14 @@ const Pose = (() => {
       let nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
       if (nx - ny < 0) { nx = -nx; ny = -ny; }     // the normal facing up and ahead
       const lx = nx * o, ly = ny * o;
+      // Five pixels thick is the first width with a pixel to spare on each
+      // side of the core, so a limb that asks for it turns over through the
+      // half-tones. Nothing thinner can, and nothing gets it unasked.
+      if (soft && t >= 5) {
+        const hx = nx * (o - 1), hy = ny * (o - 1);
+        this.seg(x0 + hx, y0 + hy, x1 + hx, y1 + hy, 1, r.sheen);
+        this.seg(x0 - hx, y0 - hy, x1 - hx, y1 - hy, 1, r.mid);
+      }
       this.seg(x0 + lx, y0 + ly, x1 + lx, y1 + ly, 1, r.light);
       this.seg(x0 - lx, y0 - ly, x1 - lx, y1 - ly, 1, r.dark);
     }

@@ -48,10 +48,10 @@
     Every pose below is painted once into an offscreen canvas when the page loads and then
     blitted — the game never draws him with canvas calls per frame.
     Pick a clip, watch it move, or read the contact sheet at the bottom for every frame at once.<br>
-    <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> step a frame &nbsp; <kbd>1</kbd>–<kbd>9</kbd> clips
+    <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> step a frame &nbsp; <kbd>1</kbd>–<kbd>9</kbd><kbd>0</kbd><kbd>-</kbd><kbd>=</kbd> clips
   </p>
 
-  <div class="scroll"><canvas id="stage" width="960" height="440"></canvas></div>
+  <div class="scroll"><canvas id="stage" width="1060" height="440"></canvas></div>
 
   <div class="bar" id="clips"></div>
   <div class="bar">
@@ -66,6 +66,7 @@
     <button class="alt fc" data-face="1">Facing ▶</button>
     <button class="alt fc" data-face="-1">◀ Facing</button>
     <span class="gap"></span>
+    <button class="alt zm" data-zoom="2">2×</button>
     <button class="alt zm" data-zoom="3">3×</button>
     <button class="alt zm" data-zoom="4">4×</button>
     <button class="alt zm" data-zoom="6">6×</button>
@@ -147,8 +148,8 @@
 
     // reference sizes, right
     ref(540, floor, 3, 'three times size');
-    ref(788, floor, 1, 'in the game');
-    ref(868, floor, 1, 'mirrored', -S.facing);
+    ref(772, floor, 2, 'in the game, 2:1');
+    ref(920, floor, 2, 'mirrored', -S.facing);
 
     const f = anim.clip.frames;
     readEl.innerHTML = `<b>${anim.name}</b> &nbsp;·&nbsp; pose ${anim.pose()}` +
@@ -254,13 +255,30 @@
     clipBar.appendChild(b);
   });
 
+  // The clips the rifle bridges connect, and the bridges themselves. Asking
+  // for a bridge by name plays it on its own; asking for anything it leads
+  // to goes THROUGH it, exactly as playerArt does in the game. Without this
+  // the page cut straight from the idle to the run and the four frames of
+  // him bringing the rifle down could not be seen anywhere.
+  const BRIDGE = { shoulder: 1, raise: 1, rest: 1 };
+  const GROUND = { idle: 1, run: 1, runShoot: 1, shoot: 1 };
+
+  // Where the animator is heading: mid-bridge that is the clip it lands on.
+  function landing() { return BRIDGE[anim.name] ? anim.after : anim.name; }
+
   function pick(key) {
-    anim.set(key, true);
+    const at = landing();
+    if (at !== key) {
+      if (BRIDGE[key] || !GROUND[key] || !GROUND[at]) anim.set(key, true);
+      else if (at === 'idle') anim.set(key === 'shoot' ? 'raise' : 'shoulder', true, false, key);
+      else if (key === 'idle') anim.set('rest', true, false, key);
+      else anim.set(key, true);
+    }
     S.playing = true;
     syncButtons(); paintStage();
   }
   function syncButtons() {
-    clipBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.clip === anim.name));
+    clipBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.clip === landing()));
     document.querySelectorAll('.sp').forEach(b => b.classList.toggle('on', +b.dataset.speed === S.speed));
     document.querySelectorAll('.fc').forEach(b => b.classList.toggle('on', +b.dataset.face === S.facing));
     document.querySelectorAll('.zm').forEach(b => b.classList.toggle('on', +b.dataset.zoom === S.zoom));
@@ -280,8 +298,11 @@
     if (e.code === 'Space') { e.preventDefault(); S.playing = !S.playing; syncButtons(); }
     else if (e.code === 'ArrowRight') { e.preventDefault(); stepFrame(1); }
     else if (e.code === 'ArrowLeft') { e.preventDefault(); stepFrame(-1); }
-    else if (/^Digit[1-9]$/.test(e.code)) {
-      const c = Soldier.clipList[+e.code.slice(5) - 1];
+    else {
+      // 1-9 then 0, minus, equals: twelve clips need twelve keys.
+      const row = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6',
+                   'Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
+      const c = Soldier.clipList[row.indexOf(e.code)];
       if (c) pick(c.key);
     }
   });

@@ -94,7 +94,12 @@ function runArtTests() {
 
   // What this pass was actually asked for: weight, and a character who is
   // doing something while he stands there.
-  const squashes = [1, 2, 3, 4, 5, 6, 7, 8].map(i => Soldier.poses['run' + i].squash);
+  // The run's length is the clip's business, not this file's. It was eight
+  // frames, it is sixteen, and the next character will have its own number.
+  const RUN = Soldier.clips.run.frames.map(f => f[0]);
+  const RUN_N = RUN.length;
+  const runs = fn => RUN.map(n => fn(Soldier.poses[n], n));
+  const squashes = runs(p => p.squash);
   const travel = Math.max(...squashes) - Math.min(...squashes);
   rec('art', 'the run has weight in it - the hips rise and fall', travel >= 4,
       `hips travel ${travel}px across the cycle: ${squashes.join(' ')}`);
@@ -122,9 +127,10 @@ function runArtTests() {
   const order = [];
   for (let i = 0; i < 40; i++) { order.push(an.pose()); an.advance(1 / 60); }
   const seenRun = order.filter((v, i, s) => s[i - 1] !== v);
-  const allEight = [1, 2, 3, 4, 5, 6, 7, 8].every(i => order.includes('run' + i));
+  const allOfThem = RUN.every(n => order.includes(n));
   rec('clip', 'a looping clip plays every frame and comes back round',
-      allEight && seenRun.lastIndexOf('run1') > seenRun.indexOf('run8'), seenRun.join(' '));
+      allOfThem && seenRun.lastIndexOf('run1') > seenRun.indexOf(RUN[RUN_N - 1]),
+      seenRun.join(' '));
 
   // ------------------------------------------------------- in the game --
   state = 'play'; reset(); keysOff(); park();
@@ -308,11 +314,57 @@ function runArtTests() {
       for (let y = 0; y < FR.h; y++) if (d[(y * FR.w + x) * 4 + 3] > 128) return x;
     return -1;
   };
-  const edges = [];
-  for (let i = 1; i <= 8; i++) edges.push(leftEdge('idle' + i));
+  const edges = Soldier.clips.idle.frames.map(f => leftEdge(f[0]));
   const pulse = Math.max(...edges) - Math.min(...edges);
   rec('sheet', 'the idle does not pulse - his outline stays his outline',
       pulse <= 2, `left edge swings ${pulse}px: ${edges.join(' ')}`);
+
+  // 4b. The idle BREATHES. It used to step the crown of his head two rows
+  // in a single frame, twice a loop, because the chest filling and the hips
+  // settling landed on the same frame and added up - 592 and 572 pixels
+  // changing against 31 to 211 on the other six. The amplitude was never
+  // the problem and is unchanged; the step is. Measured off the headTop
+  // mark, which the paint function records as it draws the head, so it
+  // cannot go stale against the drawing.
+  const crowns = Soldier.clips.idle.frames.map(f => SH.mark(f[0], 'headTop', 1).y);
+  const steps = crowns.map((v, i) => v - crowns[(i + crowns.length - 1) % crowns.length]);
+  const worstStep = Math.max(...steps.map(Math.abs));
+  const swing = Math.max(...crowns) - Math.min(...crowns);
+  rec('art', 'the idle breathes rather than pops - his head moves a row at a time',
+      worstStep <= 1 && swing >= 3,
+      `crown ${crowns.join(' ')}, worst step ${worstStep}px over a ${swing}px breath`);
+
+  // 4c. The clockwork is running. The escapement was a 2x2 glass with one
+  // pixel hopping between two corners of it: two changed pixels a step, on
+  // a character where the smallest thing else that moves changes thirty.
+  // Two pixels at five a second is not motion, it is a painted-on detail.
+  // Baked here rather than read off the atlas, because no two poses in the
+  // sheet differ in the gear ALONE - so this is the only way to ask what
+  // the gear is worth by itself.
+  const gearN = new Set(Soldier.clips.idle.frames.map(f => Soldier.poses[f[0]].tick)).size;
+  const gearPoses = {};
+  for (let t = 0; t < gearN; t++) gearPoses['g' + t] = Object.assign({}, Soldier.poses.idle1, { tick: t });
+  const gearSheet = Soldier.def.bake(gearPoses);
+  const gearPx = t => {
+    const c = document.createElement('canvas');
+    c.width = FR.w; c.height = FR.h;
+    const x = c.getContext('2d');
+    gearSheet.blitFrame(x, 'g' + t, 1, 0, 0, 1);
+    return x.getImageData(0, 0, FR.w, FR.h).data;
+  };
+  const shots = [];
+  for (let t = 0; t < gearN; t++) shots.push(gearPx(t));
+  const moved = [];
+  for (let t = 0; t < gearN; t++) {
+    const a = shots[t], b = shots[(t + 1) % gearN];
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4)
+      if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++;
+    moved.push(n);
+  }
+  rec('art', 'the clockwork on his chest is running, not painted on',
+      gearN >= 4 && Math.min(...moved) >= 4,
+      `${gearN} positions of the gear, ${moved.join('/')} pixels change between them`);
 
   // 5. Nothing appears and disappears. A fourth pair of brass buttons used to
   // arrive on his chest for three frames of the idle and leave again, because
@@ -341,10 +393,10 @@ function runArtTests() {
   // cannot stride like a sprinter, and RUN is a settled control - but three
   // quarters of his motion being slide is not a run cycle.
   let fwd = -99, back = 99;
-  for (let i = 1; i <= 8; i++) {
-    const k = Soldier.poses['run' + i].legF;
+  runs(p => {
+    const k = p.legF;
     if ((k.lift || 0) <= 1) { fwd = Math.max(fwd, k.fx); back = Math.min(back, k.fx); }
-  }
+  });
   const perStep = fwd - back, ticks = Soldier.clips.run.frames.reduce((a, f) => a + f[1], 0);
   const footSpeed = (perStep * 2) / (ticks / 60);
   rec('art', 'his feet very nearly keep up with him', footSpeed >= 80,
@@ -396,20 +448,20 @@ function runArtTests() {
   // sole of a boot is its top row plus three, plus one more if it is pitched.
   const sole = k => (FOOT_ROW - 3 - (k.lift || 0)) + 3 + ((k.pitch || 0) ? 1 : 0);
   const airborne = [], planted = [];
-  for (let i = 1; i <= 8; i++) {
-    const R = Soldier.poses['run' + i];
+  RUN.forEach((n, i) => {
+    const R = Soldier.poses[n];
     const lo = Math.max(sole(R.legF), sole(R.legB));
-    (lo < FOOT_ROW ? airborne : planted).push(i);
-  }
+    (lo < FOOT_ROW ? airborne : planted).push(i + 1);
+  });
   rec('art', 'the run leaves the ground, and comes back to it',
       airborne.length >= 2 && planted.length >= 4,
-      `airborne on ${airborne.join(' and ') || 'NO frame - this is a march'}, planted on ${planted.length} of 8`);
+      `airborne on ${airborne.join(' and ') || 'NO frame - this is a march'}, planted on ${planted.length} of ${RUN_N}`);
 
   // 8. Two rig channels in the run had quietly become constants when the
   // squash values changed under them, so the shako stopped reacting to the
   // stride at all and nothing noticed for two passes. A channel that takes
   // one value in all eight frames is not a channel.
-  const live = ch => new Set([1, 2, 3, 4, 5, 6, 7, 8].map(i => Soldier.poses['run' + i][ch])).size;
+  const live = ch => new Set(runs(p => p[ch])).size;
   rec('art', 'the shako still answers to the stride', live('capY') > 1,
       `capY takes ${live('capY')} values across the cycle, plumeX ${live('plumeX')}`);
 
@@ -466,21 +518,26 @@ function runArtTests() {
   // going in and once coming out, constantly. A negated plume lag accounted
   // for most of it and a flat lean for the rest.
   let pops = [];
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= RUN_N; i++) {
     const r = Soldier.poses['run' + i], a = Soldier.poses['runAim' + i];
     // where the plume tip lands: the head x, the cap offset, then the tilt
     const tip = p => p.lean + p.capX + (p.headX || 0) + p.plumeX;
     const d = Math.abs(tip(a) - tip(r));
-    if (d > 1) pops.push(`run${i} ${d}px`);
+    if (d > 1) pops.push(`run${i} ${d.toFixed(2)}px`);
   }
   rec('art', 'squeezing the trigger does not throw his plume sideways',
       pops.length === 0,
-      pops.join(', ') || 'the plume moves at most 1px on the swap, in all 8 frames');
+      pops.join(', ') || `the plume moves at most 1px on the swap, in all ${RUN_N} frames`);
 
   const probe = new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle');
+  // Every frame of the idle, at every tick it can be caught on: the point
+  // is that NONE of them carries into the run, so the set has to be the
+  // whole clip rather than a number somebody typed when it was shorter.
+  const IDLE_F = Soldier.clips.idle.frames;
+  const entries = IDLE_F.reduce((a, f) => a + f[1], 0);
   let leaked = [], jumped = 0;
-  for (let i = 0; i < 8; i++) {
-    for (let t = 0; t < 13; t++) {
+  for (let i = 0; i < IDLE_F.length; i++) {
+    for (let t = 0; t < IDLE_F[i][1]; t++) {
       probe.set('idle', true); probe.i = i; probe.t = t;
       probe.set('run', false, true);
       if (probe.i !== 0 || probe.t !== 0) leaked.push(`idle${i + 1}@${t}`);
@@ -490,13 +547,17 @@ function runArtTests() {
   }
   rec('clip', 'starting to run begins at the contact pose, whatever the idle was doing',
       leaked.length === 0 && jumped <= 1,
-      leaked.length ? `${leaked.length} of 104 entry points carried, e.g. ${leaked[0]}`
-                    : `104 entry points, furthest the first tick reaches is frame ${jumped + 1}`);
-  probe.set('run', true); probe.i = 3; probe.t = 1;
+      leaked.length ? `${leaked.length} of ${entries} entry points carried, e.g. ${leaked[0]}`
+                    : `${entries} entry points, furthest the first tick reaches is frame ${jumped + 1}`);
+  // The run holds each frame for a single tick now, so there is no part-way
+  // point inside a frame to carry - the frame index is the whole of the
+  // phase, and that is what has to survive the swap.
+  const mid = Math.floor(RUN_N / 2) + 1;
+  probe.set('run', true); probe.i = mid; probe.t = 0;
   probe.set('runShoot', false, true);
   rec('clip', 'squeezing the trigger mid-stride does not reset the legs',
-      probe.name === 'runShoot' && probe.i === 3 && probe.t === 1,
-      `run frame 4 -> ${probe.name} frame ${probe.i + 1}, t ${probe.t}`);
+      probe.name === 'runShoot' && probe.i === mid && probe.t === 0,
+      `run frame ${mid + 1} -> ${probe.name} frame ${probe.i + 1}, t ${probe.t}`);
 
   // 10. THE RECOIL LANDS ON THE SHOT. playerArt only ever called
   // anim.set('shoot', false, true), which is a no-op once the clip is

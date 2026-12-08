@@ -68,7 +68,7 @@ the later characters' gait on purpose, before character two.
 |---|---|
 | `game.js` | The whole game: level parsing, physics, enemies, art, sound, HUD |
 | `pose.js` | The pose system: bakes a character's poses into an offscreen atlas, blits them, plays named clips. Character-agnostic — the other nine use it too |
-| `soldier.js` | The tin soldier: his palette, his rig, his 42 poses and 9 clips |
+| `soldier.js` | The tin soldier: his palette, his rig, his 70 poses and 12 clips |
 | `soldier.html` | The showcase. Open it to watch him on his own, with a contact sheet of every frame |
 | `index.html`, `style.css` | The page, the HUD, the touch pads, the splash |
 | `build-level.js` | Builds the level map from a short description — **and refuses to emit one that breaks the design rules** |
@@ -258,9 +258,9 @@ have to learn them again:
 * **Equal length is not equal cadence.** `Anim.set` can carry a clip's phase
   into the next clip so that firing on the move does not snap the legs back to
   frame one. The first version of that guard compared frame COUNTS — and the
-  idle is also eight frames, at eleven to thirteen ticks a frame against the
-  run's two, so starting to run carried the idle's phase in and then burned the
-  surplus off on the first tick, jumping up to six frames of the cycle at once.
+  idle is also sixteen frames, at six ticks a frame against the run's one, so
+  starting to run carried the idle's phase in and then burned the surplus off
+  on the first tick, jumping up to six frames of the cycle at once.
   A clip now has to declare a named `phase` and match hold for hold. With ten
   characters coming, a proxy that happens to be true today is not a guard.
 * **A condition can quietly become a constant.** `capY: squash > 0 ? 1 : 0` and
@@ -355,6 +355,45 @@ have to learn them again:
   were `width: 100%`, so the contact sheet rendered at 0.47× on an 800px
   window and more than half of every sprite's pixels never reached the screen.
   Both are fixed; the sheet scrolls sideways rather than resample.
+* **A palette can get deeper without anyone choosing more colours.** Seven
+  steps a material, but still five authored: `mid` and `sheen` are the
+  midpoints of the pairs either side of them, mixed in `ramp()`. Ten
+  materials times five hand-picked colours is already more palette than
+  anybody holds in their head; seventy would be a palette nobody could keep
+  consistent, and the midpoint is the one value that cannot be wrong. The
+  five that were authored keep their exact values, so nothing that was drawn
+  before this changed by a pixel.
+* **Softness is asked for, not inferred from size.** The first version of
+  that change gave the half-tones to any shape big enough to hold them. His
+  head is 9x7 and qualified, so it got a two-pixel shadow down one side and
+  a banded forehead — on the one surface the palette comment calls flat
+  enamel on purpose. `plate`, `round` and `limb` take a `soft` flag now and
+  default to off. The shape knows what it is; its bounding box does not.
+* **More frames is a sampling change, and it must not become a timing
+  change.** The run went from eight frames held two ticks to sixteen held
+  one: the same sixteen-tick cycle, the same stride, the same speed, twice
+  the sampling. The eight the table describes are kept exactly, at the even
+  positions, and the new ones are their midpoints — so the gait that four
+  reviews argued over is still the gait, and the slip measured per planted
+  transition actually halved, from 0.83px to 0.42px. Blend over front and
+  back leg rather than over lead and trail: at the half-cycle those two
+  trade places, and a blend in their terms swaps a leg in mid-step.
+* **A test that counts to eight by hand expires.** Six run checks and two
+  idle ones had the frame count typed into them, so doubling either clip
+  failed them for being out of date rather than for being wrong. They ask
+  the clip how long it is now. A test should name a property, not a size.
+* **Two pixels is not motion.** The escapement window was 16 pixels with one
+  of them hopping between two corners of a 2x2 glass — two changed pixels a
+  step, where the quietest thing else in the idle changes thirty. It reads
+  as a painted-on detail, which is the opposite of the point of putting
+  clockwork on the front of a clockwork soldier. 5x5 with a 3x3 glass and a
+  two-tooth gear turning 45 degrees a step: four pixels change every time,
+  for nine more pixels of chest.
+* **A character is its definition, not its atlas.** `Soldier.def` is
+  exported, with a `bake()` that makes a sheet from poses you supply. The
+  gear test needed two poses differing in one rig channel and no two poses
+  in the real atlas differ in only one — so without this the only honest way
+  to measure a single channel was not available at all.
 * **Measure the thing, do not read the code for it.** Every defect fixed in the
   fourth and fifth passes was found by someone resolving the rig arithmetic or reading
   `getImageData` off the baked atlas. All of them had survived several
