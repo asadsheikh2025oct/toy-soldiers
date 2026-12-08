@@ -54,9 +54,16 @@ early, we stop having done the things that mattered most.
 
 Same way we have worked all along: one phase, then you look at it, then the next.
 
-### Phase 1 — The soldier (the art gate)
+### Phase 1 — The soldier (the art gate) — SIGNED OFF 2026-12-08
 *Short, and nothing else gets touched. The point is to settle the look before
 nine more characters and a drawer full of effects are drawn in it.*
+
+**Closed by Fahad on 2026-12-08.** The look is settled: 38x44 pixels of
+drawing in a 64x56 frame, `image-rendering: pixelated`, 54 colours on screen
+out of a declared 70 on seven-step ramps, 70 poses in 12 clips, baked once
+into an offscreen atlas. Six
+independent reviews, the last of them with no blockers. The nine characters
+of phase 3 are drawn to this standard, in this system, at this resolution.
 
 - The tin soldier rebuilt as a proper set of poses: idle with the key turning,
   a 4-pose run cycle with weight in it, jump, fall, land, shoot with recoil,
@@ -208,6 +215,17 @@ mechanics and every asset and level had to be redone.
 
 ## 6. Where this picks up
 
-Phase 1 is unblocked and needs nothing further. The one thing it ends with is a
-decision: the soldier, animated and on screen on his own, for Fahad to approve
-or send back before anything else is drawn in that style.
+**Phase 1 is closed.** Fahad signed the soldier off on 2026-12-08. The look,
+the resolution and the pose system are settled, and the nine characters of
+phase 3 inherit all three.
+
+**Phase 2 — game feel — is next, and it has its own gate.** It has not
+started. Nothing above it is open: the art gate asked for a character and got
+one, and phase 2 asks for no new art pipeline, which is why it is the cheapest
+visible win on the list. The first hour of it is enemy deaths — the toy coming
+apart — and hit-stop, which is two lines.
+
+What phase 1 leaves behind for it: `Pose.Sheet` bakes any character's poses
+into an atlas and blits them, `Soldier.def.bake()` makes a sheet from poses you
+supply, and `test-soldier.js` is 36 checks that measure the drawing rather than
+the code that made it. Debris, dust and cogs are drawings too.

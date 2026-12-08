@@ -110,6 +110,10 @@ re-checks the whole level against the new arc rather than silently going stale.
 
 ## The soldier
 
+**Signed off on 2026-12-08**, after six independent reviews. The look, the
+resolution and the pose system below are settled — the nine characters still
+to come are drawn to this standard, in this system, at this size.
+
 Everything the player character is drawn from lives in `pose.js` and
 `soldier.js`. A character is a **rig** — a handful of numbers per pose saying
 where the hips, feet, shoulders, hands, head, cap, rifle and wind-up key are —
