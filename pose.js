@@ -10,7 +10,7 @@
 //  only the palette, the poses and the paint function live in the character
 //  file next to it.
 //
-//    Paint   pixel-art primitives, light from the top-left
+//    Paint   pixel-art primitives, light from the top-front
 //    Sheet   bakes {poses, paint} into an atlas; blit() puts one on a canvas
 //    Anim    plays named clips of poses with per-frame hold times
 //
@@ -31,6 +31,14 @@ const Pose = (() => {
   // Every material is five steps of one colour, darkest first. Keeping the
   // shape of a ramp fixed is what makes two characters look like they were
   // drawn by the same hand.
+  //
+  // The light comes from the top and from the FRONT - above and ahead of the
+  // character, who is always painted facing right. Top-left is the usual
+  // pixel-art convention, but it puts a character's face and chest in shadow
+  // and lights the back of his head, and the face is the thing that has to
+  // read. Lighting the front also means the wind-up key, which lives between
+  // his shoulder blades, sits in shade where it belongs instead of competing
+  // with him. The light mirrors with him, so it is always on his face.
   const ramp = (dark, shade, body, light, lit) => ({ dark, shade, body, light, lit });
 
   // The same material seen on the far side of the body: everything one step
@@ -38,7 +46,7 @@ const Pose = (() => {
   const far = r => ({ dark: r.dark, shade: r.dark, body: r.shade, light: r.body, lit: r.light });
 
   // ------------------------------------------------------------- Paint ----
-  // Draws in whole pixels on purpose. At 14x26 a soldier has no pixels to
+  // Draws in whole pixels on purpose. A sprite this size has no pixels to
   // waste on antialiasing, so every primitive rounds and nothing is rotated
   // by the canvas - angles are resolved to pixels here instead.
   class Paint {
@@ -51,16 +59,18 @@ const Pose = (() => {
     }
     px(x, y, col) { this.rect(x, y, 1, 1, col); }
 
-    // A flat tin panel: lit along the top edge, dark along the bottom.
+    // A flat tin panel: lit along the top edge, dark along the bottom, and
+    // shaded down the back edge, which is the left one.
     plate(x, y, w, h, r) {
       this.rect(x, y, w, h, r.body);
       if (h >= 2) this.rect(x, y, w, 1, r.light);
       if (h >= 3) this.rect(x, y + h - 1, w, 1, r.dark);
-      if (w >= 3 && h >= 3) this.rect(x + w - 1, y + 1, 1, h - 2, r.shade);
+      if (w >= 3 && h >= 3) this.rect(x, y + 1, 1, h - 2, r.shade);
     }
 
     // A panel with its corner pixels cut away, which is how a small shape
-    // reads as rounded. Light down the left side, shade down the right.
+    // reads as rounded. Light down the front - the right side - and shade
+    // down the back.
     round(x, y, w, h, r) {
       x = R(x); y = R(y); w = R(w); h = R(h);
       for (let i = 0; i < h; i++) {
@@ -69,9 +79,62 @@ const Pose = (() => {
                   i === 0 ? r.light : i === h - 1 ? r.dark : r.body);
       }
       if (w >= 4 && h >= 3) {
-        this.rect(x, y + 1, 1, h - 2, r.light);
-        this.rect(x + w - 1, y + 1, 1, h - 2, r.shade);
+        this.rect(x + w - 1, y + 1, 1, h - 2, r.light);
+        this.rect(x, y + 1, 1, h - 2, r.shade);
       }
+    }
+
+    // A filled ellipse. disc() only does circles, and the bow of a wind-up
+    // key - the loop you grip - is an oval.
+    oval(cx, cy, rx, ry, col) {
+      cx = R(cx); cy = R(cy);
+      for (let y = -ry; y <= ry; y++) {
+        const t = 1 - (y * y) / (ry * ry);
+        const w = t <= 0 ? 0 : Math.floor(rx * Math.sqrt(t) + 0.4);
+        this.rect(cx - w, cy + y, w * 2 + 1, 1, col);
+      }
+    }
+
+    // The outline of an ellipse. The bow of a key has to be a hole you could
+    // put a finger through, not a blob, or it stops reading as a key.
+    ring(cx, cy, rx, ry, col) {
+      const n = Math.max(16, R((rx + ry) * 5));
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        this.px(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, col);
+      }
+    }
+
+    // A triangle, scanline, whole pixels. A shako tapers and a plume comes to
+    // a point, and nothing else gets either of them right.
+    tri(x0, y0, x1, y1, x2, y2, col) {
+      const pts = [[x0, y0], [x1, y1], [x2, y2]].map(q => [R(q[0]), R(q[1])]);
+      const top = Math.min(pts[0][1], pts[1][1], pts[2][1]);
+      const bot = Math.max(pts[0][1], pts[1][1], pts[2][1]);
+      for (let y = top; y <= bot; y++) {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < 3; i++) {
+          const a = pts[i], b = pts[(i + 1) % 3];
+          if ((a[1] <= y && b[1] >= y) || (b[1] <= y && a[1] >= y)) {
+            if (a[1] === b[1]) { lo = Math.min(lo, a[0], b[0]); hi = Math.max(hi, a[0], b[0]); }
+            else {
+              const x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]);
+              lo = Math.min(lo, x); hi = Math.max(hi, x);
+            }
+          }
+        }
+        if (lo <= hi) this.rect(R(lo), y, R(hi) - R(lo) + 1, 1, col);
+      }
+    }
+
+    // Half-tone. A checker of one colour over another is how a curve gets
+    // from one step of a ramp to the next without inventing a sixth colour
+    // or softening an edge.
+    dither(x, y, w, h, col, phase = 0) {
+      x = R(x); y = R(y); w = R(w); h = R(h);
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++)
+          if (((i + j + phase) & 1) === 0) this.px(x + i, y + j, col);
     }
 
     // A line of square brush, Bresenham. Limbs and the spokes of the key are
@@ -99,8 +162,9 @@ const Pose = (() => {
       const o = Math.floor((t - 1) / 2);
       const vertical = Math.abs(y1 - y0) > Math.abs(x1 - x0);
       if (vertical) {
-        this.seg(x0 - o, y0, x1 - o, y1, 1, r.light);
-        this.seg(x0 - o + t - 1, y0, x1 - o + t - 1, y1, 1, r.dark);
+        // upright, so the light reaches the front of it: the right edge
+        this.seg(x0 - o + t - 1, y0, x1 - o + t - 1, y1, 1, r.light);
+        this.seg(x0 - o, y0, x1 - o, y1, 1, r.dark);
       } else {
         this.seg(x0, y0 - o, x1, y1 - o, 1, r.light);
         this.seg(x0, y0 - o + t - 1, x1, y1 - o + t - 1, 1, r.dark);
@@ -118,6 +182,42 @@ const Pose = (() => {
     gleam(x, y, w, col) { this.rect(x, y, w, 1, col); }
   }
 
+  // --------------------------------------------------------- edge pass ----
+  // Run once per pose while the atlas is being baked. A character has to
+  // separate from whatever happens to be behind him, and two things do it: a
+  // rim of light along the edges the lamp can reach, and a dark contour along
+  // the ones it cannot. Both are a property of the silhouette, so they are
+  // found from the finished pixels rather than drawn by hand - every pose
+  // needs them and no pose should have to remember.
+  const hexRGB = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16),
+                       parseInt(h.slice(5, 7), 16)];
+
+  const edgePass = (ctx, w, h, opt) => {
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    const solid = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] > 128 ? 1 : 0;
+    const rim = opt.rim ? hexRGB(opt.rim) : null;
+    const con = opt.contour ? hexRGB(opt.contour) : null;
+    const k = opt.strength === undefined ? 0.3 : opt.strength;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, o = i * 4;
+      const up = y > 0 && solid[i - w], dn = y < h - 1 && solid[i + w];
+      const lf = x > 0 && solid[i - 1],  rt = x < w - 1 && solid[i + 1];
+      if (solid[i]) {
+        // His own pixel, with sky above it or ahead of it: the lamp gets here.
+        if (rim && (!up || !rt)) {
+          for (let c = 0; c < 3; c++) d[o + c] = R(d[o + c] + (rim[c] - d[o + c]) * k);
+        }
+      } else if (con && (up || lf) && !dn && !rt) {
+        // Empty, with him above or behind it and nothing below or ahead: the
+        // underside of the silhouette, where he meets his own shadow. The
+        // !dn && !rt is what stops this filling the gaps between his legs.
+        d[o] = con[0]; d[o + 1] = con[1]; d[o + 2] = con[2]; d[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  };
+
   // ------------------------------------------------------------- Sheet ----
   // def = {
   //   frame:  {w, h}       the box each pose is painted into
@@ -125,6 +225,7 @@ const Pose = (() => {
   //   anchor: {x, y}       where that box sits inside the frame
   //   poses:  {name: rig}  whatever the paint function understands
   //   paint:  (paint, rig, info) => void      always drawn facing RIGHT
+  //   edge:   {rim, contour, strength}        optional; see edgePass above
   // }
   // Facing left is the mirror of the pixels already rendered, not a second
   // painting, so the two directions can never drift apart.
@@ -155,6 +256,7 @@ const Pose = (() => {
           // as it draws them, so they can never go stale against the art
           mark: (key, x, y) => { marks[key] = [x, y]; },
         });
+        if (def.edge) edgePass(sctx, fw, fh, def.edge);
         atlas.drawImage(scratch, i * fw, 0);
         atlas.save();
         atlas.translate((i + 1) * fw, fh);

@@ -8,7 +8,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #0f1118; color: #d8dae3;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 22px 14px 60px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 14px 60px; }
   h1 { font-size: 1.1rem; letter-spacing: 3px; color: #e8c75a; margin: 0 0 4px;
        text-transform: uppercase; font-weight: 600; }
   .sub { margin: 0 0 20px; font-size: 0.82rem; color: #7f8599; line-height: 1.6; }
@@ -42,7 +42,7 @@
     <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> step a frame &nbsp; <kbd>1</kbd>–<kbd>9</kbd> clips
   </p>
 
-  <canvas id="stage" width="880" height="320"></canvas>
+  <canvas id="stage" width="960" height="440"></canvas>
 
   <div class="bar" id="clips"></div>
   <div class="bar">
@@ -57,15 +57,15 @@
     <button class="alt fc" data-face="1">Facing ▶</button>
     <button class="alt fc" data-face="-1">◀ Facing</button>
     <span class="gap"></span>
+    <button class="alt zm" data-zoom="3">3×</button>
     <button class="alt zm" data-zoom="4">4×</button>
     <button class="alt zm" data-zoom="6">6×</button>
-    <button class="alt zm" data-zoom="8">8×</button>
     <span class="gap"></span>
     <button class="alt" id="boxes">Show the boxes</button>
   </div>
   <div class="read" id="read"></div>
 
-  <h2>Every pose, three times size</h2>
+  <h2>Every frame of every clip, in order</h2>
   <canvas id="sheet" width="880" height="200"></canvas>
 </div>
 
@@ -91,16 +91,16 @@
     sx.fillRect(0, 0, stage.width, stage.height);
 
     const z = S.zoom;
-    const floor = 248;                                  // the floor line, in page pixels
+    const floor = 352;                                  // the floor line, in page pixels
     sx.fillStyle = '#1d212c';
     sx.fillRect(0, floor, stage.width, stage.height - floor);
     sx.fillStyle = '#272c3a';
     sx.fillRect(0, floor, stage.width, 1);
 
     // the big view, left
-    const bx = 70, soleRow = A.y + BOX.h - 1;           // the row his soles stand on
+    const bx = 56, soleRow = A.y + BOX.h - 1;           // the row his soles stand on
     const by = floor - (soleRow + 1) * z;
-    shadow(bx + (A.x + BOX.w / 2) * z, floor, 34 * z / 6);
+    shadow(bx + (A.x + BOX.w / 2) * z, floor, BOX.w * z * 0.62);
     sheet.blitFrame(sx, anim.pose(), S.facing, bx, by, z);
     if (S.boxes) {
       sx.strokeStyle = 'rgba(214,81,74,0.55)'; sx.lineWidth = 1;
@@ -111,9 +111,9 @@
     }
 
     // reference sizes, right
-    ref(520, floor, 3, 'three times size');
-    ref(680, floor, 1, 'in the game');
-    ref(760, floor, 1, 'mirrored', -S.facing);
+    ref(540, floor, 3, 'three times size');
+    ref(788, floor, 1, 'in the game');
+    ref(868, floor, 1, 'mirrored', -S.facing);
 
     const f = anim.clip.frames;
     readEl.innerHTML = `<b>${anim.name}</b> &nbsp;·&nbsp; pose ${anim.pose()}` +
@@ -142,41 +142,43 @@
   // you only want to look at one picture.
   // Clips flow left to right and wrap, so a nine-clip character fits in a
   // picture you can take in at once rather than a column you have to scroll.
-  const Z = 3, CW = F.w * Z + 6, CH = F.h * Z + 14, HEAD = 20, PAD = 16, GAP = 18;
+  const Z = 3, CW = F.w * Z + 6, CH = F.h * Z + 16, HEAD = 20, PAD = 16, GAP = 16;
   function paintSheet() {
-    const avail = sheetC.width - PAD * 2;
-    const groups = Soldier.clipList.map(c => {
-      const frames = Soldier.clips[c.key].frames;
-      return { c, frames, w: frames.length * CW };
-    });
-    let x = PAD, y = PAD;
-    for (const g of groups) {
-      if (x > PAD && x - PAD + g.w > avail) { x = PAD; y += HEAD + CH + GAP; }
-      g.x = x; g.y = y;
-      x += g.w + GAP;
-    }
-    sheetC.height = y + HEAD + CH + PAD;
+    // One row per clip. The row is as wide as the longest clip and the canvas
+    // is sized to suit, so nothing runs off the edge and every clip can be
+    // read straight across as the sequence it is.
+    const widest = Math.max(...Soldier.clipList.map(c => Soldier.clips[c.key].frames.length));
+    sheetC.width = PAD * 2 + widest * CW;
+    const rows = Soldier.clipList.map(c => ({ c, frames: Soldier.clips[c.key].frames }));
+    sheetC.height = PAD * 2 + rows.length * (HEAD + CH + GAP) - GAP;
 
     hx.fillStyle = '#171a23';
     hx.fillRect(0, 0, sheetC.width, sheetC.height);
 
-    for (const g of groups) {
+    rows.forEach((g, ri) => {
+      const gy = PAD + ri * (HEAD + CH + GAP);
       hx.fillStyle = '#e8c75a';
-      hx.font = '600 11px system-ui, sans-serif';
-      hx.fillText(g.c.label.toUpperCase(), g.x, g.y + 11);
+      hx.font = '600 12px system-ui, sans-serif';
+      hx.fillText(g.c.label.toUpperCase(), PAD, gy + 11);
+      hx.fillStyle = '#5b6276';
+      hx.font = '11px system-ui, sans-serif';
+      const ticks = g.frames.reduce((a, f) => a + f[1], 0);
+      hx.fillText(`${g.frames.length} frames · ${ticks} ticks · ${(ticks / 60).toFixed(2)}s` +
+                  (Soldier.clips[g.c.key].loop ? ' · loops' : ''),
+                  PAD + 150, gy + 11);
       hx.fillStyle = '#394052';
-      hx.fillRect(g.x, g.y + 16, g.w - 6, 1);
+      hx.fillRect(PAD, gy + 16, sheetC.width - PAD * 2, 1);
 
       g.frames.forEach(([pose, hold], i) => {
-        const cx = g.x + i * CW, cy = g.y + HEAD;
+        const cx = PAD + i * CW, cy = gy + HEAD;
         hx.fillStyle = i % 2 ? '#1a1e28' : '#1d2230';
         hx.fillRect(cx, cy, CW - 4, CH);
         sheet.blitFrame(hx, pose, 1, cx + 1, cy + 2, Z);
         hx.fillStyle = '#6a7186';
         hx.font = '10px system-ui, sans-serif';
-        hx.fillText(`${pose} · ${hold}f`, cx + 3, cy + CH - 4);
+        hx.fillText(`${pose} · ${hold}f`, cx + 3, cy + CH - 5);
       });
-    }
+    });
   }
 
   // ----------------------------------------------------------- the driving --

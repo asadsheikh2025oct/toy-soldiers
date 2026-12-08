@@ -39,7 +39,7 @@ rescue is a wound-down toy you re-wind, not a tied-up prisoner.
 |---|---|
 | `game.js` | The whole game: level parsing, physics, enemies, art, sound, HUD |
 | `pose.js` | The pose system: bakes a character's poses into an offscreen atlas, blits them, plays named clips. Character-agnostic — the other nine use it too |
-| `soldier.js` | The tin soldier: his palette, his rig, his 21 poses and 9 clips |
+| `soldier.js` | The tin soldier: his palette, his rig, his 42 poses and 9 clips |
 | `soldier.html` | The showcase. Open it to watch him on his own, with a contact sheet of every frame |
 | `index.html`, `style.css` | The page, the HUD, the touch pads, the splash |
 | `build-level.js` | Builds the level map from a short description — **and refuses to emit one that breaks the design rules** |
@@ -95,6 +95,25 @@ second painting, so the two directions cannot drift apart.
 `drawPlayer()` in `game.js` only chooses a clip, from the state `update()`
 already keeps. The simulation knows nothing about animation.
 
+**His size is decided in `soldier.js`, not in `game.js`.** `reset()` reads
+`Soldier.box`, so there is one copy of it and the art owns it. He is an 18×40
+hitbox — two tiles tall — painted inside a 64×56 frame that the rifle, the
+plume, the key and a long stride all reach outside of. Before he grew, the
+level was measured: the tightest headroom above anywhere he can stand is eight
+tiles and there are no corridors at all, so the new size needed no change to
+the map. If he ever grows again, measure it again first.
+
+The light comes from above and in **front** of him, not from the top left.
+Top left is the usual pixel-art convention and it puts a character's face and
+chest in shadow; the face is the thing that has to read. It also leaves the
+wind-up key, which lives between his shoulder blades, in the shade where it
+belongs instead of competing with him. The light mirrors with him.
+
+Two things are applied to every pose automatically, from the finished pixels,
+because every pose needs them and no pose should have to remember: a rim of
+lamplight along his top and front edges, and a dark contour under the rest.
+That is `edge` in the sheet definition and `edgePass` in `pose.js`.
+
 To look at him:
 
 ```
@@ -102,7 +121,27 @@ soldier.html
 ```
 
 Pick a clip, step through it a frame at a time, flip him, magnify him, or read
-the contact sheet at the bottom for every frame at once.
+the contact sheet at the bottom — one row per clip, every frame in order, with
+how long the clip runs.
+
+A few things that were learnt drawing him, written down so the next nine do not
+have to learn them again:
+
+* **Sleeves are the colour of the coat.** His arms started navy, like the cap
+  and the trousers, and a red-coated soldier read as a blue one.
+* **A head needs a neck.** Any rig value that lifts the head can open a hole at
+  his throat, so the neck is drawn to whatever height the pose leaves. A hat
+  cannot have the same treatment, because in the collapse it has to come off —
+  so there is a test instead, and only the frame where he is pitching over is
+  allowed a gap between the brim and the head.
+* **A one-pixel ring is all edge**, so the rim-light pass brightens the whole
+  of it. That is what turned the key's bow into a gold hoop the size of his
+  head the first time round.
+* **A hand goes on the small of the stock**, not on the receiver, or the arm is
+  drawn across the middle of the rifle and it reads as two unrelated objects.
+* **Generate a cycle, do not type it.** The run is one four-phase stride table
+  played twice with the legs swapped, and `runShoot` is built from the run, so
+  the halves cannot drift however much the table is fiddled with.
 
 ## Running the tests
 
@@ -123,8 +162,10 @@ The drawing layer has its own suite, kept apart so the gameplay one stays at 69:
 eval(await (await fetch('test-soldier.js?x=' + Date.now())).text()); runArtTests()
 ```
 
-Two of its checks are counter-examples for bugs that were really there:
+Three of its checks are counter-examples for bugs that were really there:
 `onGround` is **not** a steady signal — standing on flat ground it alternates
-true/false every frame, which flickered him between standing and falling — and
+true/false every frame, which flickered him between standing and falling;
 `reset()` puts `stats.shots` back to 0, so a shot counter that only ever moved
-up sat above it for good and the firing poses never played again.
+up sat above it for good and the firing poses never played again; and a `capY`
+of −1 lifts the shako a pixel clear of his head, which on a hat that size does
+not read as a bounce, it reads as the hat coming off.

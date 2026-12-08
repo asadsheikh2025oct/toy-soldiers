@@ -161,7 +161,10 @@ function mkEnemy(kind, x, yTop) {
 function reset() {
   const L = parseLevel();
   spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
-  player = { x: L.start.x, y: L.start.y, w: 14, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
+  // The art owns the character's size: soldier.js is where he is drawn and
+  // where his dimensions are decided, and the physics asks it rather than
+  // keeping a second copy that can drift out of step with the drawing.
+  player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0,
              lastGroundX: null, bestX: L.start.x, stuck: 0 };
   bullets = []; ebullets = [];
@@ -646,7 +649,7 @@ function playerArt(dt) {
   // Compare, then store unconditionally: reset() puts stats.shots back to 0,
   // and a counter that only ever moved up would sit above it for good and
   // the firing poses would never play again.
-  if (stats.shots > s.shots) { s.fire = 0.2; s.kick = 0.06; }
+  if (stats.shots > s.shots) { s.fire = 0.2; s.kick = 0.07; }
   s.shots = stats.shots;
   const hurtNow = p.down <= 0 && p.invuln > s.wasInvuln + 0.001;
   s.wasInvuln = p.invuln;
@@ -666,8 +669,8 @@ function playerArt(dt) {
   // Interruptions first, in the order they matter.
   if (p.down > 0) { if (!s.wasDown) { s.anim.set('collapse', true); s.lock = 9; } }
   else if (s.wasDown) { s.anim.set('idle', true); s.lock = 0; }
-  else if (hurtNow) { s.anim.set('hurt', true); s.lock = 0.24; }
-  else if (landNow) { s.anim.set('land', true); s.lock = 0.15; }
+  else if (hurtNow) { s.anim.set('hurt', true); s.lock = 17 / 60; }
+  else if (landNow) { s.anim.set('land', true); s.lock = 14 / 60; }
   s.wasDown = p.down > 0;
 
   if (s.lock <= 0) {
@@ -685,7 +688,7 @@ function drawPlayer() {
   // the flicker that says you cannot be hit again yet
   if (p.invuln > 0 && p.down <= 0 && Math.floor(stats.time * 14) % 2) return;
   Soldier.sheet.blit(ctx, art.anim.pose(), p.facing,
-                     p.x, p.y, art.kick > 0 ? -p.facing : 0, 0);
+                     p.x, p.y, art.kick > 0 ? -p.facing * 2 : 0, 0);
 }
 
 function drawEnemy(e) {
