@@ -68,6 +68,10 @@ const Soldier = (() => {
     return o;
   };
   const HAND = down(C.face, 1), BARREL = down(C.steel, 1);
+  // The hand he has let go with, lying on the floor and out of the lamp. It
+  // used to be written as HAND.shade, which is a colour string handed to a
+  // primitive that wants a ramp - see the two paragraphs below.
+  const HAND_DOWN = down(C.face, 2);
 
   // ---------------------------------------------------------- geometry ----
   const FRAME  = { w: 64, h: 56 };
@@ -517,14 +521,24 @@ const Soldier = (() => {
     drawKey(p, 31, G - 10, s ? 0 : 0.1, C.keyb, 0, -1, info);  // the same bronze
                                                                // he wears upright
     windingPlate(p, 31, G - 10, 0, -1);
-    p.round(21, G - 3 + s, 4, 3, HAND.shade);              // a hand, let go of it all
+    // These next two lines were both painted in the wrong colour entirely
+    // for three passes, and no test in this repository could see it. round()
+    // takes a RAMP and was handed the colour string HAND.shade, so r.body
+    // came out undefined; oval() takes a COLOUR and was handed the C.face
+    // ramp object. Assigning either to ctx.fillStyle is silently ignored by
+    // the canvas, so both shapes came out in whatever was painted just
+    // before them: the hand in far steel off windingPlate, and HIS HEAD IN
+    // BRASS off the collar - 24 of the 51 pixels in it. These two frames
+    // hold for 609 ticks, so that was a gold-headed soldier for the whole of
+    // every death screen. Paint throws on both mistakes now.
+    p.round(21, G - 3 + s, 4, 3, HAND_DOWN);               // a hand, let go of it all
 
     // His head, cheek on the floor. An oval, not a box: a row off each end,
     // the back of the skull turned away from you and in shade, the lamp along
     // the top, and the floor dark underneath him.
     p.rect(37, G - 6, 4, 3, C.brass.shade);                // the collar, bridging
     p.px(39, G - 5, C.brass.light);
-    p.oval(44, G - 4, 5, 3, C.face);                       // the head itself
+    p.oval(44, G - 4, 5, 3, C.face.body);                  // the head itself
     p.rect(40, G - 6, 2, 6, C.face.shade);                 // the back of his skull
     p.rect(40, G - 5, 1, 4, C.face.dark);
     p.rect(42, G - 7, 5, 1, C.face.light);                 // the lamp along the top

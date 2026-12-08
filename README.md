@@ -275,6 +275,30 @@ have to learn them again:
   so a fourth pair arrived on his chest for three frames of the idle — 38% of
   the loop — and left again. Counted up from the belt and fixed at three pairs,
   they cannot.
+* **A primitive that cannot be misused is worth more than a rule about it.**
+  `Paint` has two families — `plate`, `round` and `limb` take a RAMP, and
+  `rect`, `px`, `oval`, `ring`, `tri`, `dither`, `seg`, `disc` and `gleam`
+  take a COLOUR STRING — and for a long time nothing at the call site told
+  them apart. Hand one the other and nothing threw: assigning an object or
+  `undefined` to `ctx.fillStyle` is **silently ignored** by the canvas, the
+  previous `fillStyle` stays in force, and the shape comes out in whatever was
+  painted just before it. Which is almost always a declared palette colour, so
+  the closed-palette test stays green and no check in the repository can see
+  it at all. Two calls out of ninety were wrong, both in the collapse: his head
+  was painted **brass** and his dropped hand **far steel**, in the two frames
+  that hold for 609 ticks — a gold-headed soldier for the whole of every death
+  screen, through three passes and two reviews. Both primitives throw now. The
+  general lesson is the one in the heading: nine more paint functions are
+  coming, they will be written by someone who knows the rule, and they will
+  slip anyway.
+* **A sprite is only honest at 1:1 or at a whole multiple.** The game's canvas
+  had no `image-rendering`, so the browser bilinear-filtered every pixel of
+  him — 2× on a 1280×720 window, 1.25× on an 800×450 one — while `soldier.html`
+  set `pixelated` and showed him crisp. He was being judged sharper than he
+  shipped. The showcase had the mirror of the same fault: both its canvases
+  were `width: 100%`, so the contact sheet rendered at 0.47× on an 800px
+  window and more than half of every sprite's pixels never reached the screen.
+  Both are fixed; the sheet scrolls sideways rather than resample.
 * **Measure the thing, do not read the code for it.** Every defect fixed in the
   fourth and fifth passes was found by someone resolving the rig arithmetic or reading
   `getImageData` off the baked atlas. All of them had survived several

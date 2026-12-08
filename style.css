@@ -4,7 +4,17 @@ html, body { margin: 0; height: 100%; background: #12141b; overflow: hidden;
 
 .stage { position: relative; width: 100vw; height: 100vh; display: flex;
   align-items: center; justify-content: center; }
-canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none; }
+/* The canvas is 640x360 and the browser scales it to the window, so WITHOUT
+   this it bilinear-filters him: 2x on a 1280x720 window, 1.25x on an 800x450
+   one. Every decision this art is made of is one pixel wide - the eye, the
+   gloss on the enamel, the nose that breaks the silhouette, the rim that
+   steps one place up its own ramp, the escapement window on his chest - and
+   none of it survives a smooth upscale. The showcase page had this and the
+   game did not, so he was being judged crisper than he shipped.
+   crisp-edges first for engines that only know that spelling; pixelated
+   wins wherever both are understood. */
+canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
+  image-rendering: crisp-edges; image-rendering: pixelated; }
 
 /* ===== HUD ===== */
 .hud { position: absolute; top: 10px; left: 12px; display: flex; align-items: center; gap: 12px;

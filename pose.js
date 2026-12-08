@@ -134,19 +134,49 @@ const Pose = (() => {
   // Draws in whole pixels on purpose. A sprite this size has no pixels to
   // waste on antialiasing, so every primitive rounds and nothing is rotated
   // by the canvas - angles are resolved to pixels here instead.
+  // Paint has two families of primitive and NOTHING at the call site tells
+  // them apart: plate, round and limb take a RAMP, everything else takes a
+  // COLOUR STRING. Hand one the other and nothing threw. Assigning an object
+  // or undefined to ctx.fillStyle is silently ignored by the canvas - the
+  // PREVIOUS fillStyle stays in force - so the shape comes out in whatever
+  // was painted just before it. Which is almost always a declared palette
+  // colour, so the closed-palette test stays green and no check in this
+  // repository can see the defect at all.
+  //
+  // It cost the soldier a brass head and a steel hand for the whole of the
+  // ten-second death screen, through three passes and two reviews, from two
+  // wrong calls out of ninety. Nine more paint functions are coming and they
+  // will be written by someone who knows the rule and slips anyway. So the
+  // slip is a load-time exception now, which is the cheapest moment there is
+  // to find out.
+  const needCol = (col, who) => {
+    if (typeof col === 'string') return col;
+    const ramp = col && typeof col === 'object' && typeof col.body === 'string';
+    throw new TypeError('pose.js: Paint.' + who + ' takes a colour string, not ' +
+      (ramp ? 'a ramp - a step of it, such as r.body' : String(col)));
+  };
+  const needRamp = (r, who) => {
+    if (r && typeof r === 'object' && typeof r.body === 'string') return r;
+    throw new TypeError('pose.js: Paint.' + who + ' takes a ramp {dark..lit}, not ' +
+      (typeof r === 'string' ? 'the single colour ' + r + ' - pass the whole ramp'
+                             : String(r)));
+  };
+
   class Paint {
     constructor(ctx) { this.c = ctx; }
 
     rect(x, y, w, h, col) {
+      needCol(col, 'rect');
       if (w <= 0 || h <= 0) return;
       this.c.fillStyle = col;
       this.c.fillRect(R(x), R(y), R(w), R(h));
     }
-    px(x, y, col) { this.rect(x, y, 1, 1, col); }
+    px(x, y, col) { needCol(col, 'px'); this.rect(x, y, 1, 1, col); }
 
     // A flat tin panel: lit along the top edge, dark along the bottom, and
     // shaded down the back edge, which is the left one.
     plate(x, y, w, h, r) {
+      needRamp(r, 'plate');
       this.rect(x, y, w, h, r.body);
       if (h >= 2) this.rect(x, y, w, 1, r.light);
       if (h >= 3) this.rect(x, y + h - 1, w, 1, r.dark);
@@ -157,6 +187,7 @@ const Pose = (() => {
     // reads as rounded. Light down the front - the right side - and shade
     // down the back.
     round(x, y, w, h, r) {
+      needRamp(r, 'round');
       x = R(x); y = R(y); w = R(w); h = R(h);
       for (let i = 0; i < h; i++) {
         const inset = (i === 0 || i === h - 1) ? 1 : 0;
@@ -172,6 +203,7 @@ const Pose = (() => {
     // A filled ellipse. disc() only does circles, and the bow of a wind-up
     // key - the loop you grip - is an oval.
     oval(cx, cy, rx, ry, col) {
+      needCol(col, 'oval');
       cx = R(cx); cy = R(cy);
       for (let y = -ry; y <= ry; y++) {
         const t = 1 - (y * y) / (ry * ry);
@@ -183,6 +215,7 @@ const Pose = (() => {
     // The outline of an ellipse. The bow of a key has to be a hole you could
     // put a finger through, not a blob, or it stops reading as a key.
     ring(cx, cy, rx, ry, col) {
+      needCol(col, 'ring');
       const n = Math.max(16, R((rx + ry) * 5));
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2;
@@ -193,6 +226,7 @@ const Pose = (() => {
     // A triangle, scanline, whole pixels. A shako tapers and a plume comes to
     // a point, and nothing else gets either of them right.
     tri(x0, y0, x1, y1, x2, y2, col) {
+      needCol(col, 'tri');
       const pts = [[x0, y0], [x1, y1], [x2, y2]].map(q => [R(q[0]), R(q[1])]);
       const top = Math.min(pts[0][1], pts[1][1], pts[2][1]);
       const bot = Math.max(pts[0][1], pts[1][1], pts[2][1]);
@@ -216,6 +250,7 @@ const Pose = (() => {
     // from one step of a ramp to the next without inventing a sixth colour
     // or softening an edge.
     dither(x, y, w, h, col, phase = 0) {
+      needCol(col, 'dither');
       x = R(x); y = R(y); w = R(w); h = R(h);
       for (let j = 0; j < h; j++)
         for (let i = 0; i < w; i++)
@@ -225,6 +260,7 @@ const Pose = (() => {
     // A line of square brush, Bresenham. Limbs and the spokes of the key are
     // angles, and this is where an angle becomes pixels.
     seg(x0, y0, x1, y1, t, col) {
+      needCol(col, 'seg');
       x0 = R(x0); y0 = R(y0); x1 = R(x1); y1 = R(y1);
       const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
       const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -251,6 +287,7 @@ const Pose = (() => {
     // the lamp, which is up and ahead, so a swinging limb rotates its
     // highlight instead of snapping it somewhere else.
     limb(x0, y0, x1, y1, t, r) {
+      needRamp(r, 'limb');
       this.seg(x0, y0, x1, y1, t, r.body);
       if (t < 2) return;
       const o = (t - 1) / 2;
@@ -263,6 +300,7 @@ const Pose = (() => {
     }
 
     disc(cx, cy, rad, col) {
+      needCol(col, 'disc');
       for (let y = -rad; y <= rad; y++) {
         const w = Math.floor(Math.sqrt(Math.max(0, rad * rad - y * y)) + 0.4);
         this.rect(cx - w, cy + y, w * 2 + 1, 1, col);
@@ -270,7 +308,7 @@ const Pose = (() => {
     }
 
     // A straight edge of light along the top of something already drawn.
-    gleam(x, y, w, col) { this.rect(x, y, w, 1, col); }
+    gleam(x, y, w, col) { needCol(col, 'gleam'); this.rect(x, y, w, 1, col); }
   }
 
   // --------------------------------------------------------- edge pass ----

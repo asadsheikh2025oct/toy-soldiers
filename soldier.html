@@ -8,13 +8,22 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #0f1118; color: #d8dae3;
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 14px 60px; }
+  /* Wide enough for the contact sheet at 1:1 (1616px). Prose gets its own
+     width below, because a 1680px line is unreadable. */
+  .wrap { max-width: 1680px; margin: 0 auto; padding: 22px 14px 60px; }
   h1 { font-size: 1.1rem; letter-spacing: 3px; color: #e8c75a; margin: 0 0 4px;
        text-transform: uppercase; font-weight: 600; }
-  .sub { margin: 0 0 20px; font-size: 0.82rem; color: #7f8599; line-height: 1.6; }
+  .sub { margin: 0 0 20px; font-size: 0.82rem; color: #7f8599; line-height: 1.6;
+         max-width: 840px; }
   .sub a { color: #8c96a8; }
-  canvas { display: block; width: 100%; height: auto; image-rendering: pixelated;
-    border-radius: 6px; background: #39405e; }
+  /* width: 100% meant both canvases were RESAMPLED to the column: the stage
+     at 0.79x and the contact sheet at 0.47x on an 800px window, so more than
+     half of every sprite's pixels never reached the screen on the page three
+     reviews have been reading him on. A canvas is only honest at 1:1, so
+     they are shown at their own size and the narrow case scrolls instead. */
+  canvas { display: block; width: auto; height: auto; max-width: none;
+    image-rendering: pixelated; border-radius: 6px; background: #39405e; }
+  .scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
   h2 { font-size: 0.72rem; letter-spacing: 2px; color: #7f8599; margin: 26px 0 8px;
        text-transform: uppercase; font-weight: 600; }
 
@@ -42,7 +51,7 @@
     <kbd>space</kbd> play/pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> step a frame &nbsp; <kbd>1</kbd>–<kbd>9</kbd> clips
   </p>
 
-  <canvas id="stage" width="960" height="440"></canvas>
+  <div class="scroll"><canvas id="stage" width="960" height="440"></canvas></div>
 
   <div class="bar" id="clips"></div>
   <div class="bar">
@@ -66,7 +75,11 @@
   <div class="read" id="read"></div>
 
   <h2>Every frame of every clip, in order</h2>
-  <canvas id="sheet" width="880" height="200"></canvas>
+  <p class="sub" style="margin:-2px 0 10px">
+    Shown at 1:1, three times size — scroll it sideways on a narrow window rather than
+    let the browser resample it. Half of his pixels used to go missing here.
+  </p>
+  <div class="scroll"><canvas id="sheet" width="880" height="200"></canvas></div>
 </div>
 
 <script src="pose.js"></script>
