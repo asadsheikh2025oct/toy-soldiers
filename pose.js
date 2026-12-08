@@ -12,7 +12,8 @@
 //
 //    Paint   pixel-art primitives, light from the top-front
 //    Sheet   bakes {poses, paint} into an atlas; blit() puts one on a canvas
-//    Anim    plays named clips of poses with per-frame hold times
+//    Anim    plays named clips of poses with per-frame hold times, and can
+//            chain one into another in either direction
 //    reach   two bones to a target, the root travelling if it cannot be met
 //
 //  No dependencies. Loaded as a plain script; exposes one global, `Pose`.
@@ -468,15 +469,31 @@ const Pose = (() => {
              a.frames.length === b.frames.length &&
              a.frames.every((f, i) => f[1] === b.frames[i][1]);
     }
-    set(name, force, carry) {
+    //
+    // `then` is where to go when this clip finishes, overriding the clip's
+    // own `next`. A clip could already chain OUT of itself; this is the
+    // other half, and without it there is no way to chain INTO anything.
+    // That absence had a visible symptom: the soldier's idle holds his rifle
+    // at ease, almost vertical, and every other upright clip carries it
+    // across him, so the muzzle jumped 28 pixels - 44% of the frame - in a
+    // single frame every time the player pushed the stick or let go of it.
+    // A bridging clip is the answer, and a bridging clip is useless if it
+    // can only ever land in one place: the same two frames of him bringing
+    // the rifle down have to run into the run, into running fire, or into
+    // whatever the next character wants. Every one of the nine after him
+    // will have a rest stance, so every one of them would have hit this.
+    set(name, force, carry, then) {
       if (!force && this.name === name) return this;
       const c = this.clips[name];
       if (!c) throw new Error('pose.js: no clip named ' + name);
       const keep = carry && this.sharesPhase(this.clip, c);
       const i = keep ? this.i : 0, t = keep ? this.t : 0;
       this.name = name; this.clip = c; this.i = i; this.t = t; this.done = false;
+      this.then = then || null;
       return this;
     }
+    // Where this clip will hand over to when it ends, if anywhere.
+    get after() { return this.then || this.clip.next || null; }
     advance(dt) {
       const f = this.clip.frames;
       this.t += dt * 60;
@@ -487,7 +504,8 @@ const Pose = (() => {
         else if (this.clip.loop) this.i = 0;
         else {
           this.done = true; this.t = 0;
-          if (this.clip.next) { this.set(this.clip.next, true); }
+          const after = this.after;
+          if (after) this.set(after, true);
           break;
         }
       }

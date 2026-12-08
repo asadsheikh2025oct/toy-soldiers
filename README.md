@@ -310,6 +310,27 @@ have to learn them again:
   A threshold taken from the grid is a constraint. A threshold taken from
   today's output is a regression alarm wearing a constraint's name, and the
   next person reads it as the second.
+* **Look at the seams, not only at the clips.** Three reviews measured
+  landmarks inside clips and across one clip boundary. Nobody measured the
+  transitions the state machine actually produces, and the largest
+  single-frame move on the whole character was hiding there: his idle holds
+  the rifle at ease, almost vertical, every other upright clip carries it
+  across him, and there was nothing in between — so the muzzle moved **28.2
+  px in one frame**, 44% of the frame width, on the longest object on him,
+  every time the player pushed the stick or let go of it. It is a two-frame
+  bridge each way now and the worst ground transition is 11 px. The part
+  that belongs to the system rather than to the soldier: `Anim` could chain
+  **out** of a clip with `next` and had no way to chain **in**, so there was
+  nowhere for a transition to live. `set()` takes a `then` now. Every one of
+  the nine characters after him will have a rest stance, and every one of
+  them would have hit this.
+* **Two cues for one event must be the same line of code.** The sprite's
+  recoil shove fired on the shot; the recoil *animation* did not, because
+  the call that selects the firing clip is deliberately not forced and so is
+  a no-op once the clip is already running. An 11-tick clip free-ran against
+  a 10-tick fire rate, and the recoil drifted further behind every shot
+  until it wrapped — up to a sixth of a second late, in the action the
+  player performs most. Both come off the same `if` now.
 * **A primitive that cannot be misused is worth more than a rule about it.**
   `Paint` has two families — `plate`, `round` and `limb` take a RAMP, and
   `rect`, `px`, `oval`, `ring`, `tri`, `dither`, `seg`, `disc` and `gleam`
@@ -321,7 +342,7 @@ have to learn them again:
   the closed-palette test stays green and no check in the repository can see
   it at all. Two calls out of ninety were wrong, both in the collapse: his head
   was painted **brass** and his dropped hand **far steel**, in the two frames
-  that hold for 609 ticks — a gold-headed soldier for the whole of every death
+  that hold for 609 ticks — a gold-headed soldier for every death
   screen, through three passes and two reviews. Both primitives throw now. The
   general lesson is the one in the heading: nine more paint functions are
   coming, they will be written by someone who knows the rule, and they will

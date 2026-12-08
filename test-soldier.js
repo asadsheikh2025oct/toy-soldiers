@@ -106,10 +106,17 @@ function runArtTests() {
       `${idlePoses.size} poses, ${idleKeys.size} positions of the key`);
 
   // ------------------------------------------------------------- clips --
+  // land now hands over to 'rest' - the two frames of the rifle coming back
+  // up to the at-ease - and 'rest' hands over to the idle, so this walks a
+  // chain of two rather than one.
   const an = new Pose.Anim(sheet, Soldier.clips, 'land');
-  let guard = 0;
-  while (an.name === 'land' && ++guard < 600) an.advance(1 / 60);
-  rec('clip', 'a clip with a follow-on runs into it', an.name === 'idle', `landed in ${guard} ticks -> ${an.name}`);
+  let guard = 0, chain = [an.name];
+  while (an.name !== 'idle' && ++guard < 600) {
+    an.advance(1 / 60);
+    if (an.name !== chain[chain.length - 1]) chain.push(an.name);
+  }
+  rec('clip', 'a clip with a follow-on runs into it', an.name === 'idle',
+      `${chain.join(' -> ')} in ${guard} ticks`);
 
   an.set('run', true);
   const order = [];
@@ -413,6 +420,46 @@ function runArtTests() {
   // run carried the idle's phase in and then burned the surplus off in one
   // tick, jumping up to six frames of the cycle at once. Both halves are
   // checked here: every idle entry point, and the case the carry is for.
+  // 9a. THE RIFLE MAY NOT TELEPORT. Three reviews measured landmarks inside
+  // clips and across one seam; nobody measured the transitions the state
+  // machine actually produces, and that is where the largest single-frame
+  // move on the character was hiding. The idle holds the rifle at ease, ang
+  // 78, and every other upright clip carries it between +2 and -22: the
+  // muzzle moved 28.2px - 44% of the frame width - in one frame, every time
+  // the player pushed the stick or let go of it.
+  // The bridges are two frames each, so a transition is allowed to be a
+  // transition; what is not allowed is a cut. The airborne clips are
+  // exempt by the same reasoning as the comment in game.js.
+  const seq = n => {
+    const out = [], a = new Pose.Anim(sheet, Soldier.clips, n);
+    let g = 0;
+    do { out.push(a.pose()); a.advance(1 / 60); } while (++g < 200 && a.name === n);
+    return { first: out[0], last: out[out.length - 1], after: a.name };
+  };
+  const mzOf = p => sheet.mark(p, 'muzzle', 1);
+  const hop = (a, b) => {
+    const u = mzOf(a), v = mzOf(b);
+    return (u && v) ? Math.hypot(v.x - u.x, v.y - u.y) : 0;
+  };
+  // every ground transition playerArt can reach, written out by hand so the
+  // test says what the game does rather than re-deriving it from the game
+  const routes = [
+    ['idle', 'shoulder'], ['shoulder', 'run'], ['shoulder', 'runShoot'],
+    ['idle', 'raise'], ['raise', 'shoot'],
+    ['run', 'rest'], ['runShoot', 'rest'], ['shoot', 'rest'],
+    ['land', 'rest'], ['hurt', 'rest'], ['rest', 'idle'],
+    ['run', 'runShoot'], ['runShoot', 'run'],
+  ];
+  let jumps = [];
+  for (const [from, to] of routes) {
+    const leave = seq(from).last, enter = Soldier.clips[to].frames[0][0];
+    const d = hop(leave, enter);
+    if (d > 12) jumps.push(`${from}->${to} ${d.toFixed(1)}px`);
+  }
+  rec('art', 'the rifle travels between clips instead of teleporting',
+      jumps.length === 0,
+      jumps.join(', ') || `${routes.length} ground transitions, none moves the muzzle more than 12px`);
+
   // 9b. The phase carry holds the LEGS across run -> runShoot. Nothing held
   // the upper body, and nobody looked: the plume tip was moving 7 and 8
   // pixels sideways on a body eighteen wide at the instant of the swap, once
@@ -450,6 +497,48 @@ function runArtTests() {
   rec('clip', 'squeezing the trigger mid-stride does not reset the legs',
       probe.name === 'runShoot' && probe.i === 3 && probe.t === 1,
       `run frame 4 -> ${probe.name} frame ${probe.i + 1}, t ${probe.t}`);
+
+  // 10. THE RECOIL LANDS ON THE SHOT. playerArt only ever called
+  // anim.set('shoot', false, true), which is a no-op once the clip is
+  // running, so an 11-tick clip free-ran against a 10-tick fire rate and the
+  // recoil drifted further behind every shot until it wrapped - while kick,
+  // the sprite shove, fired on the shot every time. Two cues for one event,
+  // pulling apart, in the action the player performs most.
+  keysOff(); park();
+  let shotAt = [], recoilAt = [], was = null, lastShots = stats.shots;
+  Object.assign(keys, { fire: true });
+  for (let t = 0; t < 90; t++) {
+    update(1 / 60); draw();
+    if (stats.shots > lastShots) { shotAt.push(t); lastShots = stats.shots; }
+    const p = art.anim.pose();
+    if (p === 'recoil1' && was !== 'recoil1') recoilAt.push(t);
+    was = p;
+  }
+  keysOff();
+  // every shot should have a recoil within a frame or two of it, and that
+  // gap must not grow: a drifting gap is the defect, not a large one.
+  const lags = shotAt.map(t => {
+    const r = recoilAt.find(x => x >= t);
+    return r === undefined ? 99 : r - t;
+  }).filter(v => v < 99);
+  const spread = lags.length ? Math.max(...lags) - Math.min(...lags) : 99;
+  rec('play', 'every shot gets its own recoil, and the gap does not drift',
+      lags.length >= 6 && spread <= 1 && Math.max(...lags) <= 2,
+      `${shotAt.length} shots, ${recoilAt.length} recoils, lag ${
+        lags.length ? Math.min(...lags) + '-' + Math.max(...lags) : 'n/a'} ticks`);
+
+  // 11. The art block must not outlive a reset. The suite's own firing
+  // checks used to leave art.fire above zero, so running it twice in one
+  // page scored 30/31 - and pressing Play again within a fifth of a second
+  // of a shot spawned him mid-recoil.
+  park(); keysOff();
+  step(6, { fire: true });
+  reset();
+  rec('play', 'a reset leaves no art state behind',
+      art.fire === 0 && art.kick === 0 && art.lock === 0 && art.shots === 0 &&
+      art.fellAt === 0 && art.anim.name === 'idle',
+      `fire ${art.fire}, kick ${art.kick}, lock ${art.lock}, shots ${art.shots}, clip ${art.anim.name}`);
+  park(); keysOff();
 
   // ---------------------------------------------------------------------
   state = wasState; Sfx.muted = wasMuted; keysOff(); artDt = 1 / 60;

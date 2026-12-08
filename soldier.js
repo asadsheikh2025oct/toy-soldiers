@@ -638,7 +638,7 @@ const Soldier = (() => {
   // That buys about eleven pixels of ground a step where the old table claimed
   // twelve, so the ground has to come from CADENCE instead: the holds go from
   // 4,3,4,3 to a flat 2, which is 16 ticks a cycle rather than 28. With the
-  // heel-to-toe roll on top he now covers around a hundred pixels a second
+  // heel-to-toe roll on top he now covers eighty-three pixels a second
   // against the game's 190, where before it was fifty-one. He still slips -
   // a toy with short legs in a long coat cannot stride like a sprinter, and
   // the run speed is a settled control that is not mine to change - but it is
@@ -834,6 +834,38 @@ const Soldier = (() => {
     });
   }
 
+  // --- the rifle travelling ---------------------------------------------
+  // His idle holds the rifle at ease, ang 78, butt by his boot. Every other
+  // upright clip carries it across him between +2 and -22. There was nothing
+  // between the two and no way to get there, so the muzzle moved 28 pixels in
+  // a single frame - 44% of the frame width, on the longest object on him -
+  // every time the player pushed the stick or let go of it, which is the
+  // commonest input in the game. It read as the gun teleporting.
+  //
+  // Two frames each way at 50 and 16 degrees, so the swing is 78 -> 50 -> 16
+  // -> -18 in four roughly even steps over four ticks.
+  //
+  // Each is built from the pose it is travelling TOWARDS, not from a new
+  // drawing, because only the rifle is in transit. Going into the run his
+  // legs are already running - they have to be, he is already moving at a
+  // hundred and ninety pixels a second, and holding the idle's planted legs
+  // for four ticks would trade a rifle cut for twelve pixels of foot-skate,
+  // which is the thing an entire pass went into removing. Coming back to the
+  // idle, and raising to fire from a standstill, his legs are planted,
+  // because they are.
+  //
+  // I tried to have the second hand arrive on the rifle a frame before the
+  // aim does, which is the order it happens in. It does not fit: braced from
+  // the idle's upright shoulders the grips sit 14.4 and 15.6 px out against
+  // a reach of 12 plus 2 of shoulder roll, and the arm test caught it. The
+  // second hand comes on with the aim instead, and lift2 leans one pixel
+  // into it so the body is already going somewhere.
+  const HALF = { x: 38, y: 36, ang: 50 }, CARRY = { x: 38, y: 36, ang: 16 };
+  poses.swing1 = rig(poses.run1,  { gun: HALF });
+  poses.swing2 = rig(poses.run1,  { gun: CARRY });
+  poses.lift1  = rig(poses.idle1, { gun: HALF });
+  poses.lift2  = rig(poses.idle1, { gun: CARRY, lean: 1 });
+
   // --- hit --------------------------------------------------------------
   // Three frames: the impact, the stagger, the recovery. One frame of being
   // hurt is a flicker; three is something that happened to him.
@@ -876,8 +908,13 @@ const Soldier = (() => {
                           gun: { x: 43, y: 46, ang: 2 },
                           legF: { fx: 6 }, legB: { fx: -8 },
                           back: { hx: 7, hy: 5 } });
-  poses.collapse4 = rig({ flat: 1 });
-  poses.collapse5 = rig({ flat: 2 });
+  // onFeet: 0 because they are the two drawings of him flat on the floor.
+  // They inherited NEUTRAL's 1 and nothing overrode it - harmless only
+  // because the floor test filters on flat before it ever consults
+  // onFeet, but a hand-declared safety flag that states the opposite of the
+  // truth in two of forty-six poses is a trap set for the next person.
+  poses.collapse4 = rig({ flat: 1, onFeet: 0 });
+  poses.collapse5 = rig({ flat: 2, onFeet: 0 });
 
   // ------------------------------------------------------------ clips -----
   // Holds are in 60ths of a second. The run is a flat two ticks a frame now.
@@ -900,9 +937,21 @@ const Soldier = (() => {
     runShoot: { loop: true,  phase: 'stride', frames: eight('runAim') },
     rise:     { loop: false, frames: [['rise1', 7], ['rise2', 10]] },
     fall:     { loop: false, frames: [['fall1', 6], ['fall2', 10]] },
-    land:     { loop: false, next: 'idle', frames: [['land1', 6], ['land2', 4], ['land3', 4]] },
+    // land and hurt settle through 'rest' rather than cutting to the idle,
+    // which is where two more of the big transitions were: land3 -> idle1
+    // moved the muzzle 27.3px and fall2 -> idle1 moved it 26.9.
+    land:     { loop: false, next: 'rest', frames: [['land1', 6], ['land2', 4], ['land3', 4]] },
+
+    // --- the rifle travelling ---------------------------------------------
+    // 'shoulder' and 'raise' have no next of their own on purpose: the whole
+    // point of a bridge is that it can land anywhere, so the caller says
+    // where with the fourth argument to Anim.set. 'rest' only ever ends up
+    // in one place, so it can name it.
+    shoulder: { loop: false, frames: [['swing1', 2], ['swing2', 2]] },
+    raise:    { loop: false, frames: [['lift1', 2], ['lift2', 2]] },
+    rest:     { loop: false, next: 'idle', frames: [['lift2', 2], ['lift1', 2]] },
     shoot:    { loop: true,  frames: [['aim', 2], ['recoil1', 3], ['recoil2', 3], ['aim', 3]] },
-    hurt:     { loop: false, next: 'idle', frames: [['hurt1', 5], ['hurt2', 6], ['hurt3', 6]] },
+    hurt:     { loop: false, next: 'rest', frames: [['hurt1', 5], ['hurt2', 6], ['hurt3', 6]] },
     collapse: { loop: false, frames: [['collapse1', 6], ['collapse2', 7], ['collapse3', 5],
                                       ['collapse4', 9], ['collapse5', 600]] },
   };

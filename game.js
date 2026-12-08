@@ -174,6 +174,9 @@ function reset() {
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
   stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
+  // The art block is state too, and it used to outlive this. See ART_CLEAR.
+  Object.assign(art, ART_CLEAR);
+  if (art.anim) art.anim.set('idle', true);
   state = 'play';
   if (againBtn) againBtn.style.display = 'none';
   document.querySelectorAll('.touch').forEach(t => t.classList.remove('away'));
@@ -637,6 +640,14 @@ const art = {
   kick: 0,        // the recoil shove - art only, the hitbox never moves
   shots: 0, wasDown: false, wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0,
 };
+// Everything in art that is not the Anim itself, so reset() can put it
+// back. It used to survive a reset: the art suite's own firing checks left
+// art.fire above zero, so the next run's first check saw the shoot clip and
+// the suite scored 31/31 only on a fresh page. The same state is what made
+// pressing Play again within a fifth of a second of a shot spawn him
+// mid-recoil, and art.fellAt surviving would have produced a spurious land.
+const ART_CLEAR = { lock: 0, fire: 0, kick: 0, shots: 0, wasDown: false,
+                    wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0 };
 const LAND_VY = 190;      // slower than this and he just steps down
 const COYOTE = 0.06;      // see playerArt: onGround is not a steady signal
 
@@ -649,7 +660,16 @@ function playerArt(dt) {
   // Compare, then store unconditionally: reset() puts stats.shots back to 0,
   // and a counter that only ever moved up would sit above it for good and
   // the firing poses would never play again.
-  if (stats.shots > s.shots) { s.fire = 0.2; s.kick = 0.07; }
+  // The anim.set below cannot do this: it is called without force, so once
+  // the shoot clip is running it is a no-op for ever after. The clip is 11
+  // ticks and the fire rate is 10, so it free-ran against the shots and the
+  // recoil drifted further behind every one until it wrapped - while kick,
+  // the two-pixel sprite shove, fired on the shot every time. Two cues for
+  // the same event, pulling apart. Now they are the same line.
+  if (stats.shots > s.shots) {
+    s.fire = 0.2; s.kick = 0.07;
+    if (s.anim.name === 'shoot') s.anim.set('shoot', true);
+  }
   s.shots = stats.shots;
   const hurtNow = p.down <= 0 && p.invuln > s.wasInvuln + 0.001;
   s.wasInvuln = p.invuln;
@@ -673,16 +693,39 @@ function playerArt(dt) {
   else if (landNow) { s.anim.set('land', true); s.lock = 14 / 60; }
   s.wasDown = p.down > 0;
 
+  // The rifle has to TRAVEL. The idle holds it at ease, almost vertical, and
+  // every other upright clip carries it across him; there was nothing in
+  // between and no way to get there, so the muzzle moved 28 pixels in one
+  // frame every time the stick went over or came back. go() puts a two-frame
+  // bridge in the way: 'shoulder' when he is leaving the idle to move,
+  // 'raise' when he is leaving it to fire on the spot, 'rest' coming back.
+  // The fourth argument to set() is where the bridge lands, which is why the
+  // same two frames can run into the run or into running fire.
+  //
+  // The airborne clips are deliberately NOT bridged. A jump is fast and
+  // high-energy, the cut is smaller, and both bridges are drawn with feet on
+  // the floor - borrowing them for a jump would fix 20 pixels of rifle by
+  // putting his legs in the wrong place for four ticks.
+  const bridging = { shoulder: 1, raise: 1, rest: 1 };
+  const go = (name, keepPhase) => {
+    const a = s.anim;
+    const landing = bridging[a.name] ? a.after : a.name;
+    if (landing === name) return;                   // there, or on the way
+    if (landing === 'idle') a.set(name === 'shoot' ? 'raise' : 'shoulder', true, false, name);
+    else if (name === 'idle') a.set('rest', true, false, name);
+    else a.set(name, false, keepPhase);
+  };
+
   if (s.lock <= 0) {
     const moving = Math.abs(p.vx) > 1;
     if (!grounded) s.anim.set(p.vy < -20 ? 'rise' : 'fall');
-    // The third argument carries the phase across. run and runShoot are built
-    // from the same leg table on purpose, so restarting at frame one every
-    // time the player squeezes the trigger snapped the legs back to the
-    // contact pose - once going in and once coming out, twice a burst, in
-    // the commonest thing anyone does in this game.
-    else if (s.fire > 0) s.anim.set(moving ? 'runShoot' : 'shoot', false, true);
-    else s.anim.set(moving ? 'run' : 'idle', false, true);
+    // The second argument to go carries the phase across. run and runShoot
+    // are built from the same leg table on purpose, so restarting at frame
+    // one every time the player squeezes the trigger snapped the legs back
+    // to the contact pose - once going in and once coming out, twice a
+    // burst, in the commonest thing anyone does in this game.
+    else if (s.fire > 0) go(moving ? 'runShoot' : 'shoot', true);
+    else go(moving ? 'run' : 'idle', true);
   }
   s.anim.advance(dt);
 }
