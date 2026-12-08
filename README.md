@@ -38,9 +38,13 @@ rescue is a wound-down toy you re-wind, not a tied-up prisoner.
 | File | What it is |
 |---|---|
 | `game.js` | The whole game: level parsing, physics, enemies, art, sound, HUD |
+| `pose.js` | The pose system: bakes a character's poses into an offscreen atlas, blits them, plays named clips. Character-agnostic — the other nine use it too |
+| `soldier.js` | The tin soldier: his palette, his rig, his 21 poses and 9 clips |
+| `soldier.html` | The showcase. Open it to watch him on his own, with a contact sheet of every frame |
 | `index.html`, `style.css` | The page, the HUD, the touch pads, the splash |
 | `build-level.js` | Builds the level map from a short description — **and refuses to emit one that breaks the design rules** |
-| `test-game.js` | The gameplay tests. Run in the browser console (see below) |
+| `test-game.js` | The gameplay tests — the simulation. Run in the browser console (see below) |
+| `test-soldier.js` | The pose-system tests — the drawing layer. Same way |
 | `package.json` | `npm test` checks the map in `game.js` still matches the generator |
 
 ## Changing the level
@@ -75,6 +79,31 @@ npm test            # node build-level.js --check
 The jump constants are read out of `game.js`, so changing `JUMP` or `GRAV` there
 re-checks the whole level against the new arc rather than silently going stale.
 
+## The soldier
+
+Everything the player character is drawn from lives in `pose.js` and
+`soldier.js`. A character is a **rig** — a handful of numbers per pose saying
+where the hips, knees, shoulders, head, cap, rifle and wind-up key are — plus
+one paint function that reads the rig, plus a table of **clips** naming poses
+and how many 60ths of a second to hold each.
+
+Every pose is painted once into an offscreen atlas when the page loads, so a
+frame of him costs **one `drawImage`**. Nothing is redrawn with canvas calls
+per frame. Facing left is the mirror of the pixels already baked, never a
+second painting, so the two directions cannot drift apart.
+
+`drawPlayer()` in `game.js` only chooses a clip, from the state `update()`
+already keeps. The simulation knows nothing about animation.
+
+To look at him:
+
+```
+soldier.html
+```
+
+Pick a clip, step through it a frame at a time, flip him, magnify him, or read
+the contact sheet at the bottom for every frame at once.
+
 ## Running the tests
 
 Serve the folder, open it, and in the browser console:
@@ -87,3 +116,15 @@ It mutes the audio, drives `update(1/60)` by hand — deterministic, and it work
 even when the tab is hidden — and returns `{passed, of, failures, lines}`. Among
 them are bots that must finish the level while holding every button down, while
 never firing a shot, and without dying.
+
+The drawing layer has its own suite, kept apart so the gameplay one stays at 69:
+
+```js
+eval(await (await fetch('test-soldier.js?x=' + Date.now())).text()); runArtTests()
+```
+
+Two of its checks are counter-examples for bugs that were really there:
+`onGround` is **not** a steady signal — standing on flat ground it alternates
+true/false every frame, which flickered him between standing and falling — and
+`reset()` puts `stats.shots` back to 0, so a shot counter that only ever moved
+up sat above it for good and the firing poses never played again.

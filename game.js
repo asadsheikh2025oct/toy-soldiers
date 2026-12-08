@@ -162,7 +162,7 @@ function reset() {
   const L = parseLevel();
   spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
   player = { x: L.start.x, y: L.start.y, w: 14, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
-             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0, keyspin: 0,
+             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0,
              lastGroundX: null, bestX: L.start.x, stuck: 0 };
   bullets = []; ebullets = [];
   cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)) };
@@ -306,7 +306,6 @@ function update(dt) {
     const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx = dir * RUN;
     if (dir) player.facing = dir;
-    if (dir) player.keyspin += dt * 9;
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
     player.jumpBuf = keys.jump       ? 0.12 : Math.max(0, player.jumpBuf - dt);
@@ -619,46 +618,74 @@ function tin(x, y, w, h, body, dark, light) {
   ctx.fillStyle = light; ctx.fillRect(x + 1, y + 1, w - 2, 2);
 }
 
+// ------------------------------------------------- the soldier's own art ----
+// His poses are baked into an offscreen atlas by soldier.js when the page
+// loads, so a frame of him costs one drawImage rather than thirty canvas
+// calls. (GrassHopper lesson: per-frame canvas work cost 5ms a frame.)
+//
+// Which pose to use is worked out here, from the state update() already
+// keeps - a shot counted, invulnerability starting, feet finding the ground.
+// The simulation never had to learn about animation, which is why the
+// gameplay tests are untouched by any of this.
+const art = {
+  anim: new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle'),
+  lock: 0,        // seconds a clip must be left alone to finish
+  fire: 0,        // seconds since the last shot left the gun
+  kick: 0,        // the recoil shove - art only, the hitbox never moves
+  shots: 0, wasDown: false, wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0,
+};
+const LAND_VY = 190;      // slower than this and he just steps down
+const COYOTE = 0.06;      // see playerArt: onGround is not a steady signal
+
+function playerArt(dt) {
+  const p = player, s = art;
+  s.lock = Math.max(0, s.lock - dt);
+  s.fire = Math.max(0, s.fire - dt);
+  s.kick = Math.max(0, s.kick - dt);
+
+  // Compare, then store unconditionally: reset() puts stats.shots back to 0,
+  // and a counter that only ever moved up would sit above it for good and
+  // the firing poses would never play again.
+  if (stats.shots > s.shots) { s.fire = 0.2; s.kick = 0.06; }
+  s.shots = stats.shots;
+  const hurtNow = p.down <= 0 && p.invuln > s.wasInvuln + 0.001;
+  s.wasInvuln = p.invuln;
+
+  // Standing on flat ground, onGround is NOT steady: gravity lifts him off the
+  // floor by half a pixel every frame and the collision puts him back, so the
+  // flag alternates true/false for ever. Read straight, that flickers him
+  // between standing and falling. So: grounded means he has touched the floor
+  // within the last few frames - unless he is moving up fast, which is a jump
+  // and should show at once.
+  const grounded = p.vy > -40 && (p.onGround || s.air < COYOTE);
+  const landNow = grounded && !s.wasGrounded && s.fellAt > LAND_VY;
+  s.wasGrounded = grounded;
+  if (p.onGround) { s.air = 0; s.fellAt = 0; }
+  else { s.air += dt; s.fellAt = Math.max(s.fellAt, p.vy); }
+
+  // Interruptions first, in the order they matter.
+  if (p.down > 0) { if (!s.wasDown) { s.anim.set('collapse', true); s.lock = 9; } }
+  else if (s.wasDown) { s.anim.set('idle', true); s.lock = 0; }
+  else if (hurtNow) { s.anim.set('hurt', true); s.lock = 0.24; }
+  else if (landNow) { s.anim.set('land', true); s.lock = 0.15; }
+  s.wasDown = p.down > 0;
+
+  if (s.lock <= 0) {
+    const moving = Math.abs(p.vx) > 1;
+    if (!grounded) s.anim.set(p.vy < -20 ? 'rise' : 'fall');
+    else if (s.fire > 0) s.anim.set(moving ? 'runShoot' : 'shoot');
+    else s.anim.set(moving ? 'run' : 'idle');
+  }
+  s.anim.advance(dt);
+}
+
 function drawPlayer() {
   const p = player;
-  if (p.down > 0) {                                   // slumped over, key run down
-    ctx.fillStyle = '#8e2a1f'; ctx.fillRect(p.x - 5, p.y + p.h - 9, p.w + 10, 9);
-    ctx.fillStyle = '#c9a227'; ctx.fillRect(p.x + p.w, p.y + p.h - 7, 5, 5);
-    return;
-  }
-  if (p.invuln > 0 && Math.floor(stats.time * 14) % 2) return;
-
-  const bob = p.onGround && Math.abs(p.vx) > 1 ? Math.sin(stats.time * 14) * 1 : 0;
-  const x = Math.round(p.x), y = Math.round(p.y + bob);
-
-  // the wind-up key, turning as he walks
-  ctx.save();
-  ctx.translate(x + (p.facing > 0 ? -3 : p.w + 3), y + 10);
-  ctx.rotate(p.keyspin);
-  ctx.strokeStyle = '#e3c04a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.moveTo(0, -4); ctx.lineTo(0, 4); ctx.stroke();
-  ctx.restore();
-
-  // Red tunic, not green: a green toy soldier is one cue away from the plastic
-  // army men this game is deliberately nothing to do with. Classic tin soldiers
-  // are red anyway.
-  tin(x, y + 6, p.w, 14, '#c0392b', '#8e2a1f', '#e8705f');    // tunic
-  ctx.fillStyle = '#e3c04a';                                  // brass sash
-  ctx.fillRect(x, y + 11, p.w, 3);
-  tin(x + 2, y, p.w - 4, 7, '#e0b48b', '#b88a62', '#f2d3b4');  // face
-  ctx.fillStyle = '#243247';                                   // cap
-  ctx.fillRect(x + 1, y - 3, p.w - 2, 5);
-  ctx.fillRect(p.facing > 0 ? x + p.w - 3 : x - 1, y - 1, 4, 2);
-  ctx.fillStyle = '#1b2430';                                   // eye
-  ctx.fillRect(p.facing > 0 ? x + p.w - 6 : x + 3, y + 2, 2, 2);
-  // legs
-  ctx.fillStyle = '#2b3a5c';
-  const step = p.onGround && Math.abs(p.vx) > 1 ? Math.sin(stats.time * 14) * 3 : 0;
-  ctx.fillRect(x + 2, y + 20, 4, 6 - Math.abs(step));
-  ctx.fillRect(x + p.w - 6, y + 20, 4, 6 - Math.abs(step * -1));
-  // the gun
-  ctx.fillStyle = '#6b7280';
-  ctx.fillRect(p.facing > 0 ? x + p.w - 2 : x - 7, y + 12, 9, 3);
+  playerArt(artDt);
+  // the flicker that says you cannot be hit again yet
+  if (p.invuln > 0 && p.down <= 0 && Math.floor(stats.time * 14) % 2) return;
+  Soldier.sheet.blit(ctx, art.anim.pose(), p.facing,
+                     p.x, p.y, art.kick > 0 ? -p.facing : 0, 0);
 }
 
 function drawEnemy(e) {
@@ -821,10 +848,11 @@ function paintHud() {
 }
 
 // ----------------------------------------------------------------- loop ----
-let last = 0;
+let last = 0, artDt = 1 / 60;
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
+  artDt = dt;
   update(dt);
   draw();
   requestAnimationFrame(frame);
