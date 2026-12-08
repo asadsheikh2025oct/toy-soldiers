@@ -124,6 +124,14 @@ const Soldier = (() => {
     legF:  { fx: 0, lift: 0, pitch: 0 },
     gun:   { x: 38, y: 33, ang: -16 },
     brace: false, key: 0, tick: 0, flat: 0,
+    // Is he carrying his own weight on his feet in this pose? Nearly always.
+    // It matters because a pose that is standing MUST NOT paint below the row
+    // his soles are on, and a pose that is going to ground has no business
+    // being held to that - his knee is allowed to be on the floorboards.
+    // Declared rather than guessed from the numbers: a test that worked out
+    // for itself which poses were standing would be fitting a rule to the
+    // output, which is how a constraint quietly becomes an alarm.
+    onFeet: 1,
   };
   const SUB = ['back', 'front', 'legB', 'legF', 'gun'];
   const rig = (...overs) => {
@@ -757,9 +765,23 @@ const Soldier = (() => {
   // bounces up off his head and the plume carries straight on down. Then two
   // frames of coming back up, which is what makes the drop read as a drop
   // rather than a crouch he was always in.
-  poses.land1 = rig({ squash: 7, tors: 11, lean: 3, key: 0.5, plumeX: -3, capX: -2, headY: 1,
-                      gun: { x: 37, y: 38, ang: -40 },
-                      legF: { fx: 5 }, legB: { fx: -5 },
+  // Six rows and not seven, and the feet brought in. At squash 7 the hip sits
+  // ONE row above the ankle, and a nine-pixel leg folded into a one-pixel
+  // vertical span has to put its knee about four pixels off the hip-ankle
+  // line. For the front foot, which is ahead of the hip, that is upward and
+  // fine. For the back foot, five pixels BEHIND the hip, the same buckle is
+  // downward: the solver was putting that knee on row 49 - below its own
+  // ankle - and the five-pixel thigh bar then reached row 51, two rows under
+  // the floor, on the most emphatic frame in the game. It is not a solver
+  // fault. It is a lunge, and that is what the numbers asked for.
+  // I tried to keep the seventh row. There is no way to: at squash 7 the back
+  // knee either lands on row 48 and still spills, or the fold goes degenerate
+  // and the knee flips ABOVE the hip. Six rows with the feet twelve apart
+  // rather than seventeen is still the deepest pose in the game, and it reads
+  // as a crush rather than as a lunge he never meant to be in.
+  poses.land1 = rig({ squash: 6, tors: 11, lean: 3, key: 0.5, plumeX: -3, capX: -2, headY: 1,
+                      gun: { x: 37, y: 37, ang: -40 },
+                      legF: { fx: 4 }, legB: { fx: -1 },
                       back: { hx: -5, hy: 6 } });
   poses.land2 = rig({ squash: 4, tors: 12, lean: 2, key: 0.625, plumeX: 2, capY: 1,
                       gun: { x: 38, y: 36, ang: -30 },
@@ -789,10 +811,25 @@ const Soldier = (() => {
   // Running and firing at once: the legs of the run, the upper body of the
   // aim. Built from the run poses rather than typed out again, so a change to
   // the run cycle reaches both.
+  // The upper body used to SNAP when the trigger went down. The phase carry
+  // in Anim holds the legs steady across the swap, and then the plume tip
+  // moved 7 and 8 pixels sideways on a body eighteen wide - once going in and
+  // once coming out, constantly, in a run-and-gun. Two causes, measured:
+  //
+  //   plumeX: -r.plumeX   negated the plume's lag for no reason anybody ever
+  //                       wrote down, worth 4-5px of the jump on its own. The
+  //                       plume lags the same way whether he is firing or not,
+  //                       so it is simply inherited now.
+  //   lean: 2             a flat 2 against the run's 5,4,4,3, worth the rest -
+  //                       and it also left the clip the player lives in with
+  //                       no horizontal life at all, the same value in all
+  //                       eight frames. One pixel off the run's own lean
+  //                       keeps the aiming body steadier than the running one
+  //                       without standing it up, and keeps the swing.
   for (let i = 1; i <= 8; i++) {
     const r = poses['run' + i];
     poses['runAim' + i] = rig(r, {
-      brace: true, lean: 2, plumeX: -r.plumeX,
+      brace: true, lean: Math.max(2, r.lean - 1), plumeX: r.plumeX,
       gun: { x: 38, y: 32 + r.squash, ang: 0 },
     });
   }
@@ -824,7 +861,7 @@ const Soldier = (() => {
                           gun: { x: 37, y: 37, ang: -44 },
                           legF: { fx: 2 }, legB: { fx: -3 },
                           back: { hx: -3, hy: 8 } });
-  poses.collapse2 = rig({ squash: 8, tors: 11, lean: 6, key: 0.96, headY: 3,
+  poses.collapse2 = rig({ onFeet: 0, squash: 8, tors: 11, lean: 6, key: 0.96, headY: 3,
                           capX: -4, plumeX: -4,
                           gun: { x: 40, y: 42, ang: -16 },
                           legF: { fx: 3 }, legB: { fx: -7 },
@@ -834,7 +871,7 @@ const Soldier = (() => {
   // reads as a rendering fault rather than as a hat coming off - and then it
   // teleported twenty-six pixels to the right in the next frame. Sending it
   // ahead of him puts it on its way to where the next frame has it.
-  poses.collapse3 = rig({ squash: 11, tors: 10, lean: 9, key: 1, headY: 4,
+  poses.collapse3 = rig({ onFeet: 0, squash: 11, tors: 10, lean: 9, key: 1, headY: 4,
                           capX: 7, capY: -2, plumeX: -5,
                           gun: { x: 43, y: 46, ang: 2 },
                           legF: { fx: 6 }, legB: { fx: -8 },

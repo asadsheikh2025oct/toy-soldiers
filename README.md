@@ -275,6 +275,41 @@ have to learn them again:
   so a fourth pair arrived on his chest for three frames of the idle — 38% of
   the loop — and left again. Counted up from the belt and fixed at three pairs,
   they cannot.
+* **A pose can ask for a shape the bones cannot make, and the answer is
+  worse than a stretch.** `land1` asked the hips to drop seven rows with the
+  back foot five pixels behind them, which puts the hip ONE row above the
+  ankle. A nine-pixel leg folded into a one-pixel vertical span has to throw
+  its knee about four pixels off the hip-ankle line, and for a foot that is
+  behind the hip that direction is DOWN: the solver put the knee on row 49,
+  below its own ankle, and the five-pixel thigh bar reached row 51 — two rows
+  of leg through the floorboards, on the most emphatic frame in the game. The
+  solver was right; it was a lunge, and a lunge is what the numbers described.
+  Six rows with the feet twelve apart instead of seventeen is still the
+  deepest pose in the game. There is a test for it now, and it is scoped by a
+  rig flag (`onFeet`) rather than by a rule worked out from the numbers,
+  because a pose that is on its way to the ground is allowed a knee on the
+  floor and a pose that is standing is not.
+* **What a clip carries across is more than the legs.** `Anim`'s phase carry
+  was built so that firing on the move would not snap the leg cycle, and it
+  does not — but `runAim` inverted the plume's lag for no reason anyone ever
+  wrote down and flattened the lean to a constant, so the plume tip jumped
+  seven and eight pixels sideways on an eighteen-pixel body at the instant of
+  the swap, once going in and once coming out, constantly. The legs were held
+  and the head was thrown. It is a uniform one pixel now, measured in the
+  baked atlas, and the aiming lean follows the run's own rather than
+  replacing it, which also gives the clip the player lives in some horizontal
+  life back.
+* **A test must measure the thing it is named after.** "A forearm is a
+  forearm" compared the UNROUNDED hand against the ROUNDED elbow — a quantity
+  nothing draws and nothing promised. It reported 6.44–7.40 while the bar on
+  screen ran 5.83–7.28, so the drawing was breaking the test's own rule and
+  the test was looking somewhere else. Both ends are rounded now, the way
+  `Paint.seg` rounds them, and the tolerance is **derived from the pixel
+  grid** — rounding two endpoints can move each by at most √½, so a drawn
+  bone may differ from its bone length by up to twice that and no more.
+  A threshold taken from the grid is a constraint. A threshold taken from
+  today's output is a regression alarm wearing a constraint's name, and the
+  next person reads it as the second.
 * **A primitive that cannot be misused is worth more than a rule about it.**
   `Paint` has two families — `plate`, `round` and `limb` take a RAMP, and
   `rect`, `px`, `oval`, `ring`, `tri`, `dither`, `seg`, `disc` and `gleam`

@@ -183,21 +183,46 @@ function runArtTests() {
   // Before this existed the same shin measured 5.00 px in one frame of the run
   // and 1.00 two frames later, and land1 put the knee BELOW the ankle.
   const THIGH = 4, SHIN = 5, FOOT_ROW = 49, HIP_ROW = 38;
-  let worstShin = 99, worstThigh = 99, unreachable = [];
+
+  // MEASURE WHAT IS DRAWN, NOT WHAT THE SOLVER RETURNED. Paint.seg rounds
+  // BOTH ends of a bar onto the pixel grid, so the bone the player sees is
+  // the distance between two rounded points - which is not the distance the
+  // solver promised. Rounding two endpoints can move each by at most
+  // sqrt(0.5^2 + 0.5^2), so a drawn bone can differ from its nominal length
+  // by up to twice that and still be honest. Anything past GRID is the rig
+  // stretching a limb, which is the defect all of this exists to prevent.
+  // That bound is derived from the pixel grid rather than read off the
+  // output, which is the difference between a constraint and an alarm.
+  const GRID = 2 * Math.SQRT1_2;
+  const bone = (ax, ay, bx, by) =>
+    Math.hypot(Math.round(bx) - Math.round(ax), Math.round(by) - Math.round(ay));
+  const seen = { thigh: [], shin: [], upper: [], forearm: [] };
+  const sayBone = (key, nom) => {
+    const lo = Math.min(...seen[key]), hi = Math.max(...seen[key]);
+    return `${key} ${lo.toFixed(2)}-${hi.toFixed(2)} v ${nom}`;
+  };
+  const offBy = (key, nom) =>
+    Math.max(...seen[key].map(v => Math.abs(v - nom)));
+
+  let unreachable = [];
   for (const name of upright) {
     const R = Soldier.poses[name], hipY = HIP_ROW + R.squash;
     for (const side of ['legF', 'legB']) {
       const k = R[side], hx = side === 'legF' ? 30 : 23;
       const ax = hx + k.fx, ay = FOOT_ROW - 3 - (k.lift || 0);
       const j = Pose.joint(hx, hipY, ax, ay, THIGH, SHIN, -1);
-      const kx = Math.round(j.x), ky = Math.round(j.y);
-      worstThigh = Math.min(worstThigh, Math.hypot(kx - hx, ky - hipY));
-      worstShin = Math.min(worstShin, Math.hypot(ax - kx, ay - ky));
+      seen.thigh.push(bone(hx, hipY, j.x, j.y));
+      seen.shin.push(bone(j.x, j.y, ax, ay));
       if (j.short) unreachable.push(name + '.' + side);
     }
   }
-  rec('sheet', 'no limb telescopes - every shin is a shin', worstShin >= 3.5,
-      `shortest shin ${worstShin.toFixed(2)}px, shortest thigh ${worstThigh.toFixed(2)}px`);
+  // Two-sided on purpose. The old version asserted a MINIMUM only, so a
+  // seven-pixel shin would have passed a check called "no limb telescopes".
+  rec('sheet', 'no limb telescopes - every shin is a shin as drawn',
+      offBy('thigh', THIGH) <= GRID && offBy('shin', SHIN) <= GRID,
+      `${sayBone('thigh', THIGH)}, ${sayBone('shin', SHIN)}, worst ${
+        Math.max(offBy('thigh', THIGH), offBy('shin', SHIN)).toFixed(2)
+      }px of the ${GRID.toFixed(2)} rounding can explain`);
   rec('sheet', 'no pose asks for a foot further than his leg reaches',
       unreachable.length === 0, unreachable.join(', ') || `all ${upright.length * 2} legs inside reach`);
 
@@ -212,7 +237,7 @@ function runArtTests() {
   // a 7px bone - in the idle, the pose he is in most of the time.
   const UPPER = 5, FORE = 7, ROLL = 2, SH_B = 22, SH_F = 30;
   const dirOf = ang => ({ x: Math.cos(ang * Math.PI / 180), y: -Math.sin(ang * Math.PI / 180) });
-  let clampedArms = [], foreLo = 99, foreHi = 0, rolledMax = 0;
+  let clampedArms = [], rolledMax = 0;
   for (const name of upright) {
     const R = Soldier.poses[name];
     const torsoTop = HIP_ROW + R.squash - R.tors + 1, shY = torsoTop + 3;
@@ -228,9 +253,8 @@ function runArtTests() {
     for (const side of ['F', 'B']) {
       const [sh, hd] = hands[side];
       const a = Pose.reach(sh.x, sh.y, hd.x, hd.y, UPPER, FORE, 1, ROLL);
-      const ex = Math.round(a.j.x), ey = Math.round(a.j.y);
-      const fore = Math.hypot(a.bx - ex, a.by - ey);
-      foreLo = Math.min(foreLo, fore); foreHi = Math.max(foreHi, fore);
+      seen.upper.push(bone(a.ax, a.ay, a.j.x, a.j.y));
+      seen.forearm.push(bone(a.j.x, a.j.y, a.bx, a.by));
       rolledMax = Math.max(rolledMax, a.rolled);
       if (a.clamped > 1e-9) clampedArms.push(name + '.' + side);
     }
@@ -238,11 +262,16 @@ function runArtTests() {
   rec('sheet', 'no pose asks for a hand his shoulder cannot bring within reach',
       clampedArms.length === 0,
       clampedArms.join(', ') || `all ${upright.length * 2} hands reached, worst shoulder roll ${rolledMax.toFixed(2)}px of ${ROLL}`);
-  // Rounding the elbow onto a pixel is worth +-0.71px on its own, so a one
-  // pixel window is as tight as this can honestly be.
-  rec('sheet', 'a forearm is a forearm in every pose',
-      foreHi - FORE <= 1 && FORE - foreLo <= 1,
-      `forearm ${foreLo.toFixed(2)} - ${foreHi.toFixed(2)} against FORE ${FORE}`);
+  // This used to compare the UNROUNDED hand against the ROUNDED elbow, which
+  // is a quantity nothing draws and nothing promised: it reported 6.44-7.40
+  // while the bar on screen ran 5.83-7.28, and the drawing was breaking the
+  // test's own rule without the test noticing. Both ends are rounded now, the
+  // way seg rounds them, and the bound comes from the grid.
+  rec('sheet', 'an arm is the length of its bones in every pose, as drawn',
+      offBy('upper', UPPER) <= GRID && offBy('forearm', FORE) <= GRID,
+      `${sayBone('upper', UPPER)}, ${sayBone('forearm', FORE)}, worst ${
+        Math.max(offBy('upper', UPPER), offBy('forearm', FORE)).toFixed(2)
+      }px of the ${GRID.toFixed(2)} rounding can explain`);
 
   // 3. The palette is closed. The old rim pass lerped toward a lamp colour and
   // manufactured 35 colours belonging to no ramp across 30% of the atlas; it
@@ -314,6 +343,45 @@ function runArtTests() {
   rec('art', 'his feet very nearly keep up with him', footSpeed >= 80,
       `${perStep}px a step, ${ticks} ticks a cycle = ${footSpeed.toFixed(0)}px/s against RUN ${RUN}`);
 
+  // 6b. Nothing stands through the floor. limb() draws a bar t thick centred
+  // on its line, so a limb reaches floor((t-1)/2) rows past its lower end -
+  // and land1 was asking for a hip ONE row above the ankle with the back foot
+  // five pixels behind it, which is a lunge: the solver put that knee on row
+  // 49, below its own ankle, and the five-pixel thigh reached row 51. Two
+  // rows of leg through the floorboards on the most emphatic frame in the
+  // game, and the suite had no way to see it - test 7 below only ever asks
+  // whether a sole is HIGHER than the floor.
+  // The boots are left out: boot()'s pitched branch draws one row past the
+  // flat sole, so the firing poses put a toe or a heel on row 50, and since
+  // the player is drawn after the tiles that reads as a boot resting ON the
+  // board rather than through it. Legs are a different matter.
+  // Scoped to the poses that declare themselves standing. collapse2 and
+  // collapse3 are the two frames of him pitching over, with the hip three
+  // rows and then zero rows above the ankle - he is on his way to the floor
+  // and his knee is allowed to be on it. They say onFeet: 0 in the rig rather
+  // than being worked out from their numbers here, because a test that
+  // decides for itself which poses to hold to a rule is fitting the rule to
+  // the output. collapse1 is still standing and is still checked.
+  const THICK = { thigh: 5, shin: 4 };
+  const standingPoses = upright.filter(n => Soldier.poses[n].onFeet !== 0);
+  let sunk = [];
+  for (const name of standingPoses) {
+    const R = Soldier.poses[name], hipY = HIP_ROW + R.squash;
+    for (const side of ['legF', 'legB']) {
+      const k = R[side], hx = side === 'legF' ? 30 : 23;
+      const ax = hx + k.fx, ay = FOOT_ROW - 3 - (k.lift || 0);
+      const j = Pose.joint(hx, hipY, ax, ay, THIGH, SHIN, -1);
+      const ky = Math.round(j.y);
+      const low = Math.max(
+        Math.max(hipY, ky) + ((THICK.thigh - 1) >> 1),
+        Math.max(ky, ay) + ((THICK.shin - 1) >> 1));
+      if (low > FOOT_ROW) sunk.push(`${name}.${side} to row ${low}`);
+    }
+  }
+  rec('sheet', 'no leg is drawn through the floor in a pose he is standing in',
+      sunk.length === 0,
+      sunk.join(', ') || `every leg in the ${standingPoses.length} standing poses stops at row ${FOOT_ROW}`);
+
   // 7. It is a RUN, which means there is a moment with nothing on the floor.
   // Buying ground out of contact time once took that moment away and left a
   // march under a clip called run - which, with nine more characters coming,
@@ -345,6 +413,23 @@ function runArtTests() {
   // run carried the idle's phase in and then burned the surplus off in one
   // tick, jumping up to six frames of the cycle at once. Both halves are
   // checked here: every idle entry point, and the case the carry is for.
+  // 9b. The phase carry holds the LEGS across run -> runShoot. Nothing held
+  // the upper body, and nobody looked: the plume tip was moving 7 and 8
+  // pixels sideways on a body eighteen wide at the instant of the swap, once
+  // going in and once coming out, constantly. A negated plume lag accounted
+  // for most of it and a flat lean for the rest.
+  let pops = [];
+  for (let i = 1; i <= 8; i++) {
+    const r = Soldier.poses['run' + i], a = Soldier.poses['runAim' + i];
+    // where the plume tip lands: the head x, the cap offset, then the tilt
+    const tip = p => p.lean + p.capX + (p.headX || 0) + p.plumeX;
+    const d = Math.abs(tip(a) - tip(r));
+    if (d > 1) pops.push(`run${i} ${d}px`);
+  }
+  rec('art', 'squeezing the trigger does not throw his plume sideways',
+      pops.length === 0,
+      pops.join(', ') || 'the plume moves at most 1px on the swap, in all 8 frames');
+
   const probe = new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle');
   let leaked = [], jumped = 0;
   for (let i = 0; i < 8; i++) {
