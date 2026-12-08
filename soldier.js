@@ -256,13 +256,25 @@ const Soldier = (() => {
   // The sleeve of his coat, not a separate blue limb: red, with a brass
   // cuff and a bare enamel hand. Four pixels and three, because five across
   // the shoulder covers most of a torso only eighteen wide.
-  // The pose says where the HAND is and the solver puts the elbow. Where the
-  // hand is pinned to something - a grip on the rifle - the hand stays where
-  // the pose put it and the elbow absorbs any clamp, so the worst case is a
-  // slightly short forearm rather than a hand that has let go of the gun.
+  //
+  // The legs were made honest by letting the pose name the FOOT and having
+  // the solver place the knee. The arms could not be fixed that way, because
+  // the hand is pinned to the rifle grip and moving it lets go of the gun -
+  // so for a while the arms kept the bones and lost the promise: a third of
+  // them asked for a hand further off than UPPER + FORE reaches, and the
+  // forearm quietly stretched to carry the difference. Ten pixels of forearm
+  // on a seven pixel bone, in the idle, which is the pose he is in most.
+  //
+  // The shoulder travels instead. That is what a shoulder girdle does when
+  // you reach past your arm's length, it is two pixels at the very worst on
+  // a torso eighteen wide, and the bones come out the length they were cast
+  // at. Anything the roll cannot absorb clamps the hand - and the test suite
+  // fails on a single clamped pixel, so the clamp is a floor, not a crutch.
+  const ROLL = 2;
   function arm(p, sx, sy, hx, hy, r, hand) {
-    const j = Pose.joint(sx, sy, hx, hy, UPPER, FORE, 1);
-    const ex = Math.round(j.x), ey = Math.round(j.y);
+    const a = Pose.reach(sx, sy, hx, hy, UPPER, FORE, 1, ROLL);
+    sx = a.ax; sy = a.ay; hx = a.bx; hy = a.by;
+    const ex = Math.round(a.j.x), ey = Math.round(a.j.y);
     p.limb(sx, sy, ex, ey, 4, r);                   // the upper arm
     p.limb(ex, ey, hx, hy, 3, r);                   // the forearm
     p.px(ex + 1, ey, r.light);                      // the shoulder of the sleeve
@@ -571,7 +583,13 @@ const Soldier = (() => {
       // Out at his side and clear of the silhouette entirely. Through his
       // body it was a grey pole with a brown lump on the end of it. Two rows
       // higher than it was, or the butt is buried in the floor he stands on.
-      gun: { x: 42, y: 36 - b, ang: 78 + b },
+      // The rifle came IN three pixels when the arms were measured. Held at
+      // x 42 the grip was 14.5 to 15.2 px from a shoulder that reaches 12,
+      // which is where the ten-pixel forearm came from; at 39 it is 12.3 to
+      // 13.0 and the shoulder roll covers the rest. It is a better drawing
+      // besides - a man standing at ease holds his rifle against himself,
+      // not out at arm's length.
+      gun: { x: 39, y: 36 - b, ang: 78 + b },
       legB: { fx: 1 }, legF: { fx: -1 },
       back: { hx: -3, hy: 9 - b },
     });
@@ -610,32 +628,83 @@ const Soldier = (() => {
   // tunic; the rifle rising and falling with the stride reads from any
   // distance, and it is what a soldier actually does at a run.
   //
+  // IT IS A RUN AND NOT A MARCH, and that is a decision rather than an
+  // accident. Buying ground back out of contact time left every one of the
+  // eight frames with a foot on the floor - which made it a fast walk, under
+  // a clip still called run, and nobody had said so. Two things settled it.
+  //
+  // The first is the slip. He covers twenty-five pixels of ground a step and
+  // his foot covers eleven, so whenever a foot is down it is visibly sliding;
+  // the only frames that do not slide are the ones where nothing is touching.
+  // Four planted frames meant three sliding transitions of 1.3, 2.3 and 3.3
+  // pixels. Lifting the toe-off clear removes the worst of those and lets the
+  // pass frame take its ground, so the two that remain are 1.3 and 0.3. The
+  // flight frame is not a cost paid for weight - it is the cheapest pixel of
+  // honesty in the cycle.
+  //
+  // The second is that a hundred and ninety pixels a second has to READ as a
+  // run when the player holds the stick over, and a planted foot at that
+  // speed reads as a moonwalk however good the hips are.
+  //
+  // So frames 4 and 8 have both feet off the floor: the pushing foot one
+  // pixel up and still pitched onto its toe, the front foot two up and
+  // reaching. Small, because a tin toy weighs a lot for its size and does not
+  // bound.
+  //
+  // AND A WARNING FOR THE NINE CHARACTERS AFTER HIM. Every one of them will
+  // be tempted to inherit this table, and a shared no-flight cycle is exactly
+  // how a game like this ends up with a ranked uniformed mass marching in
+  // step - which is the one composition this project has rules against. Each
+  // character decides its own gait on purpose. Nothing marches, and nothing
+  // marches in formation with anything else.
+  //
   // `lead` and `trail` are the same physical leg four phases apart, so each
-  // row can be read as one leg's whole journey: strike at +8, under him,
-  // push off behind, lift, swing through high, reach forward again.
+  // row can be read as one leg's whole journey: strike at +6, under him,
+  // push off behind, leave the floor, swing through high, reach forward.
   const STRIDE = [
     // contact: he lands on the heel, out in front, hips already coming down
-    { squash:  2, lean: 5, gunY:  1, gunAng: -18, plume:  2,
+    { squash:  2, lean: 5, gunY:  1, gunAng: -18, plume:  2, capY: 0,
       lead:  { fx:  6, lift: 1, pitch: -1 },
       trail: { fx: -6, lift: 4 } },
     // down: the weight arrives and the standing knee folds right up
-    { squash:  5, lean: 4, gunY:  2, gunAng: -22, plume:  3,
+    { squash:  5, lean: 4, gunY:  2, gunAng: -22, plume:  3, capY: 1,
       lead:  { fx:  1, lift: 0 },
       trail: { fx: -4, lift: 6 } },
-    // pass: the free knee drives through under him, its heel tucked up behind
-    { squash:  3, lean: 4, gunY:  0, gunAng: -14, plume: -1,
-      lead:  { fx: -3, lift: 0 },
+    // pass: the free knee drives through under him, its heel tucked up
+    // behind. The stance foot is at -5 rather than -3 because this is now
+    // the last frame it is on the floor, so it has to take the ground the
+    // toe-off frame used to.
+    { squash:  3, lean: 4, gunY:  0, gunAng: -14, plume: -1, capY: 1,
+      lead:  { fx: -5, lift: 0 },
       trail: { fx:  2, lift: 6 } },
-    // up: rolled onto the toe and pushing off it, the free foot reaching on
-    { squash:  1, lean: 3, gunY: -1, gunAng: -10, plume: -2,
-      lead:  { fx: -6, lift: 1, pitch: 1 },
+    // up: AIRBORNE. He has rolled off the toe and left the floor, and the
+    // front foot is reaching for it. Both feet clear - see the note above.
+    // The squash goes NEGATIVE here, which it could not sensibly do while
+    // this frame still had a foot on the ground: at the one moment nothing
+    // is touching, he is at full extension and at the top of the bounce.
+    // That is also where the hip travel lost to the shorter stride comes
+    // back from - the cycle covers six rows again rather than four.
+    { squash: -1, lean: 3, gunY: -1, gunAng: -10, plume: -2, capY: 0,
+      lead:  { fx: -6, lift: 3, pitch: 1 },
       trail: { fx:  5, lift: 2 } },
   ];
   for (let i = 0; i < 8; i++) {
     const s = STRIDE[i % 4], swap = i >= 4;
     poses['run' + (i + 1)] = rig({
       squash: s.squash, lean: s.lean, brace: true, key: i / 8, tick: i & 1,
-      plumeX: s.plume, capY: s.squash > 0 ? 1 : 0, capX: s.squash < -1 ? -1 : 0,
+      // capY comes from the table now. It used to be
+      //   capY: s.squash > 0 ? 1 : 0,  capX: s.squash < -1 ? -1 : 0
+      // which was written against an older set of squash values; the current
+      // ones are 2, 5, 3, 1 - always above zero and never below minus one -
+      // so both conditions had quietly become constants and the shako had
+      // stopped reacting to the stride at all. The derivation: a heavy hat
+      // arrives late, so it presses DOWN on him while he is rising out of
+      // the compression and floats while he is dropping into it. Squash
+      // falling, cap down; squash rising, cap level. The horizontal channel
+      // is deliberately not revived - at two ticks a frame anything that
+      // alternates reads as a flicker rather than as lag, and the plume
+      // already carries the horizontal story.
+      plumeX: s.plume, capY: s.capY,
       gun: { x: 38, y: 33 + s.gunY + s.squash, ang: s.gunAng },
       legF: swap ? s.trail : s.lead,
       legB: swap ? s.lead : s.trail,
@@ -771,8 +840,13 @@ const Soldier = (() => {
   const clips = {
     idle: { loop: true, frames: [['idle1', 13], ['idle2', 11], ['idle3', 12], ['idle4', 13],
                                  ['idle5', 12], ['idle6', 11], ['idle7', 12], ['idle8', 13]] },
-    run:      { loop: true,  frames: eight('run') },
-    runShoot: { loop: true,  frames: eight('runAim') },
+    // These two are the same legs with a different upper body, so they say
+    // so and Anim carries the phase between them. Nothing else in the table
+    // declares a phase, which means nothing else can carry into anything -
+    // and in particular the idle, which is also eight frames but holds for
+    // eleven to thirteen ticks a frame, cannot any more.
+    run:      { loop: true,  phase: 'stride', frames: eight('run') },
+    runShoot: { loop: true,  phase: 'stride', frames: eight('runAim') },
     rise:     { loop: false, frames: [['rise1', 7], ['rise2', 10]] },
     fall:     { loop: false, frames: [['fall1', 6], ['fall2', 10]] },
     land:     { loop: false, next: 'idle', frames: [['land1', 6], ['land2', 4], ['land3', 4]] },

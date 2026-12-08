@@ -199,7 +199,50 @@ function runArtTests() {
   rec('sheet', 'no limb telescopes - every shin is a shin', worstShin >= 3.5,
       `shortest shin ${worstShin.toFixed(2)}px, shortest thigh ${worstThigh.toFixed(2)}px`);
   rec('sheet', 'no pose asks for a foot further than his leg reaches',
-      unreachable.length === 0, unreachable.join(', ') || 'all 84 legs inside reach');
+      unreachable.length === 0, unreachable.join(', ') || `all ${upright.length * 2} legs inside reach`);
+
+  // 2b. The ARMS, which the first bones pass left behind. The legs could be
+  // fixed by letting the pose name the foot; a hand is pinned to the rifle
+  // grip, so the SHOULDER travels instead, up to ROLL px, and anything left
+  // over clamps the hand off its grip. A third of the arms used the roll and
+  // the worst took 1.44px of the 2 available - but a clamp means a hand that
+  // has let go of the gun, so this fails on a single clamped pixel rather
+  // than on a threshold. Before it existed, 33 of 80 arms asked for a hand
+  // further off than the bones reach and the forearm stretched to 10.17px on
+  // a 7px bone - in the idle, the pose he is in most of the time.
+  const UPPER = 5, FORE = 7, ROLL = 2, SH_B = 22, SH_F = 30;
+  const dirOf = ang => ({ x: Math.cos(ang * Math.PI / 180), y: -Math.sin(ang * Math.PI / 180) });
+  let clampedArms = [], foreLo = 99, foreHi = 0, rolledMax = 0;
+  for (const name of upright) {
+    const R = Soldier.poses[name];
+    const torsoTop = HIP_ROW + R.squash - R.tors + 1, shY = torsoTop + 3;
+    const s0 = R.tors > 1 ? Math.round(R.lean) : 0;
+    const g = R.gun, u = g ? dirOf(g.ang) : null;
+    const onGun = d => ({ x: g.x + u.x * d, y: g.y + u.y * d });
+    const hands = {
+      F: [{ x: SH_F + s0, y: shY }, g ? onGun(R.brace ? 6 : -3)
+             : { x: SH_F + s0 + R.front.hx, y: shY + R.front.hy }],
+      B: [{ x: SH_B + s0, y: shY }, (g && R.brace) ? onGun(-2)
+             : { x: SH_B + s0 + R.back.hx, y: shY + R.back.hy }],
+    };
+    for (const side of ['F', 'B']) {
+      const [sh, hd] = hands[side];
+      const a = Pose.reach(sh.x, sh.y, hd.x, hd.y, UPPER, FORE, 1, ROLL);
+      const ex = Math.round(a.j.x), ey = Math.round(a.j.y);
+      const fore = Math.hypot(a.bx - ex, a.by - ey);
+      foreLo = Math.min(foreLo, fore); foreHi = Math.max(foreHi, fore);
+      rolledMax = Math.max(rolledMax, a.rolled);
+      if (a.clamped > 1e-9) clampedArms.push(name + '.' + side);
+    }
+  }
+  rec('sheet', 'no pose asks for a hand his shoulder cannot bring within reach',
+      clampedArms.length === 0,
+      clampedArms.join(', ') || `all ${upright.length * 2} hands reached, worst shoulder roll ${rolledMax.toFixed(2)}px of ${ROLL}`);
+  // Rounding the elbow onto a pixel is worth +-0.71px on its own, so a one
+  // pixel window is as tight as this can honestly be.
+  rec('sheet', 'a forearm is a forearm in every pose',
+      foreHi - FORE <= 1 && FORE - foreLo <= 1,
+      `forearm ${foreLo.toFixed(2)} - ${foreHi.toFixed(2)} against FORE ${FORE}`);
 
   // 3. The palette is closed. The old rim pass lerped toward a lamp colour and
   // manufactured 35 colours belonging to no ramp across 30% of the atlas; it
@@ -270,6 +313,58 @@ function runArtTests() {
   const footSpeed = (perStep * 2) / (ticks / 60);
   rec('art', 'his feet very nearly keep up with him', footSpeed >= 80,
       `${perStep}px a step, ${ticks} ticks a cycle = ${footSpeed.toFixed(0)}px/s against RUN ${RUN}`);
+
+  // 7. It is a RUN, which means there is a moment with nothing on the floor.
+  // Buying ground out of contact time once took that moment away and left a
+  // march under a clip called run - which, with nine more characters coming,
+  // is how a game like this drifts into a uniformed mass moving in step. The
+  // sole of a boot is its top row plus three, plus one more if it is pitched.
+  const sole = k => (FOOT_ROW - 3 - (k.lift || 0)) + 3 + ((k.pitch || 0) ? 1 : 0);
+  const airborne = [], planted = [];
+  for (let i = 1; i <= 8; i++) {
+    const R = Soldier.poses['run' + i];
+    const lo = Math.max(sole(R.legF), sole(R.legB));
+    (lo < FOOT_ROW ? airborne : planted).push(i);
+  }
+  rec('art', 'the run leaves the ground, and comes back to it',
+      airborne.length >= 2 && planted.length >= 4,
+      `airborne on ${airborne.join(' and ') || 'NO frame - this is a march'}, planted on ${planted.length} of 8`);
+
+  // 8. Two rig channels in the run had quietly become constants when the
+  // squash values changed under them, so the shako stopped reacting to the
+  // stride at all and nothing noticed for two passes. A channel that takes
+  // one value in all eight frames is not a channel.
+  const live = ch => new Set([1, 2, 3, 4, 5, 6, 7, 8].map(i => Soldier.poses['run' + i][ch])).size;
+  rec('art', 'the shako still answers to the stride', live('capY') > 1,
+      `capY takes ${live('capY')} values across the cycle, plumeX ${live('plumeX')}`);
+
+  // 9. Phase carry. run and runShoot share a leg table on purpose and must
+  // not snap back to frame one when the trigger goes down. The first version
+  // of that guard compared frame COUNTS - and idle is also eight frames, at
+  // eleven to thirteen ticks a frame against the run's two, so starting to
+  // run carried the idle's phase in and then burned the surplus off in one
+  // tick, jumping up to six frames of the cycle at once. Both halves are
+  // checked here: every idle entry point, and the case the carry is for.
+  const probe = new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle');
+  let leaked = [], jumped = 0;
+  for (let i = 0; i < 8; i++) {
+    for (let t = 0; t < 13; t++) {
+      probe.set('idle', true); probe.i = i; probe.t = t;
+      probe.set('run', false, true);
+      if (probe.i !== 0 || probe.t !== 0) leaked.push(`idle${i + 1}@${t}`);
+      probe.advance(1 / 60);
+      jumped = Math.max(jumped, probe.i);
+    }
+  }
+  rec('clip', 'starting to run begins at the contact pose, whatever the idle was doing',
+      leaked.length === 0 && jumped <= 1,
+      leaked.length ? `${leaked.length} of 104 entry points carried, e.g. ${leaked[0]}`
+                    : `104 entry points, furthest the first tick reaches is frame ${jumped + 1}`);
+  probe.set('run', true); probe.i = 3; probe.t = 1;
+  probe.set('runShoot', false, true);
+  rec('clip', 'squeezing the trigger mid-stride does not reset the legs',
+      probe.name === 'runShoot' && probe.i === 3 && probe.t === 1,
+      `run frame 4 -> ${probe.name} frame ${probe.i + 1}, t ${probe.t}`);
 
   // ---------------------------------------------------------------------
   state = wasState; Sfx.muted = wasMuted; keysOff(); artDt = 1 / 60;

@@ -13,6 +13,7 @@
 //    Paint   pixel-art primitives, light from the top-front
 //    Sheet   bakes {poses, paint} into an atlas; blit() puts one on a canvas
 //    Anim    plays named clips of poses with per-frame hold times
+//    reach   two bones to a target, the root travelling if it cannot be met
 //
 //  No dependencies. Loaded as a plain script; exposes one global, `Pose`.
 // ============================================================================
@@ -77,6 +78,37 @@ const Pose = (() => {
       y: ay + uy * a + ux * h * bend,
       short: d > l1 + l2,            // the target was further than the limb reaches
     };
+  };
+
+  // joint() keeps the bones honest and leaves the TARGET where the pose put
+  // it, so a pose that asks for too much gets a straight limb and a tip that
+  // has come adrift from the bone. For a foot that is fine - move the foot.
+  // For a hand it is not: the hand is pinned to a rifle grip, and moving it
+  // lets go of the gun. A shoulder girdle solves this by travelling, which is
+  // what yours does when you reach past your arm's length, so:
+  //
+  //   roll   the root slides toward the target, up to this many pixels
+  //   then   the target is clamped onto what is left of the reach
+  //
+  // In that order, so the clamp only ever sees what the roll could not take.
+  // rolled and clamped come back out because a rig that needs the clamp
+  // is a rig to fix, and the test suite fails on a non-zero one.
+  const reach = (ax, ay, bx, by, l1, l2, bend, roll = 0) => {
+    const span = l1 + l2;
+    let dx = bx - ax, dy = by - ay;
+    let d = Math.hypot(dx, dy) || 1e-6;
+    let rolled = 0, clamped = 0;
+    if (d > span && roll > 0) {
+      rolled = Math.min(roll, d - span);
+      ax += dx / d * rolled; ay += dy / d * rolled;
+      dx = bx - ax; dy = by - ay; d = Math.hypot(dx, dy) || 1e-6;
+    }
+    if (d > span) {
+      clamped = d - span;
+      bx = ax + dx / d * span; by = ay + dy / d * span;
+    }
+    return { ax, ay, bx, by, rolled, clamped,
+             j: joint(ax, ay, bx, by, l1, l2, bend) };
   };
 
   // The rim light steps a pixel one place UP ITS OWN RAMP rather than lerping
@@ -379,16 +411,30 @@ const Pose = (() => {
       this.name = null;
       this.set(start || Object.keys(clips)[0], true);
     }
-    // carry: keep the phase when the two clips have the same frame count.
-    // Running and running-while-firing share a leg table on purpose, so
-    // restarting at frame one every time the player squeezes the trigger
-    // snapped the legs back to the contact pose - twice per burst, in the
-    // commonest action in the game.
+    // carry: keep the phase when the two clips are the SAME CADENCE - they
+    // declare the same `phase` name and hold every frame for the same number
+    // of ticks. Running and running-while-firing share a leg table on
+    // purpose, so restarting at frame one every time the player squeezes the
+    // trigger snapped the legs back to the contact pose - twice per burst, in
+    // the commonest action in the game.
+    //
+    // The first version of this guard compared frame COUNTS, which is far too
+    // loose: idle and run are both eight frames, so starting to run carried
+    // the idle's phase into the run - and the idle holds for eleven to
+    // thirteen ticks where the run holds for two, so the surplus t burned
+    // through on the first tick and the cycle jumped up to six frames at
+    // once. Equal length is not equal cadence. With ten characters coming,
+    // a clip now has to say out loud what it shares a phase with.
+    sharesPhase(a, b) {
+      return !!a && !!b && !!a.phase && a.phase === b.phase &&
+             a.frames.length === b.frames.length &&
+             a.frames.every((f, i) => f[1] === b.frames[i][1]);
+    }
     set(name, force, carry) {
       if (!force && this.name === name) return this;
       const c = this.clips[name];
       if (!c) throw new Error('pose.js: no clip named ' + name);
-      const keep = carry && this.clip && this.clip.frames.length === c.frames.length;
+      const keep = carry && this.sharesPhase(this.clip, c);
       const i = keep ? this.i : 0, t = keep ? this.t : 0;
       this.name = name; this.clip = c; this.i = i; this.t = t; this.done = false;
       return this;
@@ -432,7 +478,7 @@ const Pose = (() => {
     return seen;
   };
 
-  return { Paint, Sheet, Anim, ramp, far, joint, rimMap, posesOf, canvas: mk };
+  return { Paint, Sheet, Anim, ramp, far, joint, reach, rimMap, posesOf, canvas: mk };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Pose;

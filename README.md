@@ -126,7 +126,20 @@ run and one pixel two frames later, and the deepest landing pose had the knee
 below the ankle on both legs. The eye is very good at bone length, and when it
 changes the read is rubber rather than force. If a target is out of reach the
 limb straightens and stops; it never stretches. There is a test that walks all
-eighty-four legs and fails if any pose asks for more leg than he has.
+eighty legs and fails if any pose asks for more leg than he has.
+
+**An arm cannot be fixed the same way, because the hand is not free.** A foot
+that is out of reach can simply be moved; a hand is pinned to the rifle grip,
+and moving it lets go of the gun. So for a while the arms had the bones and
+not the promise: a third of them asked for a hand further off than
+`UPPER + FORE` reaches, and the forearm quietly stretched to carry the
+difference — ten pixels of forearm on a seven-pixel bone, in the idle, which
+is the pose he spends most of his life in. `Pose.reach` fixes it by moving the
+**shoulder**, which is what a shoulder girdle does when you reach past your
+arm's length, up to two pixels on a torso eighteen wide. Only what the roll
+cannot absorb clamps the hand, and the test fails on a single clamped pixel,
+so the clamp is a floor rather than a crutch. The worst roll in the sheet is
+1.44 px of the 2 available and nothing clamps.
 
 Every pose is painted once into an offscreen atlas when the page loads, so a
 frame of him costs **one `drawImage`**. Nothing is redrawn with canvas calls
@@ -219,20 +232,51 @@ have to learn them again:
   a planted foot can only be about six pixels out at the top of the bounce and
   about eight at the bottom of it — and no amount of wanting changes that. The
   old table asked for eight everywhere and the limbs obliged by stretching. The
-  honest version covers twelve pixels a step; the ground came from dropping the
+  honest version covers eleven pixels a step; the ground came from dropping the
   frame holds from 4,3,4,3 to a flat 2, which took the cycle from 28 ticks to
-  16 and his feet from 51 px/s to 90 against a run speed of 190. He still
+  16 and his feet from 51 px/s to 83 against a run speed of 190. He still
   slips, and he always will: a toy with short legs in a long coat cannot stride
   like a sprinter, and `RUN` is a settled control. The beat the uneven holds
   used to give the cycle comes from the hips now, which is where a run's beat
   belongs anyway.
+* **Decide the gait; do not let it fall out of something else.** Buying that
+  ground out of contact time left a foot on the floor in all eight frames,
+  which is a march, under a clip still called `run` — a real change of gait
+  that nobody had chosen. Two frames are airborne again, and the arithmetic
+  says it is not a trade: he covers twenty-five pixels of ground a step and his
+  foot covers eleven, so a planted foot is always visibly sliding and the only
+  frames that do not slide are the ones touching nothing. Four planted frames
+  meant sliding transitions of 1.3, 2.3 and 3.3 pixels; lifting the toe-off
+  clear removes the worst of them and lets the pass frame take its ground, and
+  the two that remain are 1.3 and 0.3. The flight frame also gives back the
+  bounce the shorter stride had cost, because that is the one frame where a
+  negative squash makes sense. **And nothing that comes after him inherits
+  this table without deciding again.** A shared no-flight cycle is exactly how
+  a game like this ends up with a uniformed mass moving in step, which is the
+  one composition this project has written rules against. Nothing marches, and
+  nothing marches in formation with anything else.
+* **Equal length is not equal cadence.** `Anim.set` can carry a clip's phase
+  into the next clip so that firing on the move does not snap the legs back to
+  frame one. The first version of that guard compared frame COUNTS — and the
+  idle is also eight frames, at eleven to thirteen ticks a frame against the
+  run's two, so starting to run carried the idle's phase in and then burned the
+  surplus off on the first tick, jumping up to six frames of the cycle at once.
+  A clip now has to declare a named `phase` and match hold for hold. With ten
+  characters coming, a proxy that happens to be true today is not a guard.
+* **A condition can quietly become a constant.** `capY: squash > 0 ? 1 : 0` and
+  `capX: squash < -1 ? -1 : 0` were written against an older stride table.
+  When the squash values changed under them both conditions became true in
+  every frame, so the shako stopped reacting to the stride at all and two
+  passes went by without anyone noticing. `capY` is a column in the table now
+  and there is a test that fails if a run channel takes the same value in all
+  eight frames.
 * **Anchor detail to the landmark that moves with the body.** The buttons were
   counted down from the collar with the loop's bound set by the torso's height,
   so a fourth pair arrived on his chest for three frames of the idle — 38% of
   the loop — and left again. Counted up from the belt and fixed at three pairs,
   they cannot.
 * **Measure the thing, do not read the code for it.** Every defect fixed in the
-  fourth pass was found by someone resolving the rig arithmetic or reading
+  fourth and fifth passes was found by someone resolving the rig arithmetic or reading
   `getImageData` off the baked atlas. All of them had survived several
   readings of the source, and most of them are now tests with a number in
   them — shortest shin, off-palette pixel count, silhouette pulse, feet-per-
