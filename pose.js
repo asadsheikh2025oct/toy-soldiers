@@ -41,9 +41,62 @@ const Pose = (() => {
   // with him. The light mirrors with him, so it is always on his face.
   const ramp = (dark, shade, body, light, lit) => ({ dark, shade, body, light, lit });
 
-  // The same material seen on the far side of the body: everything one step
-  // darker, so a back arm reads as behind rather than beside.
-  const far = r => ({ dark: r.dark, shade: r.dark, body: r.shade, light: r.body, lit: r.light });
+  // The same material seen on the far side of the body. TWO steps darker,
+  // not one. One step put far(r).light exactly equal to r.body for every
+  // material in the palette, so a far limb's highlight was painted in the
+  // near limb's base colour and the depth cue cancelled itself wherever the
+  // two touched - which is most of why the legs read as one block.
+  const STEPS = ['dark', 'shade', 'body', 'light', 'lit'];
+  const far = r => {
+    const o = {};
+    STEPS.forEach((k, i) => { o[k] = r[STEPS[Math.max(0, i - 2)]]; });
+    return o;
+  };
+
+  // --------------------------------------------------------------- IK ------
+  // Two bones of FIXED length between a root and a target, which is the one
+  // thing the old rig never promised. A pose used to give the knee and the
+  // ankle as separate free offsets, and nothing checked that they still added
+  // up to a leg: the same shin measured 5 px in one frame of the run and 1 px
+  // two frames later. The eye is very good at bone length, and when it
+  // changes the read is rubber rather than force.
+  //
+  // So a pose now says where the FOOT is and the solver places the knee.
+  // `bend` is +1 or -1 and picks which way the joint buckles. If the target
+  // is out of reach the limb simply straightens - it never stretches.
+  const joint = (ax, ay, bx, by, l1, l2, bend) => {
+    let dx = bx - ax, dy = by - ay;
+    let d = Math.hypot(dx, dy);
+    if (d < 1e-6) { dx = 0; dy = 1; d = 1e-6; }
+    const c = Math.min(l1 + l2, Math.max(Math.abs(l1 - l2), d));
+    const a = (c * c + l1 * l1 - l2 * l2) / (2 * c);
+    const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const ux = dx / d, uy = dy / d;
+    return {
+      x: ax + ux * a - uy * h * bend,
+      y: ay + uy * a + ux * h * bend,
+      short: d > l1 + l2,            // the target was further than the limb reaches
+    };
+  };
+
+  // The rim light steps a pixel one place UP ITS OWN RAMP rather than lerping
+  // toward a lamp colour. A flat lerp lifted the darkest materials hardest -
+  // a matte boot gained 69 luma where enamel gained 14, so the darkest part of
+  // him wore a light grey fringe - and it invented 35 colours that exist in no
+  // ramp, 30% of the painted atlas. Stepping up the ramp gives the same
+  // separation, dark things stop glowing, and the palette stays closed.
+  const rimMap = (ramps, exclude = []) => {
+    const m = {};
+    for (const name of Object.keys(ramps)) {
+      if (exclude.includes(name)) continue;
+      const r = ramps[name];
+      for (let i = 0; i < STEPS.length; i++) {
+        const from = r[STEPS[i]], to = r[STEPS[Math.min(STEPS.length - 1, i + 1)]];
+        m[hexRGB(from).join(',')] = hexRGB(to);
+      }
+    }
+    return m;
+  };
 
   // ------------------------------------------------------------- Paint ----
   // Draws in whole pixels on purpose. A sprite this size has no pixels to
@@ -154,21 +207,27 @@ const Pose = (() => {
       }
     }
 
-    // A limb: the bar, then a lit edge on the side the light comes from and a
-    // dark edge opposite. Which side that is depends on how the limb lies.
+    // A limb: the bar, then a lit edge on the side the lamp reaches and a
+    // dark edge opposite.
+    //
+    // Which side that is belongs to the ROOM, not to the limb. The old test
+    // asked whether the limb was more vertical than horizontal, which flips
+    // at exactly 45 degrees - and a running thigh swings straight through 45
+    // degrees five times in an eight-frame loop, so the highlight jumped from
+    // the top edge to the front edge and back five times a cycle on the
+    // largest moving shape on him. Now the lit edge is whichever normal faces
+    // the lamp, which is up and ahead, so a swinging limb rotates its
+    // highlight instead of snapping it somewhere else.
     limb(x0, y0, x1, y1, t, r) {
       this.seg(x0, y0, x1, y1, t, r.body);
       if (t < 2) return;
-      const o = Math.floor((t - 1) / 2);
-      const vertical = Math.abs(y1 - y0) > Math.abs(x1 - x0);
-      if (vertical) {
-        // upright, so the light reaches the front of it: the right edge
-        this.seg(x0 - o + t - 1, y0, x1 - o + t - 1, y1, 1, r.light);
-        this.seg(x0 - o, y0, x1 - o, y1, 1, r.dark);
-      } else {
-        this.seg(x0, y0 - o, x1, y1 - o, 1, r.light);
-        this.seg(x0, y0 - o + t - 1, x1, y1 - o + t - 1, 1, r.dark);
-      }
+      const o = (t - 1) / 2;
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      let nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      if (nx - ny < 0) { nx = -nx; ny = -ny; }     // the normal facing up and ahead
+      const lx = nx * o, ly = ny * o;
+      this.seg(x0 + lx, y0 + ly, x1 + lx, y1 + ly, 1, r.light);
+      this.seg(x0 - lx, y0 - ly, x1 - lx, y1 - ly, 1, r.dark);
     }
 
     disc(cx, cy, rad, col) {
@@ -196,19 +255,21 @@ const Pose = (() => {
     const img = ctx.getImageData(0, 0, w, h), d = img.data;
     const solid = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] > 128 ? 1 : 0;
-    const rim = opt.rim ? hexRGB(opt.rim) : null;
+    const up = opt.up || null;            // colour -> one step up its own ramp
     const con = opt.contour ? hexRGB(opt.contour) : null;
-    const k = opt.strength === undefined ? 0.3 : opt.strength;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, o = i * 4;
-      const up = y > 0 && solid[i - w], dn = y < h - 1 && solid[i + w];
+      const uu = y > 0 && solid[i - w], dn = y < h - 1 && solid[i + w];
       const lf = x > 0 && solid[i - 1],  rt = x < w - 1 && solid[i + 1];
       if (solid[i]) {
         // His own pixel, with sky above it or ahead of it: the lamp gets here.
-        if (rim && (!up || !rt)) {
-          for (let c = 0; c < 3; c++) d[o + c] = R(d[o + c] + (rim[c] - d[o + c]) * k);
+        // A material left out of the map - the wind-up key - takes no rim at
+        // all, which is how a thing that is almost entirely edge stays dim.
+        if (up && (!uu || !rt)) {
+          const nx = up[d[o] + ',' + d[o + 1] + ',' + d[o + 2]];
+          if (nx) { d[o] = nx[0]; d[o + 1] = nx[1]; d[o + 2] = nx[2]; }
         }
-      } else if (con && (up || lf) && !dn && !rt) {
+      } else if (con && (uu || lf) && !dn && !rt) {
         // Empty, with him above or behind it and nothing below or ahead: the
         // underside of the silhouette, where he meets his own shadow. The
         // !dn && !rt is what stops this filling the gaps between his legs.
@@ -318,11 +379,18 @@ const Pose = (() => {
       this.name = null;
       this.set(start || Object.keys(clips)[0], true);
     }
-    set(name, force) {
+    // carry: keep the phase when the two clips have the same frame count.
+    // Running and running-while-firing share a leg table on purpose, so
+    // restarting at frame one every time the player squeezes the trigger
+    // snapped the legs back to the contact pose - twice per burst, in the
+    // commonest action in the game.
+    set(name, force, carry) {
       if (!force && this.name === name) return this;
       const c = this.clips[name];
       if (!c) throw new Error('pose.js: no clip named ' + name);
-      this.name = name; this.clip = c; this.i = 0; this.t = 0; this.done = false;
+      const keep = carry && this.clip && this.clip.frames.length === c.frames.length;
+      const i = keep ? this.i : 0, t = keep ? this.t : 0;
+      this.name = name; this.clip = c; this.i = i; this.t = t; this.done = false;
       return this;
     }
     advance(dt) {
@@ -364,7 +432,7 @@ const Pose = (() => {
     return seen;
   };
 
-  return { Paint, Sheet, Anim, ramp, far, posesOf, canvas: mk };
+  return { Paint, Sheet, Anim, ramp, far, joint, rimMap, posesOf, canvas: mk };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Pose;

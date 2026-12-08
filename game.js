@@ -676,8 +676,13 @@ function playerArt(dt) {
   if (s.lock <= 0) {
     const moving = Math.abs(p.vx) > 1;
     if (!grounded) s.anim.set(p.vy < -20 ? 'rise' : 'fall');
-    else if (s.fire > 0) s.anim.set(moving ? 'runShoot' : 'shoot');
-    else s.anim.set(moving ? 'run' : 'idle');
+    // The third argument carries the phase across. run and runShoot are built
+    // from the same leg table on purpose, so restarting at frame one every
+    // time the player squeezes the trigger snapped the legs back to the
+    // contact pose - once going in and once coming out, twice a burst, in
+    // the commonest thing anyone does in this game.
+    else if (s.fire > 0) s.anim.set(moving ? 'runShoot' : 'shoot', false, true);
+    else s.anim.set(moving ? 'run' : 'idle', false, true);
   }
   s.anim.advance(dt);
 }

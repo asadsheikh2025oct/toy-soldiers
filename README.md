@@ -33,6 +33,20 @@ aliens, a destructive child next door, or any Metal Slug character, vehicle or
 name. The soldier wears red rather than green for the same reason, and the toy you
 rescue is a wound-down toy you re-wind, not a tied-up prisoner.
 
+**And he must never read as a Nazi German soldier or an SS officer.** Not the
+uniform, not the cap, not the insignia, not a silhouette that could be mistaken
+for one. He is in the Andersen and Hoffmann toy-soldier line and nowhere else:
+a red coat, a navy shako with a red plume, a white cross belt, brass buttons
+and short boots. Nothing on him is field grey or black; he has no peaked
+service cap and no steel helmet, no death's head, no eagle, no runes, no
+armband, no collar tabs and no jackboots. **The badge on his shako is a
+cogwheel** — he is clockwork, so it says what he is, and a cogwheel cannot be
+read as anything else. Any abstract plate, bird, wreath or monogram on a
+military cap is a shape a viewer supplies the meaning for, so this one does not
+get to be abstract. The same rule binds the nine characters that follow and the
+enemies especially: a squad of flat-based figures or a ranked, uniformed mass is
+exactly how a game like this stumbles into territory it has no business in.
+
 ## The files
 
 | File | What it is |
@@ -83,9 +97,21 @@ re-checks the whole level against the new arc rather than silently going stale.
 
 Everything the player character is drawn from lives in `pose.js` and
 `soldier.js`. A character is a **rig** — a handful of numbers per pose saying
-where the hips, knees, shoulders, head, cap, rifle and wind-up key are — plus
-one paint function that reads the rig, plus a table of **clips** naming poses
-and how many 60ths of a second to hold each.
+where the hips, feet, shoulders, hands, head, cap, rifle and wind-up key are —
+plus one paint function that reads the rig, plus a table of **clips** naming
+poses and how many 60ths of a second to hold each.
+
+**A pose says where the foot goes, never where the knee goes.** Bone lengths
+are fixed per character (`THIGH`, `SHIN`, `UPPER`, `FORE` in
+`soldier.js`) and `Pose.joint` — two-bone IK — puts the knee and the elbow
+where a limb of those bones would have to put them. Before that existed, a pose
+gave the knee and the ankle as separate free offsets and nothing checked they
+still added up to a leg: the same shin measured five pixels in one frame of the
+run and one pixel two frames later, and the deepest landing pose had the knee
+below the ankle on both legs. The eye is very good at bone length, and when it
+changes the read is rubber rather than force. If a target is out of reach the
+limb straightens and stops; it never stretches. There is a test that walks all
+eighty-four legs and fails if any pose asks for more leg than he has.
 
 Every pose is painted once into an offscreen atlas when the page loads, so a
 frame of him costs **one `drawImage`**. Nothing is redrawn with canvas calls
@@ -109,10 +135,34 @@ chest in shadow; the face is the thing that has to read. It also leaves the
 wind-up key, which lives between his shoulder blades, in the shade where it
 belongs instead of competing with him. The light mirrors with him.
 
+Which edge of a limb is the lit one is a property of the ROOM, not of the
+limb. `Paint.limb` takes it from the limb's normal against a fixed light
+vector. The old test — more vertical than horizontal — flipped at exactly 45°,
+and a running thigh swings through 45° five times in an eight-frame loop, so
+the highlight strobed between the top edge and the front edge on the largest
+moving shape on him.
+
 Two things are applied to every pose automatically, from the finished pixels,
 because every pose needs them and no pose should have to remember: a rim of
 lamplight along his top and front edges, and a dark contour under the rest.
 That is `edge` in the sheet definition and `edgePass` in `pose.js`.
+
+**The rim steps a pixel one place up its own ramp.** It used to lerp 30%
+toward a lamp colour, which lifts a dark material far harder than a bright one
+— his matte boot gained 69 luma where his enamel gained 14, so the darkest part
+of him wore a pale grey fringe that read as an outline — and it manufactured 35
+colours belonging to no ramp across 30% of the painted atlas, which made the
+five-steps-per-material discipline a claim the output did not keep. Stepping up
+the ramp gives the same separation, dark things stop glowing, and the palette
+stays closed: there is a test that fails if a single baked pixel is a colour
+this file did not declare. The wind-up key is deliberately left out of the map,
+because a one-pixel ring is almost all edge and any rim at all turns dim bronze
+into bright gold.
+
+`Pose.far` shifts a material **two** steps darker for the far side of the
+body, not one. At one step `far(r).light` was exactly `r.body` for all ten
+materials, so a far limb's highlight was painted in the near limb's base
+colour and the depth cue cancelled itself wherever the two touched.
 
 To look at him:
 
@@ -123,6 +173,13 @@ soldier.html
 Pick a clip, step through it a frame at a time, flip him, magnify him, or read
 the contact sheet at the bottom — one row per clip, every frame in order, with
 how long the clip runs.
+
+**The showcase stands him in the game's own room** — the same wallpaper
+gradient, the same skirting board, the same floorboards. It used to be a dark
+box at half the game's brightness with a floor four times darker, which is how
+nobody noticed his trousers sit eleven luma from the bottom of the real wall.
+Judge a character against the background he will be seen on, or his darkest
+colours will all look fine.
 
 A few things that were learnt drawing him, written down so the next nine do not
 have to learn them again:
@@ -142,6 +199,30 @@ have to learn them again:
 * **Generate a cycle, do not type it.** The run is one four-phase stride table
   played twice with the legs swapped, and `runShoot` is built from the run, so
   the halves cannot drift however much the table is fiddled with.
+* **A short-legged character gets its ground from cadence, not from stride.**
+  His leg is nine pixels of bone and his hip is eight rows above his ankle, so
+  a planted foot can only be about six pixels out at the top of the bounce and
+  about eight at the bottom of it — and no amount of wanting changes that. The
+  old table asked for eight everywhere and the limbs obliged by stretching. The
+  honest version covers twelve pixels a step; the ground came from dropping the
+  frame holds from 4,3,4,3 to a flat 2, which took the cycle from 28 ticks to
+  16 and his feet from 51 px/s to 90 against a run speed of 190. He still
+  slips, and he always will: a toy with short legs in a long coat cannot stride
+  like a sprinter, and `RUN` is a settled control. The beat the uneven holds
+  used to give the cycle comes from the hips now, which is where a run's beat
+  belongs anyway.
+* **Anchor detail to the landmark that moves with the body.** The buttons were
+  counted down from the collar with the loop's bound set by the torso's height,
+  so a fourth pair arrived on his chest for three frames of the idle — 38% of
+  the loop — and left again. Counted up from the belt and fixed at three pairs,
+  they cannot.
+* **Measure the thing, do not read the code for it.** Every defect fixed in the
+  fourth pass was found by someone resolving the rig arithmetic or reading
+  `getImageData` off the baked atlas. All of them had survived several
+  readings of the source, and most of them are now tests with a number in
+  them — shortest shin, off-palette pixel count, silhouette pulse, feet-per-
+  second — because a defect you can put a number on is a defect that cannot
+  quietly come back.
 
 ## Running the tests
 

@@ -14,7 +14,7 @@
   .sub { margin: 0 0 20px; font-size: 0.82rem; color: #7f8599; line-height: 1.6; }
   .sub a { color: #8c96a8; }
   canvas { display: block; width: 100%; height: auto; image-rendering: pixelated;
-    border-radius: 6px; background: #171a23; }
+    border-radius: 6px; background: #39405e; }
   h2 { font-size: 0.72rem; letter-spacing: 2px; color: #7f8599; margin: 26px 0 8px;
        text-transform: uppercase; font-weight: 600; }
 
@@ -86,16 +86,38 @@
   // ------------------------------------------------------------ the stage --
   // A quiet room: a floor line, a soft shadow, and him. Nothing else, because
   // the animation is the thing being judged.
+  // THE GAME'S OWN ROOM, not a dark box. Striped wallpaper on the same
+  // gradient, the same skirting board, the same floorboards. A character
+  // judged against a background darker than the one he will be seen on is a
+  // character whose darkest colours all look fine.
+  let wallGrad = null;
   function paintStage() {
-    sx.fillStyle = '#171a23';
+    const floor = 352;                                  // the floor line, in page pixels
+    if (!wallGrad) {
+      wallGrad = sx.createLinearGradient(0, 0, 0, floor);
+      wallGrad.addColorStop(0, '#2d3550'); wallGrad.addColorStop(1, '#4a4360');
+    }
+    sx.fillStyle = wallGrad;
     sx.fillRect(0, 0, stage.width, stage.height);
 
-    const z = S.zoom;
-    const floor = 352;                                  // the floor line, in page pixels
-    sx.fillStyle = '#1d212c';
+    sx.save();
+    sx.globalAlpha = 0.10; sx.fillStyle = '#ffffff';
+    for (let x = -64; x < stage.width + 64; x += 64) sx.fillRect(x, 0, 26, floor);
+    sx.restore();
+
+    sx.fillStyle = '#5b5270';                           // the skirting board
+    sx.fillRect(0, floor - 13, stage.width, 13);
+    sx.fillStyle = 'rgba(255,255,255,0.08)';
+    sx.fillRect(0, floor - 13, stage.width, 2);
+
+    sx.fillStyle = '#8d5c38';                           // the floorboards
     sx.fillRect(0, floor, stage.width, stage.height - floor);
-    sx.fillStyle = '#272c3a';
-    sx.fillRect(0, floor, stage.width, 1);
+    sx.fillStyle = '#b4784a';
+    sx.fillRect(0, floor, stage.width, 8);
+    sx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let x = 0; x < stage.width; x += 32) sx.fillRect(x, floor, 1, 8);
+
+    const z = S.zoom;
 
     // the big view, left
     const bx = 56, soleRow = A.y + BOX.h - 1;           // the row his soles stand on
@@ -125,9 +147,9 @@
   function ref(x, floor, z, label, facing) {
     const soleRow = A.y + BOX.h - 1;
     sheet.blitFrame(sx, anim.pose(), facing || S.facing, x, floor - (soleRow + 1) * z, z);
-    sx.fillStyle = '#5b6276';
+    sx.fillStyle = '#2b1d12';
     sx.font = '11px system-ui, sans-serif';
-    sx.fillText(label, x, floor + 16);
+    sx.fillText(label, x, floor + 20);
   }
 
   function shadow(cx, cy, r) {
@@ -152,7 +174,7 @@
     const rows = Soldier.clipList.map(c => ({ c, frames: Soldier.clips[c.key].frames }));
     sheetC.height = PAD * 2 + rows.length * (HEAD + CH + GAP) - GAP;
 
-    hx.fillStyle = '#171a23';
+    hx.fillStyle = '#39405e';                   // the game's wall, flattened
     hx.fillRect(0, 0, sheetC.width, sheetC.height);
 
     rows.forEach((g, ri) => {
@@ -171,7 +193,7 @@
 
       g.frames.forEach(([pose, hold], i) => {
         const cx = PAD + i * CW, cy = gy + HEAD;
-        hx.fillStyle = i % 2 ? '#1a1e28' : '#1d2230';
+        hx.fillStyle = i % 2 ? '#333a56' : '#3f4668';
         hx.fillRect(cx, cy, CW - 4, CH);
         sheet.blitFrame(hx, pose, 1, cx + 1, cy + 2, Z);
         hx.fillStyle = '#6a7186';
