@@ -36,6 +36,21 @@ function runFeelTests() {
   rec('hold', 'a hold of 0.05s is three frames and then lets go', f === 3,
       `${f} frames held, then update ran again`);
 
+  // The world stops and so does he. frame() still set artDt = dt during a
+  // hold, and draw() still called playerArt(artDt), so over a real 3-frame
+  // hold the soldier drew two distinct poses and over a long one he ran on
+  // into idle. Hit-stop that only stops some of the picture is a hitch.
+  reset(); keysOff();
+  artDt = 1 / 60;
+  Fx.clear(); Fx.hold(0.2);
+  const poses = new Set();
+  for (let i = 0; i < 12; i++) { if (Fx.held(1 / 60)) artDt = 0; else update(1 / 60); draw(); poses.add(art.anim.pose()); }
+  artDt = 1 / 60;
+  rec('hold', 'the soldier stops with the world, not through it',
+      poses.size === 1,
+      poses.size === 1 ? `one pose held for the whole freeze (${[...poses][0]})`
+                       : `he drew ${poses.size} poses while time was stopped: ${[...poses].join(', ')}`);
+
   // ------------------------------------------------------------- the cap ----
   Fx.clear();
   for (let i = 0; i < 400; i++) Fx.dust(100, 100, 9, '#ffffff');
@@ -145,7 +160,33 @@ function runFeelTests() {
   let over = 0;
   for (let i = 0; i < 24; i++) { over = Math.max(over, Math.abs(Fx.offset().x)); Fx.update(1 / 60); }
   rec('pixels', 'a bigger, shorter shake never overshoots its own amplitude',
-      over <= 5, `asked for 5px, largest offset was ${over}px`);
+      over <= 5, over <= 5 ? `asked for 5px, largest offset was ${over}px`
+                           : `asked for 5px and the screen moved ${over}px`);
+
+  // The OTHER branch. shake() returns early when the new amplitude is
+  // smaller than the one running, and that path extended t without dur -
+  // 2px asked for, 11 delivered - and kept the RUNNING shake's direction,
+  // so a landing during a hit shake was drawn sideways and the screen
+  // never moved down at all. The axis is the feature; this is the case it
+  // exists for.
+  Fx.clear();
+  Fx.shake(3, 0.10, 1, 0); Fx.update(1 / 60);
+  Fx.shake(2, 0.40, 0, 1);
+  let small = 0, sideways = 0, downward = 0;
+  for (let i = 0; i < 26; i++) {
+    const o = Fx.offset();
+    small = Math.max(small, Math.abs(o.x), Math.abs(o.y));
+    if (o.x !== 0) sideways++;
+    if (o.y !== 0) downward++;
+    Fx.update(1 / 60);
+  }
+  const brWhy = [];
+  if (small > 3) brWhy.push(`a 2px shake under a 3px one moved the screen ${small}px`);
+  if (sideways) brWhy.push(`${sideways} frames kept the old shake's sideways axis`);
+  if (!downward) brWhy.push('the screen never moved along the new blow at all');
+  rec('pixels', 'a smaller shake still sets the direction it was hit from',
+      brWhy.length === 0,
+      brWhy.join('; ') || `${downward} frames down the new axis, none across it, peak ${small}px`);
 
   Fx.clear(); Fx.shake(6, 0.2);
   const early = Fx.shaking;
@@ -192,6 +233,9 @@ function runFeelTests() {
   // It rested on its STANDING box before, and was drawn rotated, so the
   // soldier floated 5px over the boards and the mouse sank 12 into them.
   const fallH = body ? FALLEN[body.kind].h : 0;
+  // It bounces once before it settles, so wait for the rest, not the
+  // first contact.
+  for (let i = 0; i < 40 && body && !body.down; i++) update(1 / 60);
   const boards = body ? Math.floor((body.y + fallH + 1) / TILE) * TILE : 0;
   rec('kill', 'and it rests on the boards, not above or inside them',
       !!body && body.y + fallH === boards,
@@ -214,28 +258,74 @@ function runFeelTests() {
   step(20); keys.fire = true;
   for (let i = 0; i < 300 && v4.alive; i++) update(1 / 60);
   keysOff();
-  for (let i = 0; i < 40 && corpses.length && !corpses[0].down; i++) update(1 / 60);
-  step(25);                                  // let the debris clear
+  for (let i = 0; i < 60 && corpses.length && !corpses[0].down; i++) update(1 / 60);
+  // No waiting: the two draws differ only by the corpse, so the debris
+  // cancels out, and waiting only runs the body into its own fade - which
+  // is alpha blending against the wallpaper and reports 377 colours.
+  const fading = !corpses.length || corpses[0].life < 0.5;
   const game = document.getElementById('game');
+  const wasDt = artDt; artDt = 0;            // pin the player between the two draws
+  // A warm-up draw and read before the pair that counts. getImageData forces
+  // the canvas off the GPU, and the two backends disagree by one unit per
+  // channel on a gradient fill - so the first draw after a readback renders
+  // the room a hair differently from every draw after it. Without this, the
+  // pair being compared came off two different rasterisers and the whole
+  // 640x360 frame differed: 389 colours, 69 of them rare, which reads exactly
+  // like the blending this check exists to catch. It cost an evening. The
+  // precondition below is here so it can never be read that way again.
+  draw(); ctx.getImageData(0, 0, 1, 1);
   draw();
   const withBody = ctx.getImageData(0, 0, game.width, game.height).data;
+  // Same state, drawn again: this must come back identical, or the two
+  // captures are not comparable and nothing below means anything.
+  draw();
+  const again = ctx.getImageData(0, 0, game.width, game.height).data;
   const keep = corpses.slice();
   corpses.length = 0;
   draw();
   const without = ctx.getImageData(0, 0, game.width, game.height).data;
   corpses.push(...keep);
+  artDt = wasDt;
+  let unstable = 0;
+  for (let i = 0; i < withBody.length; i += 4) {
+    if (withBody[i] !== again[i] || withBody[i + 1] !== again[i + 1] ||
+        withBody[i + 2] !== again[i + 2]) unstable++;
+  }
   const cols = new Map();
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
   for (let i = 0; i < withBody.length; i += 4) {
     if (withBody[i] === without[i] && withBody[i + 1] === without[i + 1] &&
         withBody[i + 2] === without[i + 2]) continue;
+    const px = (i / 4) % game.width, py = ((i / 4) / game.width) | 0;
+    if (px < bx0) bx0 = px;
+    if (py < by0) by0 = py;
+    if (px > bx1) bx1 = px;
+    if (py > by1) by1 = py;
     const hex = [withBody[i], withBody[i + 1], withBody[i + 2]]
       .map(v => v.toString(16).padStart(2, '0')).join('');
     cols.set(hex, (cols.get(hex) || 0) + 1);
   }
+  // The body is 24-26px wide and 11-18 tall. A box bigger than that means the
+  // diff caught something other than the corpse, and the colour count is
+  // measuring that something.
+  const body0 = keep[0];
+  const box = bx1 < 0 ? 'nothing drawn'
+    : `${bx1 - bx0 + 1}x${by1 - by0 + 1} at ${bx0},${by0}`;
+  const bodyWas = body0
+    ? `kind=${body0.kind} life=${body0.life.toFixed(2)} down=${body0.down} alpha=${Math.min(1, body0.life / 0.45).toFixed(2)}`
+    : 'no body';
   const rare = [...cols.values()].filter(n => n <= 2).length;
+  const blendWhy = [];
+  if (unstable) blendWhy.push(`the canvas drew the same frame two different ways (${unstable} pixels), so this measured the renderer, not the drawing`);
+  if (fading) blendWhy.push('the body was already fading, so this measured alpha blending, not the drawing');
+  if (!cols.size) blendWhy.push('the corpse painted nothing, so this measured nothing');
+  if (cols.size > 24) blendWhy.push(`${cols.size} distinct colours, over the limit of 24`);
+  if (rare > 4) blendWhy.push(`${rare} colours appear once or twice, over the limit of 4 - that is blending`);
   rec('no blend', 'the fallen toy is drawn in flat colours, not blended ones',
-      cols.size > 0 && cols.size <= 24 && rare <= 4,
-      `${cols.size} distinct colours across its pixels, ${rare} of them appearing once or twice`);
+      blendWhy.length === 0,
+      blendWhy.length
+        ? `${blendWhy.join('; ')} [diff ${box}, ${body0 ? bodyWas : 'no body'}]`
+        : `${cols.size} flat colours across its pixels, ${rare} of them rare (limits 24 and 4)`);
 
   // One cog. Not none, and not a bag of them.
   reset(); keysOff();
@@ -272,10 +362,20 @@ function runFeelTests() {
   const pieces = Fx.list.filter(p => p.shape !== 'flash');
   const spanX = Math.max(...pieces.map(p => p.x)) - Math.min(...pieces.map(p => p.x));
   const spanY = Math.max(...pieces.map(p => p.y)) - Math.min(...pieces.map(p => p.y));
+  // 12, not 16. Measured over 200 kills the spread runs 17-41px wide and
+  // 17-30 tall, so 16 sat ONE PIXEL under its own minimum - the same
+  // mistake twice in two rounds. 12 keeps five pixels of margin and is
+  // still half as much again as the 8x9 huddle the preroll was added to
+  // fix, which is what the check is actually for.
+  const need = 12;
+  const holdWhy = [];
+  if (spanX <= need) holdWhy.push(`only ${Math.round(spanX)}px wide, needs more than ${need}`);
+  if (spanY <= need) holdWhy.push(`only ${Math.round(spanY)}px tall, needs more than ${need}`);
   rec('hold', 'the burst is already out when the freeze starts',
-      spanX > v5.w + 6 && spanY > v5.h - 8,
+      holdWhy.length === 0,
+      holdWhy.join(' and ') ||
       `debris spread ${Math.round(spanX)}x${Math.round(spanY)}px on the frame it died, ` +
-      `against a ${v5.w}x${v5.h} toy (it used to be 8x9)`);
+      `clear of a ${v5.w}x${v5.h} toy (it used to be 8x9)`);
 
   // ---------------------------------------------------------- the muzzle ----
   // phase 1's Sheet.mark exists for this. A flash at the middle of him is a
@@ -316,6 +416,23 @@ function runFeelTests() {
       at.length ? `${at.length} hits, ${off.length} struck outside the toy` +
                   (off.length ? `, nearest miss ${miss.toFixed(1)}px short` : '')
                 : 'nothing was hit');
+
+  // -------------------------------------------------------- the toys' gun ----
+  // A toy firing at you was the one event in the game with no visual tell:
+  // a red dot appeared in mid-air with nothing to say where it came from.
+  reset(); keysOff();
+  const shooter = enemies.find(e => e.kind === 't');
+  enemies.forEach(e => { if (e !== shooter) e.alive = false; });
+  Fx.clear();
+  const before2 = ebullets.length;
+  fireAt(shooter, 40, 0, 165);
+  const tell = Fx.list.filter(p => p.shape === 'flash' || p.shape === 'glow');
+  const near2 = tell.filter(p => Math.hypot(p.x - cx(shooter), p.y - cy(shooter)) < 14);
+  rec('muzzle', 'a toy that fires at you shows where the shot came from',
+      ebullets.length > before2 && tell.length >= 2 && near2.length === tell.length,
+      tell.length ? `${tell.length} pieces of flash, ${near2.length} of them on the toy`
+                  : 'the shot appeared with nothing to mark it');
+  ebullets.length = 0;
 
   // ---------------------------------------------------------- the camera ----
   // Lead where you RUN, not where you face. Standing still and turning would

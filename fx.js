@@ -100,8 +100,11 @@ const Fx = (() => {
   function shards(x, y, n, cols, power = 1) {
     for (let i = 0; i < n; i++) {
       const a = rnd(-Math.PI * 0.92, -Math.PI * 0.08);
-      const sp = rnd(140, 330) * power;
-      piece({ x: x + rnd(-2, 2), y: y + rnd(-4, 4),
+      // 140-330 cleared the body and then kept going: the burst spread
+      // over 325px and read as thin. Slower, with drag, lands it near its
+      // own feet and doubles the apparent density for the same count.
+      const sp = rnd(95, 210) * power;
+      piece({ x: x + rnd(-2, 2), y: y + rnd(-4, 4), drag: 0.9,
               vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
               w: rnd(0, 1) < 0.4 ? 3 : 2, h: rnd(0, 1) < 0.45 ? 2 : 1,
               col: cols[(Math.random() * cols.length) | 0],
@@ -135,11 +138,14 @@ const Fx = (() => {
     }
   }
 
-  // The muzzle. Three frames of light, no velocity, drawn as a cross so it
-  // reads as a flash rather than as a dropped pixel.
-  function flash(x, y, dx, dy, col = '#ffe9a8') {
+  // The muzzle: a dim, wide ring for one frame longer than a bright core
+  // inside it. One cross on its own is a dropped pixel wearing a hat - the
+  // two together have an edge that moves, which is what a flash is.
+  function flash(x, y, dx, dy, col = '#ffe9a8', dim = '#e09a4a') {
+    piece({ x, y, vx: dx * 20, vy: dy * 20, g: 0, w: 3, h: 3,
+            col: dim, life: 0.065, shape: 'glow', fade: 1 });
     piece({ x, y, vx: dx * 26, vy: dy * 26, g: 0, w: 3, h: 3,
-            col, life: 0.05, shape: 'flash', fade: 1 });
+            col, life: 0.04, shape: 'flash', fade: 1 });
   }
 
   // Run the pieces spawned since the mark forward a few frames, so a burst
@@ -208,6 +214,10 @@ const Fx = (() => {
         ctx.fillRect(x - 1, y, 5, 1);
         ctx.fillRect(x, y - 1, 3, 3);
         ctx.fillRect(x + 1, y - 2, 1, 5);
+      } else if (p.shape === 'glow') {
+        ctx.fillRect(x - 3, y, 9, 1);
+        ctx.fillRect(x + 1, y - 3, 1, 7);
+        ctx.fillRect(x - 1, y - 1, 5, 3);
       } else {
         ctx.fillRect(x, y, gw, p.h);
       }
@@ -240,9 +250,14 @@ const Fx = (() => {
   // ordered together, and it would fire the day anybody adds a short punchy
   // one, which is exactly what a phase 3 character tell is.
   function shake(amp, secs, dx = 0, dy = 1) {
-    if (amp <= sh.amp && sh.t > 0) { sh.t = Math.max(sh.t, secs); return; }
     const d = Math.hypot(dx, dy) || 1;
-    sh = { t: Math.max(sh.t, secs), dur: Math.max(sh.t, secs), amp,
+    const t = Math.max(sh.t, secs);
+    // The newest blow always sets the direction, even when a bigger one is
+    // still ringing: it is the thing that just happened. Only the
+    // amplitude is held at the larger of the two. And dur is set on BOTH
+    // paths, because t and dur drifting apart is what let a 2px shake
+    // come out at 11.
+    sh = { t, dur: t, amp: Math.max(amp, sh.t > 0 ? sh.amp : 0),
            dx: dx / d, dy: dy / d };
   }
 
@@ -256,10 +271,13 @@ const Fx = (() => {
   // shake below about 1.5px spent most of its frames rounding to zero, so
   // the small ones were not subtle, they were absent.
   //
-  // OMEGA is 15Hz, which at 60fps advances the phase by exactly a quarter
-  // turn a frame: the samples land on 0, +1, 0, -1 and the screen moves
-  // along the axis it was hit along, by the amplitude that was asked for.
-  const OMEGA = Math.PI * 2 * 15;
+  // OMEGA is 11Hz, deliberately NOT a divisor of the frame rate. At 15Hz
+  // the phase advanced exactly a quarter turn a frame and the sine was
+  // sampled at 0, 1, 0, -1 for ever - half of every shake in the game sat
+  // at dead centre. 11Hz steps 66 degrees, so the samples walk round the
+  // circle and the screen is somewhere other than home on nearly every
+  // frame it is shaking.
+  const OMEGA = Math.PI * 2 * 11;
   function offset() {
     if (sh.t <= 0) return { x: 0, y: 0 };
     const k = sh.amp * (sh.t / sh.dur) * Math.sin((sh.dur - sh.t) * OMEGA);
