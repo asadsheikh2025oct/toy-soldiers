@@ -430,14 +430,16 @@ const Soldier = (() => {
     p.round(cx0, crownTop, CAP_W, 6, C.navy);
     p.rect(cx0 + CAP_W - 3, crownTop + 1, 2, 4, C.navy.light);   // lit down the front
     p.px(cx0 + 1, crownTop + 1, C.navy.dark);
-    // His badge is a COGWHEEL. He is clockwork, so it says what he is at a
-    // glance; and an abstract plate on a military cap is a shape a viewer can
-    // read as any badge at all, including ones this character must never be
-    // mistaken for. A gear can only be one thing.
-    p.px(cx0 + 7, crownTop + 1, C.brass.body);                   // teeth, top
-    p.rect(cx0 + 6, crownTop + 2, 3, 1, C.brass.light);          // and across
-    p.px(cx0 + 7, crownTop + 2, C.brass.dark);                   // the hole in it
-    p.px(cx0 + 7, crownTop + 3, C.brass.body);                   // teeth, bottom
+    // HIS CAP CARRIES NO BADGE, and that is the decision, not an omission.
+    // It wore an abstract brass plate, then a cogwheel meant to say clockwork.
+    // Reading the baked pixels rather than the source: the plume is painted
+    // after it and covered the top tooth, so what shipped was a brass bar with
+    // a stub - and even uncovered, four arms round a dark hub is a small gold
+    // cross, which on a dark military cap is exactly the shape this project
+    // has written a rule against. It was invisible at game size in any case.
+    // A plain brass band carries no symbol at all, which is the point of it.
+    // The clockwork is said on his chest instead, by a window with a moving
+    // part in it, which cannot be read as an emblem.
     p.rect(cx0, brimY - 1, CAP_W, 1, C.brass.shade);             // the band
     p.rect(cx0 + 7, brimY - 1, 3, 1, C.brass.light);
     p.rect(cx0 - 1, brimY, CAP_W + 2, 1, C.navy.dark);           // the brim
@@ -527,10 +529,8 @@ const Soldier = (() => {
 
     // The shako, rolled on ahead of him.
     p.round(51, G - 6 - s, 10, 6, C.navy);
-    p.rect(53, G - 5 - s, 3, 1, C.brass.light);            // the cogwheel again
-    p.px(54, G - 5 - s, C.brass.dark);
-    p.px(54, G - 6 - s, C.brass.body);
-    p.rect(51, G - 2 - s, 9, 1, C.brass.shade);            // the band
+    p.rect(51, G - 2 - s, 9, 1, C.brass.shade);            // the band, and
+                                                           // no badge, as above
     p.rect(50, G - 1 - s, 11, 1, C.navy.dark);             // the brim, flat down
     p.tri(55, G - 6 - s, 58, G - 6 - s, 61, G - 10 - s, C.red.body);
     p.px(61, G - 10 - s, C.red.lit);                       // the plume, bent under

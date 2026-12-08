@@ -39,13 +39,28 @@ for one. He is in the Andersen and Hoffmann toy-soldier line and nowhere else:
 a red coat, a navy shako with a red plume, a white cross belt, brass buttons
 and short boots. Nothing on him is field grey or black; he has no peaked
 service cap and no steel helmet, no death's head, no eagle, no runes, no
-armband, no collar tabs and no jackboots. **The badge on his shako is a
-cogwheel** — he is clockwork, so it says what he is, and a cogwheel cannot be
-read as anything else. Any abstract plate, bird, wreath or monogram on a
-military cap is a shape a viewer supplies the meaning for, so this one does not
-get to be abstract. The same rule binds the nine characters that follow and the
-enemies especially: a squad of flat-based figures or a ranked, uniformed mass is
-exactly how a game like this stumbles into territory it has no business in.
+armband, no collar tabs and no jackboots.
+
+**His cap carries no badge at all**, and that is a decision rather than an
+omission. Any plate, bird, wreath, monogram or device on a military cap is a
+shape the viewer supplies the meaning for, so the safest cap is one with
+nothing on it but its band. It had a brass plate, then a cogwheel meant to say
+"clockwork" — and reading the baked atlas rather than the source showed the
+plume painted over the top of the cogwheel and left a bar with a stub, while
+the intended shape was a small gold cross: *more* abstract than what it
+replaced. **Verify the pixels, not the intent.** The clockwork is said on his
+chest instead, by the escapement window, which is visibly a window with a
+moving part and cannot be read as an emblem. If that window ever simplifies
+into a plain plate on his breast it moves into the same category as the badge
+and the same rule applies to it.
+
+The same rule binds the nine characters that follow and the enemies especially:
+a squad of flat-based figures or a ranked, uniformed mass is exactly how a game
+like this stumbles into territory it has no business in. One more thing belongs
+here, because it is easy to arrive at by accident: his run cycle currently has
+**no airborne frame** — it is a march. A single toy marching is a toy. Several
+identical uniformed figures marching in step is the composition above. Decide
+the later characters' gait on purpose, before character two.
 
 ## The files
 
