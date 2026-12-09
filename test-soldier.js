@@ -361,6 +361,48 @@ function runArtTests() {
     }
     return n;
   };
+  // ---- WHERE THE BARREL ACTUALLY IS ------------------------------------
+  // One sentence in `soldier.js` has described the cheer's barrel height
+  // wrongly in three consecutive rounds - "clears the top of his shako",
+  // then "2 to 5 rows below the crown", then "1 to 2 rows below the crown
+  // and below the plume in all five" - and each correction was written
+  // from reasoning rather than from the atlas. The honest fix is not a
+  // fourth sentence; it is a number the sentence has to agree with.
+  //
+  // The poses are already baked for the face check above. Topmost steel
+  // against topmost navy (the shako body) and topmost red inside the
+  // cap's own columns (the plume), per cheer pose. Positive is above.
+  const topRowOf = (name, cols) => {
+    faceCtx.clearRect(0, 0, Soldier.frame.w, Soldier.frame.h);
+    Soldier.sheet.blitFrame(faceCtx, name, 1, 0, 0, 1);
+    const d = faceCtx.getImageData(0, 0, Soldier.frame.w, Soldier.frame.h).data;
+    for (let y = 0; y < Soldier.frame.h; y++) for (let x = 0; x < Soldier.frame.w; x++) {
+      const i = (y * Soldier.frame.w + x) * 4;
+      if (d[i + 3] <= 8) continue;
+      const h = '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      if (cols.has(h)) return y;
+    }
+    return -1;
+  };
+  const steelCols = new Set(Object.values(Soldier.palette.steel).map(v => v.toLowerCase()));
+  const navyCols = new Set(Object.values(Soldier.palette.navy).map(v => v.toLowerCase()));
+  const cheerPoses = Soldier.clips.cheer.frames.map(f => f[0]);
+  const heights = cheerPoses.map(n => {
+    const crown = topRowOf(n, navyCols), barrel = topRowOf(n, steelCols);
+    return { n, crown, barrel, above: crown - barrel };
+  });
+  const lifted = heights.filter(h => h.crown <= 10);          // the hop's three
+  const worstLift = lifted.length ? lifted.reduce((a, h) => (h.above < a.above ? h : a)) : null;
+  // The sentence the comment is allowed to make: in the lifted frames the
+  // barrel sits within two rows of the crown either way. Anything further
+  // and it is across his head or off over the sky, and either way the
+  // comment in `soldier.js` has stopped being true.
+  rec('sheet', 'the cheer barrel sits where the comment in soldier.js says it does',
+      lifted.length === 3 && heights.every(h => h.crown >= 0 && h.barrel >= 0) &&
+      lifted.every(h => h.above >= -2 && h.above <= 2),
+      heights.map(h => `${h.n} crown ${h.crown} barrel ${h.barrel} (${h.above >= 0 ? '+' : ''}${h.above})`)
+        .join(', ') + (worstLift ? `; worst of the three lifted is ${worstLift.n} at ${worstLift.above}` : ''));
+
   const looping = new Set();
   for (const c of Object.keys(Soldier.clips))
     if (Soldier.clips[c].loop) for (const [p] of Soldier.clips[c].frames) looping.add(p);

@@ -453,9 +453,32 @@ of measuring: `steel.body` is luma 100.5, not 95, and the separations that
 followed from it were wrong in both directions. The jack has 1.85 points of
 room on the legibility check, not four.
 
+**Round 6d: the fourth one, in the check built to end them.** The shake
+guard - written as the answer to three vacuous checks - printed the frozen
+offset and never asserted it. With `Fx.shake` stubbed to a no-op it passed,
+reporting "38 rows with no shake and 38 with one frozen at (0, 0)": the
+number that disproves it, in its own detail line. The reviewer broke it that
+way; I had only ever broken it the other way, by removing the fix it guards.
+
+The tell has been identical all four times - a number printed and not read -
+and that is now the thing to look for rather than any of the four fixes.
+
+Two numbers left, one of them a reviewer's that I carried over the top of its
+own correction: `steel.body` is 2 luma BELOW the commonest floorboard, not 8
+above it, so against the floor it separates by hue at dE 43 rather than by
+value at all. And it is dE 11.8 from the lamplit wall - under the dE 12 the
+legibility check itself calls separation, which is the whole of why only 5 of
+its 27 pixels count on the x 2362 shelf.
+
+And the cheer's barrel height, wrong in three consecutive rounds, now has a
+check instead of a fourth sentence: topmost steel against topmost navy, per
+pose, asserted against the range the comment claims (+7, +1, -2, -1, +7).
+Rewriting a sentence nobody measures is not a correction.
+
 **Still owed by phase 3**: nothing. Five characters are on the pose system,
-all three corpses are on their own palettes, and a corpse that vanishes into
-the wall is now a red check rather than a paragraph.
+all three corpses are on their own palettes, a corpse that vanishes into the
+wall is a red check rather than a paragraph, and the three sentences this
+phase kept getting wrong are each tied to a number that fails.
 
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer

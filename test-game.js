@@ -758,10 +758,19 @@ function runTests() {
   draw(); afterDraw(0, true);
   const shookRows = spanOf();
   const shookBy = Fx.offset();
+  // AND THE SHAKE HAS TO HAVE HAPPENED. This check was written as the
+  // answer to three vacuous checks in two rounds, and shipped vacuous in
+  // the one direction I had not thought to break: it PRINTED the frozen
+  // offset and did not assert it, so with `Fx.shake` stubbed to a no-op
+  // the two spans agreed at (0, 0) and the check passed, reporting the
+  // number that disproved it. A fourth time, in the instrument built to
+  // end it, and the tell was the same every time - a number in the detail
+  // line that no clause reads.
   rec('cheer', 'and a shake frozen at the goal does not leave two of him on the screen',
-      shookRows === calmRows,
+      (shookBy.x !== 0 || shookBy.y !== 0) && shookRows === calmRows,
       `he spans ${calmRows} rows with no shake and ${shookRows} with one frozen at ` +
-      `(${shookBy.x}, ${shookBy.y}) — a second copy 3px off the first adds those 3 rows`);
+      `(${shookBy.x}, ${shookBy.y}) — a second copy 3px off the first adds those 3 rows` +
+      (shookBy.x === 0 && shookBy.y === 0 ? ' — AND NO SHAKE WAS IN FLIGHT, so this proved nothing' : ''));
   reset();
 
   reset(); clear();

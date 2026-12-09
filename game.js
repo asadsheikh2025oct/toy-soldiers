@@ -1831,16 +1831,24 @@ function drawFallen(kind, x, y, flash) {
     // aimed at the surface it rests on.
     //
     // `steel.body` (#5c6578) is luma 100.5 - 36 clear of the wallpaper's
-    // 64.5 and 8 clear of the commonest floorboard tone at 103, which is
-    // the point: it does not have to beat either background, only avoid
-    // vanishing into both. The lamplit stretch of wall at luma 82-88 is
-    // the one it is thinnest against, and on the shelf at x 2362 only 5 of
-    // its 27 pixels separate. Designing that detail against the lamp
-    // rather than against the floor is phase 4's.
+    // 64.5, and 2 luma BELOW the commonest floorboard tone at 102.5.
+    // Against the floor it does not separate by value at all; it
+    // separates by hue, dE 43, blue-grey on orange-brown. Which is a
+    // stronger answer than a luma gap and the opposite kind of answer,
+    // and it is the mouse's own argument arriving a third time.
     //
-    // (The 95 this comment carried for a round, and the 31 and 38 that
-    // followed from it, came from the round-6 review. I copied the number
-    // instead of measuring it, which is how it survived two rounds.)
+    // What it loses to is the LAMPLIT stretch of wall: dE 11.8 against
+    // #5b5270, under the dE 12 the legibility check calls separation,
+    // which is exactly why only 5 of its 27 pixels count on the x 2362
+    // shelf. That is the number phase 4 has to beat if this detail is
+    // worth more work.
+    //
+    // (Three wrong versions of this clause. The 95 came from the round-6
+    // review and I copied it instead of measuring. The "8 clear of 103"
+    // was that same review's subtraction, 103 - 95, which I then carried
+    // over the top of the corrected 100.5 - so the sentence contradicted
+    // itself inside one clause. A reviewer's number is still a number I
+    // am responsible for checking, and this is twice it was not.)
     R2(12, 3, 5, 2, T.steel.body); R2(16, 2, 5, 2, T.steel.body);
     R2(20, 1, 5, 2, T.steel.body); R2(24, 1, 1, 1, T.steel.lit);
     R2(14, 5, 1, 9, T.rust.shade);                               // the shoulder
