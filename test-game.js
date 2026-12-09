@@ -77,10 +77,28 @@ function runTests() {
 
   // a long fall must not tunnel through the floor
   reset(); clear(); player.x = 10 * TILE; player.y = 0; player.vy = 0;
-  step(90);
+  // THE PEAK, not the value left over at the end. This is the oldest check
+  // in the file and it was wrong twice over. It asserted `player.vy <= 901`
+  // against a cap of 700 while PRINTING the cap, so raising TERMINAL_VY to
+  // 900 left it green reporting "vy capped at 900" - the sweep's one find
+  // in 227 `rec()` calls, and the second of the two rules at the end of
+  // QUALITY-PLAN.
+  //
+  // Repairing the bar to `<= TERMINAL_VY` was not enough and that is the
+  // more interesting half. It reads `player.vy` AFTER `step(90)`, by which
+  // time he has landed and his vy is zero - so with the terminal-velocity
+  // clamp deleted outright it still passed, and what caught the deletion
+  // was the tunnelling check next to it. A check on a cap has to watch the
+  // fall, not the landing. That is the first rule again: the quantity was
+  // sampled somewhere convenient instead of where the thing happens.
+  let peakVy = 0;
+  for (let i = 0; i < 90; i++) { update(1 / 60); peakVy = Math.max(peakVy, player.vy); }
   rec('move', 'a long fall lands, it does not tunnel through the floor',
       player.onGround && player.y < WORLD_H, `y=${Math.round(player.y)}, vy=${Math.round(player.vy)}`);
-  rec('move', 'falling speed is capped', player.vy <= 901, `vy capped at ${TERMINAL_VY}`);
+  rec('move', 'falling speed is capped',
+      peakVy > 0 && peakVy <= TERMINAL_VY,
+      `fastest he fell was ${Math.round(peakVy)} against a cap of ${TERMINAL_VY}` +
+      (peakVy <= 0 ? ' — AND HE NEVER FELL, so this proved nothing' : ''));
 
   // ---------------------------------------------------------------- aim ----
   reset(); clear();

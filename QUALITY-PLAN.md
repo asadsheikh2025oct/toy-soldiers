@@ -460,8 +460,48 @@ reporting "38 rows with no shake and 38 with one frozen at (0, 0)": the
 number that disproves it, in its own detail line. The reviewer broke it that
 way; I had only ever broken it the other way, by removing the fix it guards.
 
-The tell has been identical all four times - a number printed and not read -
-and that is now the thing to look for rather than any of the four fixes.
+I wrote in that round's commit that the tell had been identical all four
+times - "a number printed and not read" - and the reviewer went back to the
+code of each and found it true of ONE. Which makes my sentence about this
+phase's recurring fault an instance of this phase's recurring fault: a
+measured-sounding generalisation over four cases, checked against none.
+
+**The two rules, and they are opposite faults that look identical in a
+detail line.** Three of the four were a correct clause over a WRONG
+MEASUREMENT; one was a correct measurement with a MISSING CLAUSE.
+
+| check | what it printed | did a clause read it? | what was wrong |
+|---|---|---|---|
+| ear column band | six pixels it called ears | yes | the measurement: it counted body contour at x 23 |
+| cheer 40x40 patch | the brightest luma in the box | yes | the measurement: the box held the white heading |
+| row span at luma 120 | 35 rows | yes | the measurement: the duplicate is the dim copy, capped at 92 |
+| the frozen offset | (0, 0) | **no** | **the clause. The measurement was right** |
+
+1. **A region standing in for a thing.** The three expensive ones all
+   sampled somewhere a human nominated instead of measuring the thing
+   itself. The two shapes that work - baking a pose twice and subtracting,
+   moving the hero and subtracting - both SUBTRACT rather than sample.
+2. **Assert every precondition, not only the result.** That catches the
+   fourth, and only the fourth.
+
+They must not be merged. "Look for a number no clause reads" is the merged
+version, and it would have let the first three straight through - which is
+to say it would have missed every one that actually cost a round.
+
+The second rule was then swept over all 227 `rec()` calls, rather than
+asserted to be clean: one real find, `test-game.js:83`, which asserted
+`player.vy <= 901` against a cap of 700 and printed the cap. It passed with
+`TERMINAL_VY` raised to 900. It is the oldest check in the file and has
+nothing to do with phase 3.
+
+And repairing the bar was not enough, which is the better half of the
+story: it read `player.vy` AFTER the 90 steps, by which time he has landed
+and his vy is zero, so deleting the terminal-velocity clamp outright left it
+green and only the tunnelling check beside it noticed. It takes the PEAK of
+the fall now and goes red at 850 against the cap. A check on a cap has to
+watch the fall rather than the landing - which is rule 1 again, in the one
+check the sweep for rule 2 turned up. One find in 227, and it needed both
+rules to finish it.
 
 Two numbers left, one of them a reviewer's that I carried over the top of its
 own correction: `steel.body` is 2 luma BELOW the commonest floorboard, not 8
