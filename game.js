@@ -53,29 +53,9 @@ const shelfTile = ch => ch === '=';
 const blocksShot = (x, y) => solidTile(tileAt(Math.floor(x / TILE), Math.floor(y / TILE)));
 
 // ---------------------------------------------------------------- audio ----
-// Kept tiny for now. Browsers stay silent until the first tap, so the splash
-// screen doubles as the moment sound is switched on.
-const Sfx = {
-  // Storage can be blocked outright; reading it unguarded would kill the script.
-  ctx: null, muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
-  init() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ } } },
-  blip(freq, len, type = 'square', vol = 0.05) {
-    if (this.muted || !this.ctx) return;
-    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + len);
-  },
-  shoot()  { this.blip(620, 0.05, 'square', 0.03); },
-  hitToy() { this.blip(240, 0.07, 'sawtooth', 0.04); },
-  pop()    { this.blip(170, 0.12, 'triangle', 0.05); },
-  hurt()   { this.blip(120, 0.2, 'sawtooth', 0.05); },
-  jump()   { this.blip(380, 0.05, 'triangle', 0.03); },
-  // three different events, three different sounds
-  rescue()    { this.blip(520, 0.08); setTimeout(() => this.blip(780, 0.12), 90); },
-  checkpoint(){ this.blip(440, 0.10, 'triangle', 0.04); },
-  key()       { this.blip(880, 0.07, 'triangle', 0.04); },
-};
+// The sound lives in audio.js, which index.html loads before this file. Sfx
+// and Audio2 are its globals. Browsers stay silent until the first tap, so
+// the splash screen is still the moment sound is switched on.
 
 // ---------------------------------------------------------------- input ----
 const keys = { left: false, right: false, jump: false, fire: false };
@@ -631,6 +611,7 @@ function update(dt) {
       // and the shake starts where it can be felt. The floor was 1.5, which
       // drew 0, -1, -1, 0: no displacement at all on the first frame, and
       // the only shake in the game that never changed direction.
+      Sfx.land(force);
       const amp = player.fellVy / 260;
       if (amp >= 2) Fx.shake(Math.min(2.5, amp), 0.09, 0, 1);
     }
@@ -710,7 +691,10 @@ function update(dt) {
 
   // the exit
   if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
-    state = 'clear'; Sfx.rescue();
+    // levelClear, not rescue: rescue() is the rescue toy being wound, and it
+    // already plays at the touch below. This line used to call it here too,
+    // so the level ended on the same sound as freeing a toy halfway through.
+    state = 'clear'; Sfx.levelClear();
     if (againBtn) againBtn.style.display = 'block';
     // the pads do nothing on the clear screen; get them out of the way
     document.querySelectorAll('.touch').forEach(t => t.classList.add('away'));
@@ -941,7 +925,10 @@ function update(dt) {
         // and since they land exactly on the highlight rows, they read as
         // tape across the toy's cap and chest. A rusty soldier has 2hp, so
         // a third of the visible life of a dying toy was spent striped.
-        b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++; Sfx.hitToy();
+        b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++;
+        // The lethal hit is kill()'s to voice. Both on the same frame was two
+        // struck tins a fifth apart, which is a chord, not an impact.
+        if (e.hp > 0) Sfx.hitToy();
         // The wind-up dies with the hit. Round 1 claimed "being shot
         // interrupts it" and only ever changed the CLIP: e.wind read 0.35
         // before the bullet and 0.35 after it, so he fired on the same tick
@@ -1093,7 +1080,7 @@ const TIN = {
   s: ['#5c6ea8', '#3c4a74', '#8fa0d4', '#d8d2e4', '#c0533f'],
 };
 function kill(e, fromX) {
-  e.alive = false; stats.kills++;
+  e.alive = false; stats.kills++; Sfx.killToy();
   const spawnedAt = Fx.count;
   const x = cx(e), y = cy(e);
   const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
@@ -1407,7 +1394,7 @@ const art = {
 // pressing Play again within a fifth of a second of a shot spawn him
 // mid-recoil, and art.fellAt surviving would have produced a spurious land.
 const ART_CLEAR = { lock: 0, fire: 0, kick: 0, shots: 0, wasDown: false,
-                    wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0 };
+                    wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0, stepI: -1 };
 const LAND_VY = 190;      // slower than this and he just steps down
 const COYOTE = 0.06;      // see playerArt: onGround is not a steady signal
 
@@ -1497,6 +1484,15 @@ function playerArt(dt) {
     else go(moving ? 'run' : 'idle', true);
   }
   s.anim.advance(dt);
+
+  // FOOTSTEPS, hung on the run's two contact frames - run1 and run9, frame
+  // index 0 and 8, where the STRIDE table puts the heel ON the board, once
+  // per leg. Read from the clip rather than from a timer so the sound cannot
+  // drift off the foot it belongs to; runShoot shares the leg table, so it
+  // shares the steps. `which` alternates them so left and right differ.
+  const a = s.anim, onRun = a.name === 'run' || a.name === 'runShoot';
+  if (onRun && grounded && a.i !== s.stepI && (a.i === 0 || a.i === 8)) Sfx.step(a.i === 0 ? 0 : 1);
+  s.stepI = onRun ? a.i : -1;
 }
 
 function drawPlayer() {

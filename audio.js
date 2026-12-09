@@ -28,10 +28,16 @@ const Audio2 = (() => {
     ctx: null, bus: null, musicGain: null, noise: null,
     muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
 
-    init() {
-      if (this.ctx) return;
-      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
-      catch (e) { return; }                                   // no audio: every call below becomes a no-op
+    // `given` is for test-audio.js, which hands in an OfflineAudioContext so
+    // that what it renders went through THIS bus and THIS noise buffer, not a
+    // copy of them written into the test.
+    init(given) {
+      if (this.ctx && !given) return;
+      if (given) this.ctx = given;
+      else {
+        try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+        catch (e) { return; }                                 // no audio: every call below becomes a no-op
+      }
       this.bus = this.ctx.createGain();
       this.bus.gain.value = this.muted ? 0 : 1;
       this.bus.connect(this.ctx.destination);
@@ -51,9 +57,12 @@ const Audio2 = (() => {
     // tap and from the mute button, both of which are gestures.
     resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
 
+    // Does NOT write storage. Every test suite sets Sfx.muted = true on entry
+    // and restores it on exit, so a setter that persisted would leave the
+    // player's game muted for good after any suite that threw halfway. The
+    // mute button is the one place that saves the choice, and it does.
     setMuted(m) {
       this.muted = m;
-      try { localStorage.setItem('ts-muted', m ? '1' : '0'); } catch (e) { /* storage blocked */ }
       if (this.bus) this.bus.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.015);
     },
 
@@ -71,6 +80,16 @@ const Audio2 = (() => {
       // Attack from near-silence rather than from zero: an exponential ramp
       // cannot touch 0, and starting at the full value instead gives a click
       // on every note - which at this game's rate of fire is a buzz.
+      // A GainNode's value is 1 until its first event, and the source and
+      // the event do not always round to the same sample. MEASURED IN
+      // hiss(): one started at 0.14s let a single sample through at full
+      // gain, 0.219 from a burst asked for at 0.01, and the game starts
+      // every sound at an arbitrary currentTime, so that was a random click
+      // on any noise voice. NOT reproduced here in tone(): test-audio.js
+      // sweeps 300 square tones at game-shaped start times and the unfixed
+      // version peaked at 1.3x either way. Zeroed anyway, because the node
+      // has the same shape, and the check would catch it if it ever showed.
+      g.gain.value = 0;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(vol, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -89,6 +108,7 @@ const Audio2 = (() => {
       src.playbackRate.value = 0.8 + Math.random() * 0.4;     // so repeats are not the same slice of noise
       h.type = 'highpass'; h.frequency.value = hp;
       l.type = 'lowpass';  l.frequency.value = lp;
+      g.gain.value = 0;                                        // see tone(): the stray full-gain sample
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(h).connect(l).connect(g).connect(dest || this.bus);

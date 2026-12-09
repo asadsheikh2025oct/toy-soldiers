@@ -696,7 +696,24 @@ sample.** The fourth was a missing clause over a correct measurement, which is
 the opposite fault and needs the opposite rule. Phase 4 should expect to make
 this mistake in a new medium, where there is no screenshot to catch it.
 
-**Phase 4 — sound and music — is next and has started.**
+**Phase 4 — sound and music — is open. Round 1 (the effects set) is built
+and awaiting its independent review.** `audio.js` is wired in and the old
+inline blips are gone; `land`, `step` (on the run's two contact frames),
+`killToy` and `levelClear` have call sites, and the level end no longer plays
+the rescue toy's wind-up. `test-audio.js` renders every voice through the real
+bus with `OfflineAudioContext` and measures the samples: 30 checks, 256 in
+all. Every check was run red against a deliberate break before it was
+trusted, and one of them went green against its own bug on the first try,
+which is phase 3's mistake arriving on schedule: the stray-sample check swept
+start times by fractions of a sample, and the click it was written for only
+happens at start times shaped the way the game makes them. The fix it guards
+is real: every `hiss` could let one sample through at full gain, 7x to 22x
+its volume, depending on how its start time rounded.
+
+What no check here can say is whether any of it sounds GOOD. Nothing in this
+round has been heard by a person. That is the review's job and Fahad's.
+Round 2 is the music (music box, pizzicato, marching snare) and the splash
+jingle, which is written and deliberately not yet called.
 
 **Phase 2 — game feel — is next, and it has its own gate.** It has not
 started. Nothing above it is open: the art gate asked for a character and got
