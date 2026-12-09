@@ -1,0 +1,258 @@
+// Sound. Everything is synthesized at run time - there are no audio files in
+// this project, for the same reason there are no image files: the whole game
+// is one folder of plain scripts and it stays that way.
+//
+// The engine below is lifted from GrassHopper (`games/platformer/game.js`),
+// which is where the step sequencer, the `tone`/`hiss` pair, the noise buffer
+// and the ducking bus were proven. What is NOT lifted is a single voice. That
+// game is a meadow - birds, crickets, water. This one is a wind-up tin toy on
+// a bedroom floor, and the whole cast is made of pressed metal and clockwork.
+// A sound that could belong to either game is a sound that has not been
+// written yet.
+//
+// THE RULE EVERY VOICE HERE FOLLOWS: it has to be something you could make
+// with tin, a spring, or a wooden floor. Struck metal, wound clockwork, a
+// ratchet, a bell, a cardboard box, a foot on a board. Nothing orchestral,
+// nothing breathy, nothing that implies a throat.
+
+const Audio2 = (() => {
+  'use strict';
+
+  // ----------------------------------------------------------- the bus ----
+  // One gain between every voice and the speakers, so `duck` can dip the lot
+  // and the mute can be a single value rather than a flag every voice reads.
+  // GrassHopper learned that the hard way: its mute was checked inside each
+  // effect, so a sound already scheduled kept playing after you hit the
+  // button and the button felt broken.
+  const A = {
+    ctx: null, bus: null, musicGain: null, noise: null,
+    muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
+
+    init() {
+      if (this.ctx) return;
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { return; }                                   // no audio: every call below becomes a no-op
+      this.bus = this.ctx.createGain();
+      this.bus.gain.value = this.muted ? 0 : 1;
+      this.bus.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 1;
+      this.musicGain.connect(this.bus);
+      // One second of white noise, made once. Every hiss, snare, footstep and
+      // ratchet below is this buffer through a different filter - which is
+      // most of why the whole sound set costs nothing to load.
+      const buf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = buf;
+    },
+
+    // The browser suspends the context until a gesture. Called from the first
+    // tap and from the mute button, both of which are gestures.
+    resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+
+    setMuted(m) {
+      this.muted = m;
+      try { localStorage.setItem('ts-muted', m ? '1' : '0'); } catch (e) { /* storage blocked */ }
+      if (this.bus) this.bus.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.015);
+    },
+
+    ready() { return !!this.ctx; },
+
+    // ------------------------------------------------------ primitives ----
+    // A pitch that slides from one frequency to another. `to === from` holds.
+    tone(from, to, dur, type = 'square', vol = 0.15, delay = 0, dest = null) {
+      if (!this.ctx) return null;
+      const t = this.ctx.currentTime + delay;
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(from, t);
+      if (to !== from) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+      // Attack from near-silence rather than from zero: an exponential ramp
+      // cannot touch 0, and starting at the full value instead gives a click
+      // on every note - which at this game's rate of fire is a buzz.
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(dest || this.bus);
+      o.start(t); o.stop(t + dur + 0.02);
+      return o;
+    },
+
+    // A burst of the noise buffer through a band. Thuds, scrapes, boards.
+    hiss(dur, vol = 0.1, hp = 2000, lp = 8000, delay = 0, dest = null) {
+      if (!this.ctx) return null;
+      const t = this.ctx.currentTime + delay;
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      const h = this.ctx.createBiquadFilter(), l = this.ctx.createBiquadFilter();
+      src.buffer = this.noise;
+      src.playbackRate.value = 0.8 + Math.random() * 0.4;     // so repeats are not the same slice of noise
+      h.type = 'highpass'; h.frequency.value = hp;
+      l.type = 'lowpass';  l.frequency.value = lp;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(h).connect(l).connect(g).connect(dest || this.bus);
+      src.start(t); src.stop(t + dur + 0.02);
+      return src;
+    },
+
+    // STRUCK TIN, which is the sound this game is made of. A short
+    // inharmonic stack - the partials are deliberately NOT integer multiples,
+    // because integer partials are a musical note and what a biscuit tin does
+    // when you hit it is not a note. The ratios are the ones that stopped it
+    // sounding like a bell.
+    tin(freq, dur = 0.18, vol = 0.1, delay = 0) {
+      if (!this.ctx) return;
+      const parts = [1, 2.76, 5.4, 8.9], vols = [1, 0.45, 0.28, 0.12];
+      for (let i = 0; i < parts.length; i++)
+        this.tone(freq * parts[i], freq * parts[i] * 0.98, dur * (1 - i * 0.16),
+                  'sine', vol * vols[i], delay);
+      this.hiss(0.03, vol * 0.5, 2500, 11000, delay);          // the initial clank
+    },
+
+    // A ratchet: clockwork, a key being wound, a spring paying out. `n`
+    // clicks over `dur`, accelerating or slowing with `curve`.
+    ratchet(n, dur, freq = 1800, vol = 0.05, curve = 1, delay = 0) {
+      if (!this.ctx) return;
+      for (let i = 0; i < n; i++) {
+        const u = Math.pow(i / Math.max(1, n - 1), curve);
+        this.hiss(0.012, vol, freq * 0.7, freq * 2.2, delay + u * dur);
+      }
+    },
+
+    // Small pitch wobble so a sound fired twenty times a minute does not
+    // become a machine.
+    vary(v, amt = 0.06) { return v * (1 + (Math.random() * 2 - 1) * amt); },
+
+    // Dip the music under a big moment and let it swell back.
+    duck(level, seconds) {
+      if (!this.musicGain) return;
+      const t = this.ctx.currentTime;
+      this.musicGain.gain.cancelScheduledValues(t);
+      this.musicGain.gain.setValueAtTime(level, t);
+      this.musicGain.gain.linearRampToValueAtTime(1, t + seconds);
+    },
+  };
+
+  return A;
+})();
+
+// --------------------------------------------------------------- voices ----
+// The effects set phase 4 asks for. Each one is a sentence about what the
+// object is made of, and the comment says which, because "shoot" is not a
+// design decision and "a spring-loaded tin pop gun" is.
+const Sfx = {
+  ctx: null,                            // kept for the old call sites and the tests
+  get muted() { return Audio2.muted; },
+  set muted(m) { Audio2.setMuted(m); },
+
+  init() { Audio2.init(); this.ctx = Audio2.ctx; Audio2.resume(); },
+
+  // --- the hero ---------------------------------------------------------
+  // A TIN POP GUN, not a rifle. Spring, cork, a little tin resonance after.
+  // The pitch varies because he fires fast enough that a fixed one turns
+  // into a dial tone inside a second.
+  shoot() {
+    const f = Audio2.vary(760, 0.07);
+    Audio2.tone(f, f * 0.35, 0.055, 'square', 0.035);
+    Audio2.hiss(0.035, 0.035, 1800, 9000);
+    Audio2.tin(f * 1.6, 0.07, 0.018, 0.01);
+  },
+  // Wound clockwork taking his weight, then letting go.
+  jump() {
+    const f = Audio2.vary(330, 0.1);
+    Audio2.ratchet(4, 0.05, 2400, 0.025, 0.7);
+    Audio2.tone(f, f * 2.4, 0.13, 'triangle', 0.045);
+  },
+  // Tin feet on a wooden board. The board is the point: this game is
+  // SET on a bedroom floor and nothing in it has ever said so out loud.
+  land(force = 1) {
+    Audio2.hiss(0.08 * force, 0.05 * force, 90, 900);        // the board
+    Audio2.tone(150, 70, 0.1, 'sine', 0.05 * force);         // its body
+    Audio2.tin(520, 0.09, 0.03 * force);                     // him
+  },
+  // Quieter, alternating, and never twice the same - a footstep you can
+  // notice is a footstep you will come to hate.
+  step(which = 0) {
+    Audio2.hiss(0.035, 0.016, 220 + which * 90, 1700 + which * 500);
+    Audio2.tone(190 + which * 40, 120, 0.04, 'sine', 0.012);
+  },
+
+  // --- hitting things ---------------------------------------------------
+  // A bullet landing on a toy: struck tin, no pitch to speak of.
+  hitToy() { Audio2.tin(Audio2.vary(430), 0.1, 0.055); },
+  // THE KILL, and this is the sound the whole phase was pointed at. Three
+  // frozen frames of hit-stop with a reversing shake inside them: an impact,
+  // not a sustain, and it has to land on the first of the three. A struck
+  // tin body, then the spring letting go underneath it.
+  killToy() {
+    Audio2.tin(Audio2.vary(300), 0.22, 0.085);
+    Audio2.hiss(0.1, 0.07, 150, 2600, 0.01);
+    Audio2.ratchet(7, 0.22, 900, 0.03, 1.8, 0.04);           // the spring unwinding
+    Audio2.tone(190, 70, 0.3, 'triangle', 0.05, 0.05);
+    Audio2.duck(0.55, 0.45);
+  },
+  // Being hurt: the same three frames, from the inside. Lower, with the
+  // hero's own key rattling.
+  hurt() {
+    Audio2.tin(Audio2.vary(210), 0.26, 0.075);
+    Audio2.hiss(0.22, 0.055, 120, 1500, 0.01);
+    Audio2.ratchet(5, 0.3, 700, 0.022, 2.2, 0.05);
+    Audio2.duck(0.35, 0.9);
+  },
+  // The jack's lid letting go - a box, not a toy.
+  pop() {
+    Audio2.hiss(0.05, 0.08, 300, 3000);                      // cardboard
+    Audio2.tone(Audio2.vary(240), 620, 0.11, 'triangle', 0.055);
+    Audio2.tin(880, 0.14, 0.03, 0.03);                       // the spring's own ring
+  },
+
+  // --- pickups and moments ---------------------------------------------
+  // A brass key: small, bright, two notes up.
+  key() {
+    Audio2.tin(1180, 0.1, 0.045);
+    Audio2.tone(1180, 1180, 0.08, 'sine', 0.03);
+    Audio2.tone(1770, 1770, 0.13, 'sine', 0.028, 0.07);
+  },
+  // Reaching a checkpoint: a music-box triad, which is the one place the
+  // bedroom's own instrument gets to speak during play.
+  checkpoint() {
+    [784, 988, 1319].forEach((f, i) => Audio2.tone(f, f, 0.3 + i * 0.1, 'sine', 0.05, i * 0.07));
+    Audio2.tin(1568, 0.2, 0.02, 0.14);
+  },
+  // WINDING THE RESCUE TOY UP. It is the one kind thing in the level and
+  // the only sound here that takes its time: a key turning against a
+  // tightening spring, slowing as it goes, then the toy answering.
+  wind() {
+    Audio2.ratchet(13, 0.42, 1500, 0.045, 2.4);              // the key, slowing
+    Audio2.tin(660, 0.16, 0.04, 0.44);                       // it comes alive
+    [880, 1046, 1318].forEach((f, i) => Audio2.tone(f, f, 0.26, 'sine', 0.042, 0.5 + i * 0.1));
+    Audio2.duck(0.5, 1.1);
+  },
+  // Kept under its old name because `game.js` calls it in two places and
+  // they mean different things: see `rescue()` below.
+  rescue() { this.wind(); },
+
+  // The level ending. A music-box flourish over a last marching snare -
+  // the two instruments of the bedroom track, used once together.
+  levelClear() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) =>
+      Audio2.tone(f, f, 0.34, 'sine', 0.055, i * 0.1));
+    [523, 659, 784, 1047].forEach(f =>
+      Audio2.tone(f, f * 1.004, 1.5, 'sine', 0.03, 0.52));    // the chord blooming
+    Audio2.hiss(0.1, 0.05, 1400, 5000, 0.5);
+    Audio2.tin(2093, 0.5, 0.02, 0.6);
+    Audio2.duck(0.3, 1.8);
+  },
+
+  // The splash screen, on the first tap. A toy being wound and waking up,
+  // which is the game's whole premise in one and a half seconds.
+  jingle() {
+    Audio2.ratchet(10, 0.4, 1400, 0.05, 2.0);
+    Audio2.tin(392, 0.3, 0.06, 0.42);
+    [523, 659, 784, 1047].forEach((f, i) =>
+      Audio2.tone(f, f, 0.26, 'sine', 0.05, 0.46 + i * 0.1));
+    Audio2.tone(1319, 1319, 0.9, 'sine', 0.035, 0.86);
+    Audio2.hiss(0.12, 0.04, 1200, 6000, 0.86);
+  },
+};

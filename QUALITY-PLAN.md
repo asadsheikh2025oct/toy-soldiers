@@ -678,8 +678,25 @@ mechanics and every asset and level had to be redone.
 ## 6. Where this picks up
 
 **Phase 1 is closed.** Fahad signed the soldier off on 2026-12-08. The look,
-the resolution and the pose system are settled, and the nine characters of
-phase 3 inherit all three.
+the resolution and the pose system are settled, and the characters of phase 3
+inherit all three.
+
+**Phase 2 is closed.** Game feel, signed off after four independent reviews.
+
+**Phase 3 is closed.** Fahad signed it off on 2026-12-09, after six review
+rounds and five follow-up passes on the sixth. All five characters are on the
+shared pose system with telegraphs the player can read; the rescue toy and the
+hero's cheer were the last two built; every corpse is painted from its own
+character's palette and checked for it. 226 checks.
+
+The phase's own lesson, which the sixth review made me get right rather than
+merely state: **three of the four checks that failed silently were a region
+standing in for a thing, and the instruments that work subtract rather than
+sample.** The fourth was a missing clause over a correct measurement, which is
+the opposite fault and needs the opposite rule. Phase 4 should expect to make
+this mistake in a new medium, where there is no screenshot to catch it.
+
+**Phase 4 — sound and music — is next and has started.**
 
 **Phase 2 — game feel — is next, and it has its own gate.** It has not
 started. Nothing above it is open: the art gate asked for a character and got
