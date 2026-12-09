@@ -110,7 +110,11 @@ const Mouse = (() => {
   //   tail    0..4   wire tail, flat behind at 0, whipped up at 4
   //   ear     0..2   stamped ears, upright at 0, laid back at 2
   //   lean   -2..4   body shifted along the facing
-  //   key     0..1   the wind-up key's rotation, one full turn per unit
+  //   key     0..1   the key's rotation - TWO full turns per unit, measured:
+  //                  BOW is indexed round(t*8)%4, so t steps the bow eight
+  //                  times across 0..1 and the four drawings come round
+  //                  twice. The wheel's identical-looking comment below is
+  //                  correct at one turn, because that one is round(t*4)%4.
   //   hit    bool    the white frame of a bullet landing
   // The mouse's outline, one entry per column from the tail root to the
   // nose: [how far the back dips below the body's top line, how far the

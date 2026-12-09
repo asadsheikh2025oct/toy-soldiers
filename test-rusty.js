@@ -325,17 +325,49 @@ function runRustyTests() {
   enemies.length = 0; enemies.push(e);
   player.x = e.x - 90; player.y = e.y; player.vx = player.vy = 0; player.invuln = 999;
   let fireAtFrame = -1, windFrames = 0, clips = new Set();
+  const windPoses = new Set();
   for (let i = 0; i < 400; i++) {
     const held = tick(1 / 60);
     draw();
     afterDraw(1 / 60, held);
     clips.add(e.anim.name);
-    if (e.anim.name === 'wind') windFrames++;
+    // The POSE, not just the clip name. This check counted frames where
+    // `anim.name === 'wind'` and passed with every one of those frames
+    // drawing `wind1`, because round 4 moved `a.advance` out of rustyArt
+    // and the name is set by `a.set` regardless. The clip being named is
+    // not the telegraph; the seven drawings are.
+    if (e.anim.name === 'wind') { windFrames++; windPoses.add(e.anim.pose()); }
     if (ebullets.length && fireAtFrame < 0) { fireAtFrame = i; break; }
   }
   rec('play', 'he winds himself up before every shot, in the running game',
-      windFrames >= 18 && fireAtFrame > 0,
-      `${windFrames} frames of wind-up, then a bullet at frame ${fireAtFrame}`);
+      windFrames >= 18 && fireAtFrame > 0 && windPoses.size === 7,
+      `${windFrames} frames of wind-up showing ${windPoses.size} of the 7 wind drawings, ` +
+      `then a bullet at frame ${fireAtFrame}`);
+
+  // DOES THE ATLAS REACH THE SCREEN. No other check in this project asks
+  // that, and round 4 proved it has to: splitting `mouseArt` out of the
+  // bottom of `rustyArt` took `a.advance(artDt)` with it, the rusty
+  // soldier showed one frozen pose per clip for a whole commit, and all
+  // 182 checks stayed green - including the two just above and below this
+  // one, which printed `march1 march1 march1` as a pass.
+  //
+  // Everything else here drives `a.set`/`a.advance` itself or reads
+  // `anim.name`. This plays the real frame and looks at what is drawn.
+  reset();
+  const runner = enemies.find(x => x.kind === 't');
+  player.x = runner.x - 150; player.y = runner.y; player.invuln = 999;
+  const marchPoses = new Set(), seenPoses = new Set();
+  for (let i = 0; i < 180; i++) {
+    const held = tick(1 / 60);
+    draw();
+    afterDraw(1 / 60, held);
+    seenPoses.add(runner.anim.pose());
+    if (runner.anim.name === 'march') marchPoses.add(runner.anim.pose());
+  }
+  rec('play', 'and the drawing ADVANCES in the running game, not merely gets named',
+      marchPoses.size >= 6,
+      `${marchPoses.size} distinct march drawings and ${seenPoses.size} distinct poses in all ` +
+      `across 180 frames of the real loop (reproduced with a.advance removed: 1 and 2)`);
 
   // Being shot has to interrupt it, and "interrupt" has to mean the SHOT
   // does not happen - not that a different picture plays while the timer
@@ -433,8 +465,19 @@ function runRustyTests() {
     if (posesWhileFrozen.length >= 3) break;
   }
   player.down = 0;
+  // `before` is the POSE now, so this asserts the frozen frames show the
+  // SAME drawing the freeze began on, rather than merely some march drawing.
+  //
+  // It still cannot catch a globally frozen animation, and that is worth
+  // saying rather than implying otherwise: with `a.advance` removed this
+  // check passes, reporting march1 march1 march1, because march1 genuinely
+  // is what was on screen when the freeze started. That is not a weakness
+  // this check can fix - it asks about hit-stop, and "the drawing never
+  // advances at all" is a different question. The ADVANCES check above is
+  // the one that asks it, and it is the one that goes red.
   const stillMarching = posesWhileFrozen.length === 3 &&
-                        posesWhileFrozen.every(p => p.startsWith('march'));
+                        posesWhileFrozen.every(p => p.startsWith('march')) &&
+                        posesWhileFrozen.every(p => p.split(':')[1] === before);
   rec('play', 'and a freeze does not snap a marching soldier to standing',
       stillMarching,
       `was ${before}; across the frozen frames: ${posesWhileFrozen.join(' ') || 'never froze'}`);

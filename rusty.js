@@ -100,7 +100,10 @@ const Rusty = (() => {
   //   lift    0..3   near boot raised off the floor, and the thigh shortened
   //   flift   0..3   the same for the far leg
   //   aim     0..1   how far the rifle has come up
-  //   key     0..1   the wind-up key's rotation, one full turn per cycle
+  //   key     0..1   the key's rotation - TWO full turns per unit, measured:
+  //                  BOW is indexed round(t*8)%4, so the four bow drawings
+  //                  come round twice across 0..1. Said as one turn here
+  //                  for three rounds and four reviews.
   //   kick    1..2   barrel driven back by the shot (on the two it is set on)
   //   tilt   -2..1   head knocked off square, for the stagger
   //   hit    bool    the white frame of a bullet landing

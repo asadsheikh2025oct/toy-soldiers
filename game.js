@@ -238,11 +238,19 @@ const GATHER = 18 / 60;
 // an enemy readable without making it answerable has only moved the problem.
 const DASH = 0.55, SPENT = 18 / 60;
 
-// What each kind of toy does when it is doing nothing. The cull resets an
-// off-screen toy to this, and it is a table rather than a literal because
-// 'idle' is not a universal clip name: the mouse has no idle at all, since a
-// wind-up mouse that is awake is a wind-up mouse that is moving.
-const REST = { t: 'idle', r: 'trot' };
+// What a toy does when it is doing nothing: its own FIRST clip, asked of the
+// character rather than looked up in a table here.
+//
+// This was `const REST = { t: 'idle', r: 'trot' }` for exactly one commit.
+// The table was written to remove the assumption that every character has a
+// clip called 'idle' - which broke the moment the mouse arrived, because a
+// wind-up mouse that is awake is a wind-up mouse that is moving - and it
+// re-armed the same assumption one character ahead with its `|| 'idle'`
+// fallback, for a jack that has no entry in it. `Pose.Anim.set` throws on a
+// clip that does not exist, so a missing entry is a crash on the frame a toy
+// leaves the screen, and no suite compares that table against any
+// character's clips. soldier.html already does this the right way.
+const restClip = e => (e.anim && e.anim.clips && Object.keys(e.anim.clips)[0]) || 'idle';
 
 // Counting down to zero in floating point does not reach zero, so every
 // countdown needs this. Subtracting 1/60 from 0.3 eighteen times leaves
@@ -261,6 +269,12 @@ const REST = { t: 'idle', r: 'trot' };
 // check compares the DECLARED 21 against the DECLARED 21. Both were right
 // and the behaviour was still 22. Measuring the thing itself is the only
 // version of this that works, and the suite measures observed ticks now.
+//
+// NOT for every countdown in the file. `e.knock` is deliberately left
+// unguarded: drawEnemy reads it as `e.knock > 0.0333 ? 2 : 1`, so the extra
+// tick in its float residue is a third visible frame of the knockback offset,
+// not a rounding error. Guarding it would shorten a drawing phase 2 measured
+// and settled. If you are tidying, leave that one alone.
 const down = (v, dt) => (v - dt <= 1e-9 ? 0 : v - dt);
 
 // How much track a toy has left in a given direction. Patrol bounds exist so
@@ -657,7 +671,7 @@ function update(dt) {
       // arrived with its own clip names - the mouse never stands about, it
       // trots. The rest clip is declared by the character, because only the
       // character knows what its resting state is called.
-      if (e.anim) e.anim.set(REST[e.kind] || 'idle', true);
+      if (e.anim) e.anim.set(restClip(e), true);
       continue;
     }
     if (e.hurt > 0) e.hurt = down(e.hurt, dt);
@@ -699,10 +713,18 @@ function update(dt) {
         e.gather = down(e.gather, dt);
         if (e.gather <= 0) e.dash = DASH;
       } else if (e.dash > 0) {
-        // Committed. No `sees` term and no re-aim: it goes where it was
-        // pointed when it launched, which is what makes stepping aside work
-        // and is the opposite of the soldier, who re-aims at the instant he
-        // fires. Two enemies, two answers - dodge one, outshoot the other.
+        // Committed. No `sees` term and no re-aim once it is moving: it
+        // goes where it was pointed on the tick it launched, which is what
+        // makes stepping aside work.
+        //
+        // It is NOT "the opposite of the soldier". Both of them re-aim on
+        // every tick of their tell, including the tick they commit on -
+        // cross behind either one at tick 8 and it turns and launches at
+        // you. What differs is what commitment COSTS: his bullet arrives in
+        // about three ticks, so committing costs him nothing the player can
+        // use, while the mouse's body takes thirty-three, so committing is
+        // the whole of the counterplay. One enemy you outshoot and one you
+        // avoid, and the reason is travel time, not aim.
         e.dash = down(e.dash, dt);
         e.x += e.dir * e.chase * dt;
         if (e.dash <= 0) e.spent = SPENT;
@@ -1372,6 +1394,17 @@ function rustyArt(e) {
   // has no such pair yet.
   else if (e.walking) a.set('march');
   else a.set('idle');
+  // This line went missing in round 4 and nothing noticed for a whole
+  // commit. Splitting mouseArt out of the bottom of this function closed
+  // rustyArt one line early, so `a.advance` became the MOUSE's and the
+  // rusty soldier stopped animating entirely - one frozen pose per clip,
+  // through 182 green checks and a review that signed the character off.
+  //
+  // Every check that looks at his march drives `a.set`/`a.advance` itself,
+  // or reads `anim.name` rather than `anim.pose()`, so not one of them was
+  // looking at the thing that broke. test-game.js has a check now that
+  // plays the real frame and asserts each character's POSE changes.
+  a.advance(artDt);
 }
 
 // Which drawing the mouse is wearing, from the same rule: every branch reads

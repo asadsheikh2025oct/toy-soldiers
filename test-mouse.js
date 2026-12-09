@@ -168,9 +168,32 @@ function runMouseTests() {
   // wheels at all.
   const trotWheels = new Set(Mouse.clips.trot.frames.map(f => shapeOf(f[0], Mouse.palette.iron)));
   const chargeWheels = new Set(Mouse.clips.charge.frames.map(f => shapeOf(f[0], Mouse.palette.iron)));
-  rec('wheels', 'the road wheels turn, in the trot and in the charge',
-      trotWheels.size >= 4 && chargeWheels.size >= 4,
-      `${trotWheels.size} distinct iron shapes across the 4 trot frames and ${chargeWheels.size} across the charge`);
+  // ...and ENOUGH OF THEM IS VISIBLE to see it turn. This check passed for
+  // several iterations while the wheels were drawn and then painted over by
+  // the shell they were supposed to be carrying: four distinct iron shapes,
+  // and on screen two dark smudges that never moved. It was measuring the
+  // atlas and not the eye, which is the same class of fault as the
+  // soldier's key check reading absolute positions.
+  //
+  // Two full wheels are about 26 iron pixels. The floor is set at 18 so a
+  // little honest overlap with the body is allowed and burial is not; with
+  // the wheels drawn under the shell it was 9.
+  const ironCount = name => {
+    const cols = new Set(Object.values(Mouse.palette.iron));
+    const px = pixelsOf(name);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] >= 250 && cols.has(hexAt(px, i))) n++;
+    }
+    return n;
+  };
+  const counts = Mouse.clips.trot.frames.concat(Mouse.clips.charge.frames)
+                   .map(f => ironCount(f[0]));
+  const leanest = Math.min(...counts);
+  rec('wheels', 'the road wheels turn, and enough of them is on screen to see it',
+      trotWheels.size >= 4 && chargeWheels.size >= 4 && leanest >= 18,
+      `${trotWheels.size} distinct iron shapes across the 4 trot frames and ${chargeWheels.size} ` +
+      `across the charge; the leanest frame shows ${leanest} iron pixels (buried under the shell it was 9)`);
 
   // --------------------------------------------- the comment cannot drift --
   // mouse.js documents its pose parameters in a comment. The soldier's

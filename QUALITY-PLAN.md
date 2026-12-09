@@ -202,6 +202,54 @@ both of those are the DECLARED 21. The checks that matter measure observed
 ticks, and `test-mouse.js` now measures the soldier's telegraph that way as
 well as the mouse's.
 
+**Round 4b: what the fourth review found, and what is deliberately left.**
+The review held round 4 on one line. Splitting `mouseArt` out of the bottom
+of `rustyArt` closed that function one line early, so `a.advance(artDt)`
+became the mouse's and **the rusty soldier stopped animating entirely** -
+one frozen pose per clip, for a whole commit, through 182 green checks and a
+review that had just signed the character off. Every check that looks at his
+march drives `a.set`/`a.advance` itself or reads `anim.name` rather than
+`anim.pose()`, so not one of them was looking at whether the atlas reaches
+the screen. There is a check now that plays the real frame and asserts the
+drawing advances; it is red with the line missing and green with it there,
+verified both ways.
+
+Taken with it: the wheel check has a visibility floor (it passed throughout
+the round the wheels were buried under the shell); `REST` is gone, replaced
+by asking the character for its own first clip, because that table re-armed
+the 'idle' assumption one character ahead and `Pose.Anim.set` throws on a
+clip that does not exist; and three comments that the build refutes are
+corrected - the key turns TWICE per unit and said once in both `rusty.js`
+and `mouse.js`, and the mouse is NOT "the opposite of the soldier" on
+re-aiming, since both re-aim every tick of their tell. What differs is what
+commitment costs: his bullet arrives in three ticks, the mouse's body takes
+thirty-three.
+
+Left on purpose, with the phase each belongs to:
+
+- **The room guard is 12px against an 83px charge**, so the level's third
+  mouse plays the full tell for a six-tick launch from half its 80px run.
+  The threshold is balance - **phase 5** - but the check that reports it as
+  prevented uses a two-tick tolerance and should be tightened - **phase 3**.
+- **The all-pairs check has no translation term**, and `test-mouse.js` did
+  not carry over `test-rusty.js`'s distinct-outline check: a clip of one
+  drawing slid a pixel scores 117 and passes. **Phase 3.**
+- **`fireAt` still mutates `e.anim` behind an `e.anim &&` guard.** PASS3
+  said this should be the first thing round 4 read and it was not. It holds
+  today only because `mkEnemy` gives the jack no `anim` at all, and the jack
+  is called through `fireAt` on every shot - so it arms on the jack's first
+  pose table. **Phase 3, round 5, first thing.**
+- **`tin.shade` is 0.3 luma from a warm colour in a real frame.** The
+  contrast check reads `tin.body` only. One element is affected - the ear,
+  which `mouse.js` says exists to read against the background. **Phase 3 if
+  the ear is to carry that, phase 5 otherwise.**
+- The haunch check passes a tell that is over in one frame; `TIN.r` is
+  claimed closed and unchecked; `test-rusty.js` still carries the
+  declared-against-declared wind-length check that let the 22 ticks survive
+  three reviews; `c.tilt` guards its own float tail by hand instead of
+  calling `down()`; and the `%8` in the bow index is dead code. **Phase 3,
+  except the tilt, which is phase 4 or later.**
+
 **Still owed by phase 3**, in the order the plan lists them: the jack's
 juddering lid, the wound-down toy's slump and salute, and the hero's cheer at
 the level end. The jack and the rescue toy are also the two characters that
