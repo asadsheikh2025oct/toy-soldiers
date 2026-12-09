@@ -373,8 +373,59 @@ mass, the eye, the cap - which is shape, not tone. A check whose bar has to
 be tuned until the art passes is not measuring the art, so it is a known gap
 with its evidence written down rather than a green number.
 
-**Still owed by phase 3**: nothing. Five characters are on the pose system
-and all three corpses are on their own palettes.
+**Round 6b: what the sixth review held it for.** Six must-change items, and
+the two that matter are the same fault twice. The salute's apex was drawn
+INSIDE the head's own outline, in the head's own colour - so the frame held
+for 14 of the clip's 32 ticks added 23 silhouette pixels where the frame
+before it added 30, and the gesture peaked on the way up and vanished at the
+top. And both checks written against this round's two screenshot-found
+faults passed against those faults: the ear check was counting six pixels of
+body contour, the salute check scanned from one pixel INSIDE the head so any
+drawing with a head satisfied it. The round said in writing that both had
+been "confirmed red against the broken drawing". They had not been. I
+asserted it instead of running it, which is the same class of unbacked claim
+as the "96 ticks", one level up - about my own verification rather than
+about the art.
+
+Both are rebuilt on bake-diffing - the same pose baked twice and subtracted,
+so what is measured is the thing as drawn - and this time the mutations are
+run: four of them, including the exact shipped fault. The salute's paw now
+sits outside the head and touches its edge, and the apex is the biggest
+frame in the clip (38 pixels against `arm: 2`'s 30) rather than the
+smallest. `cheer` is on `clipList`, with a check over all five characters
+that every clip a character owns appears on the list the showcase draws -
+the phase-1 fault, repeated in round 6 eight lines under the comment
+describing it. The clear screen's shake offset reaches the hero's blit, so a
+shake in flight at the goal no longer freezes and draws two heroes 3px
+apart. `wind1` was pixel-identical to `slump1`, so the chain opened with
+four ticks in which nothing changed after the player touched the toy; it
+carries a jolt and a quarter turn now, and a check covers the handover
+frames the all-pairs check could not see.
+
+**And the check I threw away is shipped, because the reviewer built a
+working one.** The missing model was mass, which the round named and did not
+pursue: each pixel against the mean of its own 7x7 background neighbourhood
+in Lab, then the largest 4-connected component of separated pixels, which
+must be at least half the drawing. Measured where each enemy actually
+spawns. The ten corpses score 52-79%; repainting the rusty soldier in the
+wallpaper's own #3c3c58 - the same 215 pixels on screen - takes him to
+29-36%. Three instruments disagreeing with a screenshot was evidence the
+model was wrong, not that the question could not be answered, and stopping
+at "known gap" was the premature half of a decision whose first half was
+right.
+
+The rifle on the fallen soldier was repainted off `steel.shade`: 75% of what
+a corpse here is seen against is wallpaper, not floorboard, and the round
+had aimed that one tone at the 25%. The cheer's barrel came off his face -
+he showed 20 face pixels against the 65 he shows idle, on the one screen
+where the player has nothing to do but look at him - and a check now
+measures what the rifle takes rather than how much face is left, which
+promptly told me `land1` and `collapse1` lose as much inside one-shot clips.
+Those are printed, not silently exempted, and they are phase 4's business.
+
+**Still owed by phase 3**: nothing. Five characters are on the pose system,
+all three corpses are on their own palettes, and a corpse that vanishes into
+the wall is now a red check rather than a paragraph.
 
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer

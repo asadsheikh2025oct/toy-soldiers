@@ -496,13 +496,10 @@ function runTests() {
     seamRows.push({ kind, dead: dead.size, orphan });
   }
   // ---- and whether you can SEE it once it is down --------------------
-  // NOT CHECKED, DELIBERATELY, and this is the record of why - the whole
-  // attempt is in the round 6 commit message if anyone wants it back.
-  //
-  // The question is real: `drawFallen`s own comment says a toy that dies
-  // by becoming invisible is the fault this phase exists to fix. I built
-  // the instrument for it three times and it disagreed with a screenshot
-  // every time, differently.
+  // `drawFallen`s own comment says a toy that dies by becoming invisible
+  // is the fault this phase exists to fix. Round 6 built the instrument
+  // for it three times, got three verdicts that each disagreed with a
+  // screenshot, and shipped none of them:
   //
   // 1. By LUMA, because this project separates by value not hue. It
   //    called the mouse the worst corpse in the game - 6 luma off the
@@ -512,24 +509,105 @@ function runTests() {
   //    nothing when it is really there.
   // 2. By CIE76 in Lab, which fixed that, against "the floor" sampled as
   //    the bottom rows of the opening frame. It reported the rusty
-  //    soldier’s FACE as camouflage. He does not die on the floor: at his
-  //    spawn he goes down against the blue-grey wall, where a cream face
-  //    is the loudest thing on screen.
-  // 3. Against the real pixels ringing each corpse where it actually
-  //    falls, which is the right model. All three failed - and all three
-  //    failed on the same fact, that every toy in this level dies against
-  //    the same blue-grey wallpaper and every toy has a cool grey in it.
-  //    The jack’s worst tone is `box.light`, which `jack.js:83-86`
-  //    documents as overlapping the wallpaper ON PURPOSE.
+  //    soldier's FACE as camouflage. He does not die on the floor.
+  // 3. Against the real pixels ringing each corpse, which is the right
+  //    model - and it still failed all three, on the fact that every toy
+  //    in this level dies against the same blue-grey wallpaper.
   //
-  // Three instruments, three verdicts, and the screenshots say all three
-  // corpses read. What the third version is missing is a model of why
-  // they read: mass, the dark eye, the cap, the face - shape, not tone.
-  // A check that needs its bar tuned until the art passes is not
-  // measuring the art, and shipping it red would cost the suite the one
-  // thing it is for. The honest state is a known gap with its evidence
-  // written down, and whoever next finds a corpse that vanishes has this
-  // to start from.
+  // THROWING THOSE AWAY WAS RIGHT AND STOPPING THERE WAS NOT. Three
+  // instruments disagreeing with the same screenshot is evidence the
+  // model was wrong, not that the question cannot be answered, and the
+  // round named the missing piece itself in one word: MASS. A corpse
+  // reads because a connected lump of it separates from what is behind
+  // it - not because its average tone differs, and not because every
+  // pixel does. A lit edge that deliberately matches the wallpaper, like
+  // the jack's `box.light` at `jack.js:75-86`, costs nothing as long as
+  // the dark mass under it holds.
+  //
+  // So: each pixel against the mean of its OWN 7x7 background
+  // neighbourhood (CIE76 in Lab, separated at dE 12), then the largest
+  // 4-connected component of separated pixels, which must be at least
+  // half the drawing. Measured where each enemy actually spawns, every
+  // spawn of it, so the verdict does not depend on where a bot left a
+  // body.
+  //
+  // The bar is not tuned to let the art through. The ten corpses score
+  // 52-79%; repainting the rusty soldier entirely in the wallpaper's own
+  // #3c3c58, which leaves exactly the same 215 pixels on screen, takes
+  // him to 29-36%. The jack is the thin one at 52% and that is worth
+  // knowing - it is the character whose palette overlaps the wall on
+  // purpose, and it has four points of room.
+  const toLab = (r, g, b) => {
+    const f = v => { v /= 255; v = v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; return v * 100; };
+    const R = f(r), G = f(g), B = f(b);
+    let X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 95.047,
+        Y = (R * 0.2126 + G * 0.7152 + B * 0.0722) / 100,
+        Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 108.883;
+    const k = v => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+    X = k(X); Y = k(Y); Z = k(Z);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+  };
+  const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const RW = 70, RH = 44;
+  reset();
+  const spawns = enemies.map(e => ({ kind: e.kind, x: Math.round(e.x), y: Math.round(e.y) }));
+  const legRows = [];
+  for (const sp of spawns) {
+    reset();
+    cam.x = Math.max(0, sp.x - 320);
+    draw();
+    const sxp = sp.x - Math.round(cam.x);
+    const ox = Math.max(0, sxp - 6), oy = Math.max(0, sp.y - 20);
+    const bg = ctx.getImageData(ox, oy, RW, RH).data;
+    drawFallen(sp.kind, sxp, sp.y, false);
+    const fg = ctx.getImageData(ox, oy, RW, RH).data;
+    const own = new Uint8Array(RW * RH);
+    const drawnPx = [];
+    for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      const i = (y * RW + x) * 4;
+      if (bg[i] !== fg[i] || bg[i + 1] !== fg[i + 1] || bg[i + 2] !== fg[i + 2]) {
+        own[y * RW + x] = 1; drawnPx.push([x, y]);
+      }
+    }
+    if (!drawnPx.length) { legRows.push({ kind: sp.kind, x: sp.x, share: 0, drawn: 0 }); continue; }
+    const sep = new Uint8Array(RW * RH);
+    for (const [x, y] of drawnPx) {
+      const i = (y * RW + x) * 4;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= RW || ny >= RH || own[ny * RW + nx]) continue;
+        const j = (ny * RW + nx) * 4; r += bg[j]; g += bg[j + 1]; b += bg[j + 2]; n++;
+      }
+      if (n && dE(toLab(fg[i], fg[i + 1], fg[i + 2]), toLab(r / n, g / n, b / n)) >= 12) sep[y * RW + x] = 1;
+    }
+    const seen = new Uint8Array(RW * RH);
+    let mass = 0;
+    for (let p = 0; p < RW * RH; p++) {
+      if (!sep[p] || seen[p]) continue;
+      const q = [p]; seen[p] = 1; let c = 0;
+      while (q.length) {
+        const u = q.pop(); c++;
+        const ux = u % RW, uy = (u / RW) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = ux + dx, ny = uy + dy;
+          if (nx < 0 || ny < 0 || nx >= RW || ny >= RH) continue;
+          const v = ny * RW + nx;
+          if (sep[v] && !seen[v]) { seen[v] = 1; q.push(v); }
+        }
+      }
+      mass = Math.max(mass, c);
+    }
+    legRows.push({ kind: sp.kind, x: sp.x, drawn: drawnPx.length, share: mass / drawnPx.length });
+  }
+  const faint = legRows.filter(r => r.share < 0.5);
+  const worst = legRows.reduce((a, r) => (r.share < a.share ? r : a));
+  rec('seam', 'and a corpse presents one connected mass that separates from what is behind it',
+      faint.length === 0,
+      legRows.map(r => `${NAMES[r.kind]}@${r.x} ${(r.share * 100).toFixed(0)}%`).join(', ') +
+      ` — worst is ${NAMES[worst.kind]} at ${(worst.share * 100).toFixed(0)}% of ${worst.drawn} drawn pixels` +
+      (faint.length ? ` — VANISHING: ${faint.map(r => `${NAMES[r.kind]}@${r.x}`).join(', ')}` : ''));
+  reset();
 
   const broken = seamRows.filter(r => r.orphan.length);
   rec('seam', 'every toy keeps its own colours when it dies',
@@ -539,6 +617,85 @@ function runTests() {
         ? ` — ${NAMES[broken[0].kind]} dies into colours its living atlas does not contain: ` +
           broken[0].orphan.slice(0, 8).join(' ')
         : ''));
+
+  // ------------------------------------------------- the showcase, honestly --
+  // EVERY CLIP A CHARACTER DECLARES HAS TO APPEAR IN ITS `clipList`,
+  // because `soldier.html` drives entirely off that list and promises the
+  // contact sheet shows every frame at once. This has now gone wrong
+  // twice, both times with the newest work in the character: phase 1 left
+  // the hero's three rifle bridges off and the showcase laid out 42 of 46
+  // poses; round 6 left his `cheer` off - eight lines under the comment
+  // describing the first one - and it laid out 70 of 75.
+  //
+  // Over all five characters, so the sixth one is covered the day it is
+  // written rather than the round after somebody notices.
+  const CAST = { soldier: Soldier, 'rusty soldier': Rusty, mouse: Mouse, jack: Jack, 'rescue toy': Rescue };
+  const listGaps = [];
+  for (const who of Object.keys(CAST)) {
+    const c = CAST[who];
+    const listed = new Set((c.clipList || []).map(e => e.key));
+    for (const name of Object.keys(c.clips)) if (!listed.has(name)) listGaps.push(`${who}.${name}`);
+  }
+  const posesShown = Object.keys(CAST).reduce((n, who) => {
+    const c = CAST[who], seen = new Set();
+    for (const e of c.clipList || []) for (const [p] of c.clips[e.key].frames) seen.add(p);
+    return n + seen.size;
+  }, 0);
+  const posesOwned = Object.keys(CAST).reduce((n, who) =>
+    n + Object.keys(CAST[who].poses).filter(p => !/Hit$/.test(p)).length, 0);
+  rec('showcase', 'every clip a character owns is on the list the showcase draws',
+      listGaps.length === 0,
+      `${posesShown} poses reachable through clipList across ${Object.keys(CAST).length} characters, ` +
+      `${posesOwned} owned` + (listGaps.length ? ` — MISSING: ${listGaps.join(', ')}` : ''));
+
+  // ------------------------------------------------------------ the cheer --
+  // It was built, passed everything, and could not be SEEN: the clear
+  // screen painted a 78% dark panel over it. Nothing guarded that, so
+  // putting the panel back would have been silent. Two things are asserted
+  // here - that the clip plays at all when the level is cleared, and that
+  // the hero on screen is brighter than the dimming alone would leave him.
+  reset();
+  state = 'clear';
+  for (let i = 0; i < 20; i++) { const h = tick(1 / 60); draw(); afterDraw(1 / 60, h); }
+  const cheering = art.anim.name === 'cheer';
+  // HIS PIXELS, NOT THE PATCH HE STANDS IN. The first version of this took
+  // the brightest pixel in a 40x40 box around him and compared it against
+  // the same box with only the dimming over it. The box contains the
+  // clear screen's white heading, which is luma 255 in both, so the check
+  // stayed green with the panel put back to 0.78 AND the second blit
+  // deleted - the whole fault it was written to guard. Measuring a region
+  // that contains something else bright is the same error as measuring a
+  // column band that contains the body.
+  //
+  // So: draw the clear screen twice with the hero in two places. The
+  // heading, the panel and the room are identical in both frames; only he
+  // moves. The pixels that differ at his first position ARE him, and
+  // nothing else can be.
+  const box = { x: Math.max(0, Math.min(W - 36, Math.round(player.x - cam.x) - 2)),
+                y: Math.max(0, Math.min(H - 40, Math.round(player.y) - 2)) };
+  const frameA = ctx.getImageData(box.x, box.y, 36, 40).data;
+  const home = player.x;
+  player.x = home + 140;
+  draw(); afterDraw(0, true);
+  const frameB = ctx.getImageData(box.x, box.y, 36, 40).data;
+  player.x = home;
+  const luma = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  let his = 0, brightest = 0;
+  for (let i = 0; i < frameA.length; i += 4) {
+    if (Math.abs(luma(frameA, i) - luma(frameB, i)) < 12) continue;   // not him
+    his++;
+    brightest = Math.max(brightest, luma(frameA, i));
+  }
+  // And the bar is ABSOLUTE, because the fault is that he is dim, not that
+  // he is absent. A 0.60 panel caps anything under it at 40% of its own
+  // value, so the hero's lit tin - luma 230 in the atlas - cannot exceed
+  // 92 through the dimming, and 51 through the 0.78 panel the round
+  // shipped. Drawn over the panel he keeps all 230.
+  rec('cheer', 'the hero cheers on the clear screen, over the dimming rather than under it',
+      cheering && his >= 40 && brightest >= 140,
+      `clip '${art.anim.name}'; ${his} pixels are his alone (the same frame with him moved ` +
+      `140px differs there), and his brightest is luma ${brightest.toFixed(0)} — under the ` +
+      `0.60 panel he could not exceed 92, under the 0.78 the round shipped, 51`);
 
   reset(); clear();
   Sfx.muted = wasMuted;

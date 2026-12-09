@@ -291,6 +291,96 @@ function runArtTests() {
   rec('sheet', 'no pose asks for a hand his shoulder cannot bring within reach',
       clampedArms.length === 0,
       clampedArms.join(', ') || `all ${upright.length * 2} hands reached, worst shoulder roll ${rolledMax.toFixed(2)}px of ${ROLL}`);
+
+  // AND NO POSE BURIES HIS FACE. He is the only character in the cast with
+  // one, and it is how the player reads which way he is looking and that
+  // he is a person rather than a shape. The cheer shipped holding the
+  // rifle's receiver across his eyes - 20 face pixels against the 65 he
+  // shows idle, under a third, on the one screen where the player has
+  // nothing to do but look at him. Nothing measured it; the pose was
+  // legal, the clip played, the atlas baked.
+  //
+  // MEASURED AS WHAT THE RIFLE TAKES, not as how much face is showing.
+  // The first version counted face pixels against half the idle's 65 and
+  // flagged `land1` at 32 - and `land1` is a crouch whose head is down,
+  // which is anatomy, not occlusion. Held six ticks, exactly like the
+  // cheer frames, so no hold-time exemption separates them honestly.
+  //
+  // What distinguishes them is WHAT hides the face. So bake each pose
+  // twice, once with the gun taken away, and count the face pixels that
+  // only appear without it: those are the ones the rifle is standing on.
+  //
+  // AND THAT MEASUREMENT SAID I WAS WRONG ABOUT `land1`. It does not
+  // crouch its face away; the rifle takes 49% of it, more than the cheer
+  // ever did. `collapse1` loses 36% and `cheer1` 38%. Three poses, two of
+  // them shipped through phase 1 and five reviews with nobody saying his
+  // face was buried.
+  //
+  // So this check covers LOOPING clips only, and the reason is the
+  // reviewer's own argument rather than a convenient line: the cheer is
+  // looked at because it repeats for as long as the player sits on a
+  // finished level with nothing else moving. `land1` and `collapse1` are
+  // six-tick frames inside one-shot clips that play while the player is
+  // busy being shot at. That is a real difference in how long a drawing
+  // is in front of someone, and it is not the same as hold length - both
+  // are six ticks.
+  //
+  // I am not claiming the other two are fine. They are measured below and
+  // printed whether they pass or not, so the numbers are in front of
+  // whoever reads this, and repainting them is phase 4's business rather
+  // than something to slip into a round that was called for other work.
+  const faceCols = new Set(Object.values(Soldier.palette.face).map(v => v.toLowerCase()));
+  const faceScratch = document.createElement('canvas');
+  faceScratch.width = Soldier.frame.w; faceScratch.height = Soldier.frame.h;
+  const faceCtx = faceScratch.getContext('2d', { willReadFrequently: true });
+  const faceOf = name => {
+    faceCtx.clearRect(0, 0, Soldier.frame.w, Soldier.frame.h);
+    Soldier.sheet.blitFrame(faceCtx, name, 1, 0, 0, 1);
+    const d = faceCtx.getImageData(0, 0, Soldier.frame.w, Soldier.frame.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] <= 8) continue;
+      const h = '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      if (faceCols.has(h)) n++;
+    }
+    return n;
+  };
+  const faceWithout = name => {
+    const spec = Soldier.poses[name];
+    if (!spec.gun) return faceOf(name);
+    const bare = Object.assign({}, spec); delete bare.gun;
+    const sh = Soldier.def.bake({ noGun: bare });
+    faceCtx.clearRect(0, 0, Soldier.frame.w, Soldier.frame.h);
+    sh.blitFrame(faceCtx, 'noGun', 1, 0, 0, 1);
+    const d = faceCtx.getImageData(0, 0, Soldier.frame.w, Soldier.frame.h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] <= 8) continue;
+      const h = '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      if (faceCols.has(h)) n++;
+    }
+    return n;
+  };
+  const looping = new Set();
+  for (const c of Object.keys(Soldier.clips))
+    if (Soldier.clips[c].loop) for (const [p] of Soldier.clips[c].frames) looping.add(p);
+  const taken = upright.map(name => {
+    const bare = faceWithout(name), shown = faceOf(name);
+    return { name, bare, shown, lost: bare ? (bare - shown) / bare : 0, loops: looping.has(name) };
+  });
+  const buried = taken.filter(r => r.loops && r.lost > 0.25);
+  const dwelt = taken.filter(r => r.loops);
+  const worstFace = dwelt.reduce((a, r) => (r.lost > a.lost ? r : a));
+  const transient = taken.filter(r => !r.loops && r.lost > 0.25)
+                         .map(r => `${r.name} ${(r.lost * 100).toFixed(0)}%`);
+  rec('sheet', 'no pose the player dwells on parks the rifle across the only face in the game',
+      buried.length === 0,
+      `over ${dwelt.length} poses in looping clips, worst is ${worstFace.name}, showing ` +
+      `${worstFace.shown} of the ${worstFace.bare} face pixels it has without the rifle ` +
+      `(${(worstFace.lost * 100).toFixed(0)}% taken; the bar is 25%)` +
+      (buried.length ? ` — BURIED: ${buried.map(r => `${r.name} ${(r.lost * 100).toFixed(0)}%`).join(', ')}` : '') +
+      (transient.length ? `. NOT COVERED, and worth a look in phase 4: ${transient.join(', ')} ` +
+                          `lose as much inside one-shot clips` : ''));
   // This used to compare the UNROUNDED hand against the ROUNDED elbow, which
   // is a quantity nothing draws and nothing promised: it reported 6.44-7.40
   // while the bar on screen ran 5.83-7.28, and the drawing was breaking the

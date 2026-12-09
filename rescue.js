@@ -115,11 +115,21 @@ const Rescue = (() => {
     const bx      = X + lean;
 
     // --- the ears, behind the head ---------------------------------------
+    // `noEars` draws the toy without them, and it exists for one check.
+    // The first version of that check counted drawn pixels outside a
+    // HARD-CODED column band and called the result "ears" - and the ears
+    // are inside that band, so what it actually counted was six pixels of
+    // body contour, and it stayed green with the ears deleted. Baking the
+    // same pose twice and diffing gives the ears AS DRAWN, so the check
+    // becomes "do the ears add silhouette" rather than "is anything drawn
+    // over there". The mouse's wheel check learned this first
+    // (`mouse.js`'s `bare`); this is the same idiom and the same lesson.
     // The single biggest silhouette change on the character and therefore
     // where the state lives. Up they are two 2x8 bars; flopped they lie
     // along the shoulders. A tin rabbit's ears are stamped flat, so they
     // are rectangles with a band across them and not soft shapes.
     for (const side of [-1, 1]) {
+      if (s.noEars) break;
       const ex = bx + 6 + side * 3;
       if (ears >= 1) {
         // upright, leaning out by a pixel at the full stretch
@@ -181,14 +191,29 @@ const Rescue = (() => {
       // salute is defined by CONTACT: the paw has to touch the side of the
       // head, and the arm has to bend to get there rather than point at it.
       // So the elbow swings wide first and the paw comes back IN.
-      const ex2 = [ax + 2, ax + 3, ax + 2][arm - 1];               // elbow
-      const ey2 = [ay + 3, ay + 2, ay + 1][arm - 1];
-      // The paw lands at the BROW, not on the eye. At headCy - 2 it sat
-      // across the right eye and the toy read as covering its face; the
-      // eyes occupy headCy - 1 to headCy + 1 and the head's top edge is
-      // headCy - 4, so headCy - 3 is the one row that is on the head,
-      // above the eye, and still inside the silhouette.
-      const pxA = [ax + 2, ax + 1, bx + 10][arm - 1];              // paw
+      const ex2 = [ax + 2, ax + 3, ax + 3][arm - 1];               // elbow
+      const ey2 = [ay + 3, ay + 2, ay - 1][arm - 1];
+      // OUTSIDE THE HEAD, TOUCHING ITS EDGE. Two wrong versions came
+      // first and they failed in opposite directions. At `ax + 3` the paw
+      // sat three pixels clear in mid-air and the toy read as holding
+      // something up for inspection. The correction overshot to `bx + 10`,
+      // which is the head's own right edge at the brow - so the paw was
+      // drawn INSIDE the silhouette in a tone one step up the same ramp
+      // the head is painted in, and the apex of the salute added 23
+      // silhouette pixels where `arm: 2`, the frame before it, added 30.
+      // The gesture peaked on the way up and vanished at the top, in the
+      // pose that is held for 14 of the clip's 32 ticks.
+      //
+      // That is the ear fault again, in the same character: a thing drawn
+      // behind or inside a body is not on screen, whatever the pose table
+      // says. Contact in a silhouette means the paw touches the head's
+      // edge FROM OUTSIDE IT, sharing a column or two, with the forearm
+      // running clear so a wedge of background opens between arm and ear.
+      // The head is a disc of radius 4 centred on bx + 7, so its right
+      // edge at the brow rows is bx + 10: the paw goes at bx + 11-12 and
+      // the elbow swings out to ax + 3 and UP, which keeps the forearm
+      // outside the disc the whole way.
+      const pxA = [ax + 2, ax + 1, bx + 12][arm - 1];              // paw
       const pyA = [ay,     headCy + 2, headCy - 3][arm - 1];
       p.limb(ax, ay, ex2, ey2, 2, C.tin, true);
       p.limb(ex2, ey2, pxA, pyA, 2, C.tin, true);
@@ -222,12 +247,34 @@ const Rescue = (() => {
     // sampled with round(t*4)%4 cannot alias; the same table read at *8
     // turns twice, which is what the other two keys in the game do and what
     // a comment in jack.js spent a round attributing to the wrong soldier.
+    // AND IT HAS TO BE BIG ENOUGH TO CARRY THE BEAT IT IS GIVEN. The first
+    // version drew a one-pixel bar: five brass pixels, 1.7% of the toy's
+    // 300 on screen, holding sixteen ticks on its own while nothing else
+    // moved. The comment called that "the same trick as the jack's lid
+    // knocking before anything comes out" - but the jack knocks a twelve-
+    // row lid, and this was the toy not reacting for a fifth of a second
+    // after the player walked into it. Two pixels thick, a longer bar, and
+    // the bright end of the ramp instead of the middle of it.
     const kx = bx + 1, ky = bodyTop + 4;
     const spin = R((s.key || 0) * 4) % 4;
-    const bar = [[0, -2, 0, 2], [-2, -1, 2, 1], [-2, 0, 2, 0], [-2, 1, 2, -1]][spin];
-    p.seg(kx + bar[0], ky + bar[1], kx + bar[2], ky + bar[3], 1, C.brass.body);
-    p.px(kx, ky, C.brass.light);
+    const bar = [[0, -3, 0, 3], [-3, -2, 3, 2], [-3, 0, 3, 0], [-3, 2, 3, -2]][spin];
+    p.seg(kx + bar[0], ky + bar[1], kx + bar[2], ky + bar[3], 2, C.brass.light);
+    p.px(kx + bar[0], ky + bar[1], C.brass.lit);
+    p.px(kx + bar[2], ky + bar[3], C.brass.lit);
+    p.rect(kx - 1, ky - 1, 2, 2, C.brass.sheen);
   }
+
+  // Where the head is, for a given pose spec. The salute check needs the
+  // head's own bottom row and its edge, and deriving them by scanning the
+  // sprite does not work - the head merges into the neck and the scan runs
+  // on down to the feet. The first version of that check did exactly that,
+  // resolved `headBot` to 34 (the bottom of the frame), and so compared
+  // the entire right half of the sprite. This is the paint function's own
+  // geometry, exported rather than guessed at.
+  const headOf = spec => {
+    const fold = spec.fold || 0, squash = spec.squash || 0, lean = spec.lean || 0;
+    return { cx: ANCHOR.x + lean + 7, cy: R(FLOOR - 21 + fold * 3.3 + squash), r: 4 };
+  };
 
   // ------------------------------------------------------------- poses ----
   // No hit twins: see the header.
@@ -247,10 +294,19 @@ const Rescue = (() => {
   //
   // The eyes open on the last two, before the body does anything. Waking
   // up is something that happens behind the face first.
-  add('wind1', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0 });
-  add('wind2', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.25 });
-  add('wind3', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.5 });
-  add('wind4', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.75 });
+  // `wind1` CANNOT BE `slump1`. It was: same fold, same ears, same lid,
+  // same key, so the two drawings were pixel-identical and the clip opened
+  // with four ticks in which nothing changed after the player had walked
+  // into the toy. The all-pairs "no clip holds the same drawing twice"
+  // check did not see it, because the pair is across two clips.
+  //
+  // It carries the key's first quarter turn and a one-pixel jolt now, so
+  // the toy answers on the frame it is touched. The jolt moves the whole
+  // body, which is 200-odd pixels rather than the key's five.
+  add('wind1', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.25, squash: 1 });
+  add('wind2', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.5 });
+  add('wind3', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0.75 });
+  add('wind4', { fold: 3, ears: -2, lid: 1, arm: 0, key: 0 });
   add('wind5', { fold: 3, ears: -1, lid: 0, arm: 0, key: 0 });
   add('wind6', { fold: 2, ears: -1, lid: 0, arm: 0, key: 0.25 });
 
@@ -322,8 +378,8 @@ const Rescue = (() => {
   const sheet = new Pose.Sheet(def);
   def.bake = extra => new Pose.Sheet(Object.assign({}, def, { poses: extra }));
 
-  return { sheet, def, clips, clipList, poses, palette: C,
-           frame: FRAME, box: BOX, anchor: ANCHOR };
+  return { sheet, def, clips, clipList, poses, palette: C, headOf,
+           frame: FRAME, box: BOX, anchor: ANCHOR, floor: FLOOR };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Rescue;

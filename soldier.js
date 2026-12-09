@@ -1028,8 +1028,18 @@ const Soldier = (() => {
   // x 35, where every other pose in the file holds it - and at that angle
   // the barrel rose behind his shoulder and read as a flagpole strapped to
   // his back rather than as a rifle he was holding up. The grip comes IN
-  // to x 24-31 across the hop and the angle comes DOWN to roughly level,
+  // to x 28-31 across the hop and the angle comes DOWN to roughly level,
   // so the barrel clears the top of his shako and lies along the sky: a
+  //
+  // The first build of this claimed that last part and did not do it: in
+  // all three lifted frames the barrel's top pixel was 2 to 5 rows BELOW
+  // the cap's crown, so it lay across his head rather than above it, and
+  // the receiver sat over his eyes. He showed 20, 34 and 45 face pixels
+  // against the 65 he shows idle - under a third in the worst frame, on
+  // the one screen where the player has nothing to do but look at him.
+  // He is the only character in the cast with a face. Five rows up buys
+  // it back (44, 47, 47) and costs the hop nothing, because the arm had
+  // the reach already; past six rows nothing further is recovered.
   // horizontal bar above a small figure is the one shape that cannot be
   // read as anything but a thing being held up. Probed against six
   // candidates in the running build rather than reasoned about, because
@@ -1041,23 +1051,23 @@ const Soldier = (() => {
   // player's own winding, so letting it run on its own here is the clearest
   // way of saying the running is over.
   poses.cheer1 = rig({ squash: 5, tors: 10, lean: -2, key: 0, plumeX: -3, capY: 1,
-                       gun: { x: 31, y: 25, ang: 38 },
+                       gun: { x: 33, y: 27, ang: 50 },
                        legF: { fx: 1, lift: 0 }, legB: { fx: -1, lift: 0 },
                        front: { hx: -2, hy: -3 }, back: { hx: -4, hy: -1 } });
   poses.cheer2 = rig({ squash: -4, tors: 14, lean: 1, key: 0.25, plumeX: 5, capY: 0,
-                       gun: { x: 28, y: 16, ang: 16 },
+                       gun: { x: 28, y: 11, ang: 16 },
                        legF: { fx: 2, lift: 5 }, legB: { fx: -2, lift: 4 },
                        front: { hx: -1, hy: -7 }, back: { hx: -3, hy: -5 } });
   poses.cheer3 = rig({ squash: -6, tors: 15, lean: 0, key: 0.5, plumeX: 7, capY: 0,
-                       gun: { x: 28, y: 11, ang: 2 },
+                       gun: { x: 28, y: 8, ang: 2 },
                        legF: { fx: 3, lift: 7 }, legB: { fx: -3, lift: 7 },
                        front: { hx: -1, hy: -9 }, back: { hx: -3, hy: -7 } });
   poses.cheer4 = rig({ squash: -3, tors: 14, lean: 0, key: 0.75, plumeX: 4, capY: 0,
-                       gun: { x: 28, y: 13, ang: 6 },
+                       gun: { x: 28, y: 12, ang: 6 },
                        legF: { fx: 2, lift: 4 }, legB: { fx: -2, lift: 5 },
                        front: { hx: -1, hy: -8 }, back: { hx: -3, hy: -6 } });
   poses.cheer5 = rig({ squash: 4, tors: 11, lean: -1, key: 0, plumeX: -4, capY: 2,
-                       gun: { x: 30, y: 21, ang: 24 },
+                       gun: { x: 30, y: 20, ang: 24 },
                        legF: { fx: 1, lift: 0 }, legB: { fx: -1, lift: 0 },
                        front: { hx: -2, hy: -4 }, back: { hx: -4, hy: -2 } });
 
@@ -1117,6 +1127,13 @@ const Soldier = (() => {
     { key: 'shoulder', label: 'Rifle down' },
     { key: 'raise',    label: 'Rifle up' },
     { key: 'rest',     label: 'Back to rest' },
+    // And the cheer, left off this list by round 6 - EIGHT LINES UNDER the
+    // comment above describing that exact fault, so the showcase laid out
+    // 70 of 75 poses and the five it omitted were again the newest work in
+    // the character. There is a check in test-soldier.js now that every
+    // clip a character declares appears here, over all five characters, so
+    // this is the last time.
+    { key: 'cheer',    label: 'The cheer' },
   ];
 
   const def = {

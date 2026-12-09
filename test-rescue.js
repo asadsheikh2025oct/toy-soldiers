@@ -56,92 +56,125 @@ function runRescueTests() {
 
   const wasMuted = Sfx.muted; Sfx.muted = true;
 
-  // ------------------------------------------------------------- the ears --
-  // THE FIRST CHECK, for the same reason the jack's lid is first in its
-  // own file: it is the fault a screenshot found and 200 green checks did
-  // not. The question is not "are the ears drawn" - they were - but "does
-  // any part of them stand OUTSIDE the body", because an ear inside the
-  // silhouette contributes nothing to what the player recognises.
+  // ------------------------------------------------------------ the bakes --
+  // Both checks below work by BAKING THE SAME POSE TWICE and diffing, so
+  // what they measure is the thing as drawn rather than whatever happens
+  // to be drawn in some region a human nominated. The first versions of
+  // both nominated regions and both were vacuous:
   //
-  // Measured as pixels above the head's crown or beyond the body's sides.
-  // The body is twelve wide starting at anchor.x + 2, so anything outside
-  // that column range, or above the top of the head, is ear.
+  //   - the ear check counted pixels outside a hard-coded column band. The
+  //     flopped ears are at x 9-11 and 20-22; the band it called "body" was
+  //     x 9-22. It was counting six pixels of body contour at x 23, scored
+  //     the shipped `slump1` at 6 against a bar of 4, and scored 4 - still
+  //     passing - with the ears deleted outright.
+  //   - the salute check scanned from the head's own right edge MINUS ONE,
+  //     so the head satisfied it. It passed with no arm in the drawing.
+  //
+  // The round that shipped them said in writing that both had been
+  // "confirmed red against the broken drawing". They had not been; I
+  // asserted it instead of running it. The mutations are run below.
+  const bakeOf = spec => {
+    const sh = Rescue.def.bake({ probe: spec });
+    sx.clearRect(0, 0, F.w, F.h);
+    sx.drawImage(sh.canvas, sh.index.probe * F.w, 0, F.w, F.h, 0, 0, F.w, F.h);
+    return sx.getImageData(0, 0, F.w, F.h).data;
+  };
+  const solid = (px, x, y) => x >= 0 && y >= 0 && x < F.w && y < F.h && px[(y * F.w + x) * 4 + 3] > 8;
+  // pixels in `px` that are absent from `ref` - the thing that was added
+  const addedBy = (px, ref) => {
+    const list = [];
+    for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++)
+      if (solid(px, x, y) && !solid(ref, x, y)) list.push([x, y]);
+    return list;
+  };
+
+  // ------------------------------------------------------------- the ears --
+  // THE FIRST CHECK, for the same reason the jack's lid is first in its own
+  // file: it is the fault a screenshot found and the whole suite did not.
+  // The question is not "are the ears drawn" - they were - but "do the ears
+  // ADD SILHOUETTE", because an ear inside the body contributes nothing to
+  // what the player recognises, and the pose table cannot tell the
+  // difference.
+  // ON BOTH SIDES, which is the property rather than a pixel count. The
+  // first bake-diff version of this asked only for a total, and the
+  // mutation that reproduces the original fault - the ear block back at
+  // headCy + 1, inside the body - still scored 12 against a bar of 6,
+  // because one of the two stubs overhangs the body's left edge by a
+  // column. Raising the bar until that mutation failed would have been
+  // tuning a threshold to fit the answer, which is the thing this round
+  // threw a whole check away for doing.
+  //
+  // A rabbit has two ears and AN EAR IS A LONG THING. Both halves of that
+  // are needed and both come from putting the two drawings side by side
+  // rather than from fitting a number: the broken version gains silhouette
+  // on both sides too, 6 pixels each, but it gains it as a flat two-row
+  // nub at jaw height that reads as a paw or a fin. The shipped ears hang
+  // down past the head across seven rows. So what is counted is how many
+  // distinct ROWS the ear-only pixels occupy on each side - vertical
+  // reach, which is what makes an ear an ear at sixteen pixels wide - and
+  // the bar is four, comfortably under the shipped seven and comfortably
+  // over the broken two.
   const earRows = [];
   for (const name of ['slump1', 'wind1', 'wind4', 'rise1', 'rise3', 'idle1']) {
-    const px = pixelsOf(name);
-    // the drawing's own bounding box
-    let lo = F.w, hi = -1, top = F.h, bot = -1;
-    for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) {
-      if (alphaAt(px, x, y) > 8) { if (x < lo) lo = x; if (x > hi) hi = x; if (y < top) top = y; bot = y; }
-    }
-    // the body column band, from the paint function's own geometry
-    const bodyL = Rescue.anchor.x + 2, bodyR = bodyL + 11;
-    let outside = 0;
-    for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) {
-      if (alphaAt(px, x, y) > 8 && (x < bodyL - 1 || x > bodyR + 1)) outside++;
-    }
-    earRows.push({ name, outside, w: hi - lo + 1, h: bot - top + 1 });
+    const spec = Rescue.poses[name];
+    const ears = addedBy(bakeOf(spec), bakeOf(Object.assign({}, spec, { noEars: true })));
+    const cx = Rescue.headOf(spec).cx;
+    const span = side => new Set(ears.filter(([x]) => side < 0 ? x < cx : x >= cx).map(([, y]) => y)).size;
+    earRows.push({ name, n: ears.length, left: span(-1), right: span(1) });
   }
-  const earless = earRows.filter(r => r.outside < 4);
-  rec('ears', 'the ears break the body outline in every pose, slumped included',
+  const earless = earRows.filter(r => r.left < 4 || r.right < 4);
+  rec('ears', 'both ears reach down the silhouette, slumped included',
       earless.length === 0,
-      earRows.map(r => `${r.name} ${r.outside}px clear of the body`).join(', ') +
-      (earless.length ? ` — NO EARS ON SCREEN: ${earless.map(r => r.name).join(', ')}` : '') +
-      ' (drawn at headCy+1 they were inside the body and this read 0)');
+      earRows.map(r => `${r.name} ${r.left}/${r.right} rows`).join(', ') +
+      (earless.length ? ` — NOT A PAIR OF EARS ON SCREEN: ${earless.map(r => `${r.name} ${r.left}/${r.right}`).join(', ')}` : '') +
+      ' (rows of ear-only silhouette each side of the head centre, against a bake of the same ' +
+      'pose with the ear block suppressed; the round-6 fault measured 2/2 and the deletion 0/0)');
 
   // ----------------------------------------------------------- the salute --
-  // A salute is CONTACT. Measured as the paw's pixels touching the head's
-  // own block rather than as a pose name, because "arm: 3" was true of the
-  // version that held the rifle out in mid-air too.
+  // A salute is CONTACT, and contact in a silhouette means the paw touches
+  // the head's edge FROM OUTSIDE IT. Two wrong drawings bracket the right
+  // one and this has to reject both: a paw three pixels clear in mid-air
+  // reads as holding something up, and a paw drawn inside the head's own
+  // outline is not on screen at all. The shipped round failed the second
+  // way - the apex added 23 silhouette pixels where the frame before it
+  // added 30, so the gesture peaked on the way up and vanished at the top,
+  // in the pose held for 14 of the clip's 32 ticks.
   //
-  // The head sits around anchor.x + 7; the brow is its upper half. So: at
-  // the top of the salute there must be toy pixels in the brow band to the
-  // RIGHT of the head's centre, and they must be continuous back to the
-  // shoulder - a paw floating beside a head is not a salute either.
-  const salutePx = pixelsOf('sal3');
-  const idlePx = pixelsOf('idle1');
-  const hx = Rescue.anchor.x + 7;
-  let browFilled = 0, gap = 0;
-  // the head's own rows, taken from where idle1 has head pixels
-  let headTop = F.h, headBot = -1;
-  for (let y = 0; y < F.h; y++) {
-    if (alphaAt(idlePx, hx, y) > 8 && alphaAt(idlePx, hx + 1, y) > 8) { if (y < headTop) headTop = y; headBot = y; }
-  }
-  const brow = headTop + 2;
-  // DIFFERENTIAL, against the resting pose. The first version counted
-  // filled columns in the brow band outright and the head itself occupies
-  // most of them, so it was largely measuring that the toy has a head -
-  // `idle1` scored 2 of 5 on a band that was supposed to be empty without
-  // an arm in it. What a salute adds is pixels THERE THAT WERE NOT THERE,
-  // so that is what is counted.
-  // PIXELS THAT WERE NOT THERE, in the quadrant an arm has to cross to
-  // reach a brow: right of the head's centre and no lower than the head's
-  // own bottom row. Counting FILLED columns in a band, which is what the
-  // first two versions did, mostly counted the head - `idle1` scored 5 of
-  // 7 on a band that was supposed to be empty without an arm in it, so a
-  // salute could only ever add two and the check could not discriminate.
-  let added = 0;
-  for (let y = 0; y <= headBot; y++) for (let x = hx; x < F.w; x++) {
-    if (alphaAt(salutePx, x, y) > 8 && alphaAt(idlePx, x, y) <= 8) added++;
-  }
-  browFilled = 0; gap = 0;
-  for (let x = hx; x < hx + 7; x++) {
-    if (alphaAt(salutePx, x, brow) > 8 || alphaAt(salutePx, x, brow - 1) > 8) browFilled++; else gap++;
-  }
-  rec('salute', 'the salute puts an arm across the brow that the idle does not have',
-      added >= 6,
-      `${added} pixels present in sal3 and absent from idle1, above row ${headBot} and right of ` +
-      `the head's centre; the brow band itself is ${browFilled} of 7 filled`);
+  // Referenced against the SAME POSE with `arm: 0`, not against `idle1`,
+  // which also differs in key and squash.
+  const salSpec = Rescue.poses.sal3;
+  const armPx = addedBy(bakeOf(salSpec), bakeOf(Object.assign({}, salSpec, { arm: 0 })));
+  const head = Rescue.headOf(salSpec);
+  const refBake = bakeOf(Object.assign({}, salSpec, { arm: 0 }));
+  // (a) the gesture has to happen at the head, not merely somewhere
+  const high = armPx.filter(([, y]) => y <= head.cy + head.r);
+  // (b) and it has to TOUCH: an arm pixel orthogonally against a head
+  //     pixel of the reference, while not being one itself
+  const touching = armPx.filter(([x, y]) =>
+    y >= head.cy - head.r && y <= head.cy + head.r &&
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => solid(refBake, x + dx, y + dy)));
+  rec('salute', 'the raised paw is outside the head, at the head, and touching it',
+      high.length >= 8 && touching.length >= 1,
+      `${armPx.length} arm pixels the resting arm does not draw; ${high.length} of them at or ` +
+      `above the head's bottom row (${head.cy + head.r}), ${touching.length} touching the head's ` +
+      `own edge — a paw three pixels clear scores 0 touching, a paw inside the head scores 4 high`);
 
-  // And it has to be CONTACT, not a paw hovering beside a head: the added
-  // pixels must reach the head's own right edge rather than start past it.
-  let headR2 = 0;
-  for (let x = F.w - 1; x >= 0; x--) if (alphaAt(idlePx, x, brow) > 8) { headR2 = x; break; }
-  let touches = false;
-  for (let x = headR2 - 1; x <= headR2 + 2; x++)
-    if (alphaAt(salutePx, x, brow) > 8 || alphaAt(salutePx, x, brow - 1) > 8) touches = true;
-  rec('salute', 'and the paw touches the head rather than hovering beside it',
-      touches, `head's right edge at the brow is x ${headR2}; sal3 has toy pixels within two of it`);
+  // AND THE APEX HAS TO BE THE BIGGEST FRAME IN THE CLIP. This is what the
+  // shipped version got backwards and it is the property that actually
+  // matters: the pose the clip holds longest must be the one the player
+  // can see most of. Measured across the whole salute against the resting
+  // arm, so it cannot be satisfied by an arm that merely exists.
+  const armSizes = Rescue.clips.salute.frames.map(([n]) => {
+    const sp = Rescue.poses[n];
+    return { n, px: addedBy(bakeOf(sp), bakeOf(Object.assign({}, sp, { arm: 0 }))).length };
+  });
+  const held = Rescue.clips.salute.frames.reduce((a, f) => (f[1] > a[1] ? f : a));
+  const heldSize = armSizes.find(r => r.n === held[0]).px;
+  const biggest = armSizes.reduce((a, r) => (r.px > a.px ? r : a));
+  rec('salute', 'and the frame it holds longest is the one with the most of it on screen',
+      heldSize === biggest.px,
+      armSizes.map(r => `${r.n} ${r.px}px`).join(', ') + `; held longest is ${held[0]} ` +
+      `(${held[1]} ticks, ${heldSize}px), largest is ${biggest.n} (${biggest.px}px)`);
 
   // ------------------------------------------------------------- stillness --
   // `slump` is ONE frame on purpose and the comment in rescue.js says so.
@@ -230,6 +263,32 @@ function runRescueTests() {
       dupes.length === 0,
       dupes.length ? dupes.join(', ') : `all pairs distinct across ${Object.keys(Rescue.clips).length} clips`);
 
+  // ACROSS THE HANDOVER TOO, which is where this character actually went
+  // wrong. The check above is all-pairs WITHIN a clip, so it had nothing to
+  // say about `slump1` and `wind1` being pixel-identical - and they were,
+  // over the whole 32x36 frame. The player touches the toy, `set('wind')`
+  // fires, and for four ticks the screen does not change. A chain that
+  // hands over to a drawing identical to the one it was already showing has
+  // not started.
+  const handovers = [];
+  for (const from of Object.keys(Rescue.clips)) {
+    const c = Rescue.clips[from];
+    const last = c.frames[c.frames.length - 1][0];
+    for (const to of Object.keys(Rescue.clips)) {
+      if (to === from) continue;
+      // every clip that can follow this one: its declared `next`, plus
+      // `wind`, which the simulation sets by hand on the touch.
+      if (c.next !== to && !(from === 'slump' && to === 'wind')) continue;
+      const first = Rescue.clips[to].frames[0][0];
+      handovers.push({ from, to, last, first, differ: differ(pixelsOf(last), pixelsOf(first)) });
+    }
+  }
+  const frozen = handovers.filter(h => h.differ < 12);
+  rec('clips', 'and the first drawing after a handover differs from the last one before it',
+      frozen.length === 0,
+      handovers.map(h => `${h.from}->${h.to} ${h.differ}px`).join(', ') +
+      (frozen.length ? ` — NOTHING HAPPENS ON: ${frozen.map(h => `${h.last}=${h.first}`).join(', ')}` : ''));
+
   // ---------------------------------------------------------- the atlas ----
   // No hit twins, deliberately: nothing can shoot this toy. Checked rather
   // than trusted, because `add` on the other three characters bakes them
@@ -301,14 +360,48 @@ function runRescueTests() {
   const riseTicks = Rescue.clips.rise.frames.reduce((s, f) => s + f[1], 0);
   const salTicks = Rescue.clips.salute.frames.reduce((s, f) => s + f[1], 0);
   const whole = windTicks + riseTicks + salTicks;
-  // 76, and the comments said 96 until this check was run. That is the
-  // fourth time in this phase a comment has carried a measured-sounding
-  // number the build does not support, and the first time one of my own
-  // checks caught it before a reviewer did.
-  rec('doc', 'the tick count the comments quote is the one the clips add up to',
-      whole === 76,
+  // AND IT READS THE COMMENT, which the first version did not. That one
+  // asserted `whole === 76` - a literal against the clip table, with the
+  // word "doc" on it and no document in sight - and then INTERPOLATED the
+  // same variable into its own detail line, so it reported "quoted as 76
+  // in game.js and rescue.js" whatever the files actually said. At the
+  // time it shipped, rescue.js quoted no figure at all.
+  //
+  // Comments carrying measured-sounding numbers the build contradicts is
+  // the fault this phase has committed six times and this check is named
+  // for. Fetching the source and regexing the figure out of it is five
+  // lines and catches the real thing; asserting a literal catches nothing
+  // and reads as though it had.
+  // Synchronous XHR, deliberately: `runRescueTests` is called straight
+  // from a console paste and from the other suites' runner, and making it
+  // async to read two files would change that contract for every caller.
+  const slurp = file => {
+    const x = new XMLHttpRequest();
+    x.open('GET', file + '?x=' + Date.now(), false);
+    x.send(null);
+    return x.responseText;
+  };
+  const quoted = [];
+  for (const file of ['game.js', 'rescue.js']) {
+    const text = slurp(file);
+    // Narrow, because the first regex took any "<n> ticks" within 260
+    // characters of the word "wind" and so claimed the rusty soldier's
+    // "winds himself before he fires: 21 ticks" as a rescue-toy figure.
+    // The sentence this is tied to is the one that adds the three clips
+    // up, so it has to name the salute AND the winding in the same
+    // breath - which is exactly how both comments are written.
+    for (const m of text.matchAll(/(\d+)\s+ticks\b/g)) {
+      const near = text.slice(Math.max(0, m.index - 300), m.index).toLowerCase();
+      if (/salute/.test(near) && /wind/.test(near)) quoted.push({ file, n: +m[1] });
+    }
+  }
+  const wrong = quoted.filter(q => q.n !== whole);
+  rec('doc', 'the tick count the comments actually quote is the one the clips add up to',
+      quoted.length > 0 && wrong.length === 0,
       `wind ${windTicks} + rise ${riseTicks} + salute ${salTicks} = ${whole} ticks ` +
-      `(${(whole / 60).toFixed(2)}s), quoted as ${whole} in game.js and rescue.js`);
+      `(${(whole / 60).toFixed(2)}s); found ${quoted.length} quoted figure(s) in the source — ` +
+      (quoted.length ? quoted.map(q => `${q.file}:${q.n}`).join(', ') : 'NONE, so nothing was checked') +
+      (wrong.length ? ` — WRONG: ${wrong.map(q => `${q.file} says ${q.n}`).join(', ')}` : ''));
 
   reset();
   Sfx.muted = wasMuted;

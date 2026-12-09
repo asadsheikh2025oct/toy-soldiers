@@ -1694,7 +1694,7 @@ function drawTipping(kind, x, y, flash) {
     R2(0, 0, 5, 2, T.rust.mid);                                // the cap, already off
     R2(4, 3, 6, 6, T.face.light); R2(4, 3, 6, 2, lit(T.face.lit));
     R2(7, 5, 2, 2, T.rust.dark);                               // the eye
-    R2(1, 9, 8, 2, T.steel.shade);                             // the rifle, swinging out
+    R2(1, 9, 8, 2, T.steel.body);                              // the rifle; see drawFallen
     // The torso is a staircase whose steps OVERLAP. Separated 6x5 and 5x3
     // blocks with a gap at every riser read as loose debris at 3x, not as a
     // body: he was 36% filled going over against 95% standing up. A
@@ -1808,7 +1808,7 @@ function drawFallen(kind, x, y, flash) {
     // chosen against the ORANGE FLOOR he lies on, which is where he has the
     // least contrast in the game, so the fear was that his own ramps would
     // read worse. Measured, they read better: the floor's two commonest
-    // tones are luma 103 and 133, the old torso was 113 - between them - and
+    // tones are luma 103 and 133, the old torso was 118 - between them - and
     // `rust.body` is 66, which is 37 clear. The living palette was built for
     // this floor in the first place. `rust.lit` at 147 stays as the top two
     // rows only, the sparse lit edge of a dark mass, which is the same
@@ -1819,11 +1819,22 @@ function drawFallen(kind, x, y, flash) {
     R2(11, 7, 2, 2, T.rust.dark);                                // the eye, sideways
     // The rifle, in three steps - a staircase is how a pixel drawing tilts -
     // with the muzzle above the body line instead of hidden along the boards.
-    // Steel is "the one bright thing on him" in the living art, but a bright
-    // bar at luma 146 would sit 13 from the floor: the bar is `steel.shade`
-    // and the brightness is spent on the muzzle tip, where the outline is.
-    R2(12, 3, 5, 2, T.steel.shade); R2(16, 2, 5, 2, T.steel.shade);
-    R2(20, 1, 5, 2, T.steel.shade); R2(24, 1, 1, 1, T.steel.lit);
+    //
+    // THE BAR IS NOT SEEN AGAINST THE FLOOR. The first version reasoned
+    // that steel at luma 146 "would sit 13 from the floor" and dropped it
+    // to `steel.shade` - and that optimised against a quarter of what is
+    // actually behind it. Measured on the ring of background pixels within
+    // two of this corpse where it falls, the level gives it 24.6%
+    // floorboard and 75.4% WALLPAPER, and against the wallpaper's dominant
+    // #3e3d59 `steel.shade` is dE 8.8 and ONE luma away. A corpse lies on
+    // the floor and is seen against the wall behind it; the bar had been
+    // aimed at the surface it rests on.
+    //
+    // `steel.body` is luma 95 - 31 clear of the wall and 38 clear of the
+    // floorboards, which is the point: it does not have to beat either
+    // background, only avoid vanishing into both.
+    R2(12, 3, 5, 2, T.steel.body); R2(16, 2, 5, 2, T.steel.body);
+    R2(20, 1, 5, 2, T.steel.body); R2(24, 1, 1, 1, T.steel.lit);
     R2(14, 5, 1, 9, T.rust.shade);                               // the shoulder
     R2(15, 5, 6, 9, T.rust.body); R2(15, 5, 6, 2, lit(T.rust.lit)); R2(15, 12, 6, 2, T.rust.shade);
     // The legs continue the body line below the spine, and the lower boot
@@ -1968,8 +1979,16 @@ function drawHud() {
     // goes down, and then he goes down again over it, at full brightness,
     // the one thing on the clear screen that is not dimmed.
     ctx.fillStyle = 'rgba(16,18,28,0.60)'; ctx.fillRect(0, 0, W, H);
+    // THE SHAKE OFFSET GOES IN TOO. draw() translates the world by
+    // `Fx.offset()` and this blit does not, so a shake still in flight when
+    // the player touched the goal drew the hero twice, three pixels apart -
+    // once in the world under the panel and once over it. `Fx.offset()` is
+    // presentation and keeps running through a freeze, and `state` never
+    // goes back to 'play', so it froze there for good rather than settling.
+    const kk = Fx.offset();
     Soldier.sheet.blit(ctx, art.anim.pose(), player.facing,
-                       Math.round(player.x) - Math.round(cam.x), Math.round(player.y));
+                       Math.round(player.x) - Math.round(cam.x) + kk.x,
+                       Math.round(player.y) + kk.y);
     ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('LEVEL CLEAR', W / 2, H / 2 - 24);
     ctx.fillStyle = '#fff'; ctx.font = '13px system-ui';

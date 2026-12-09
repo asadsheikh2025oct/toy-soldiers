@@ -137,7 +137,9 @@ function runJackTests() {
   // beating against each other. Five runs with the player's cooldown
   // pre-loaded to 0, 2, 4, 6 and 8 sample every relationship between the
   // firing cadence and the state boundaries, deterministically, for a
-  // fraction of what one long run costs.
+  // the same 1500 ticks the one long run cost, not a fraction of it: five
+  // runs of 300 is exactly what 1500 was. What the split buys is coverage
+  // of five firing phases rather than one, at the same price.
   for (const offset of [0, 2, 4, 6, 8]) {
     player.cool = offset / 60;
     for (let i = 0; i < 300; i++) {
