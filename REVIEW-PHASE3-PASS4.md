@@ -714,3 +714,195 @@ Three things to read before writing a line of it:
   to fix it.
 - **§2.** Whatever else round 5 does, it should not be possible for it to stop a
   finished character animating and still be green.
+
+---
+
+## 9. Verification of `26d4d03` — round 4b
+
+Appended 9 December 2026. This verifies only the two items §8 held round 4 on,
+plus a look at the §7 items 4b took along the way. Nothing else was
+re-reviewed. **20 + 21 + 37 + 69 + 36 = 183/183**, three runs on a cold page.
+
+### The missing line (§8.1) — **CLOSED**
+
+`a.advance(artDt)` is back at the end of `rustyArt`, and the whole character
+came back with it. Measured in the real loop, same 180-frame walk as §2.2, and
+the telegraph re-measured as in §5.1:
+
+```
+                              round 4        round 4b
+  distinct march drawings        1              6     (march1..march6)
+  distinct wind drawings         1              7     (wind1..wind7)
+  observed wind ticks           21             21     (and the bullet still at 21)
+```
+
+All twenty-one of his living poses reach the screen again, and the 21-tick
+telegraph §5.1 confirmed is unchanged. The comment left at the fix is the right
+record to leave.
+
+### The check that fails without it (§8.2) — **CLOSED, and it took a second check with it**
+
+The decisive test is the one PASS2 §4.2 set: does the instrument return a
+failing number on the input that fooled it. I reconstructed `rustyArt` in the
+page with the `a.advance` line stripped out — round 4 exactly — and ran the real
+suite:
+
+```
+  with the line        21/21
+  line removed again   19/21
+      FAIL  and the drawing ADVANCES in the running game, not merely gets named
+            — 1 distinct march drawings ... across 180 frames of the real loop
+      FAIL  he winds himself up before every shot, in the running game
+            — 21 frames of wind-up showing 1 of the 7 wind drawings
+  restored             21/21
+```
+
+Two checks go red, not one. Counting the seven wind *drawings* instead of the
+frames the clip is named on was the better half of this edit: it turns a check
+that already existed into a second independent witness, at the cost of one
+`Set`. §2.5's pair is properly closed — and the freeze check's comment is right
+to say what it says. It genuinely cannot catch a globally frozen animation, it
+still passes with the line removed, and writing that down rather than implying
+otherwise is the correct handling of a check that asks a different question.
+
+One thing to note, in the spirit of the thing this phase keeps catching. The new
+check's detail string ends `(reproduced with a.advance removed: 1 and 2)`. The
+first figure is the assertion and is invariably 1. The second is not a constant —
+run the file's own loop twelve times with the line removed and it comes out 2
+seven times, 3 four times and 4 once, because `e.cool = 1 + Math.random()`
+decides whether he reaches `wind1` and `fire1` inside the 180 frames. With the
+line in, the same figure ranges 9 to 17. It is a sample quoted as a measurement,
+in a non-asserted string, so it costs nothing today — but it is the third round
+running in which a number written beside a correct fix was not the number the
+build produces, and the fix for it is "about 2 to 4" or nothing at all.
+
+And one claim in the fix's own comment is wrong: it says "test-game.js has a
+check now that plays the real frame and asserts each character's POSE changes".
+The check is in `test-rusty.js` (20 → 21), `test-game.js` is unchanged at 69 and
+contains no occurrence of `advance`, and the check drives one character rather
+than each. That matters more than a filename, because it is the general check
+being described as already built — see §10.1.
+
+### The §7 items 4b took — spot-checked, all four good
+
+```
+  item 5  key comment  TWO full turns per unit, in mouse.js AND rusty.js. Right
+                       to find the second one: I only measured the mouse.
+  item 2  re-aim       game.js:720 now says "It is NOT 'the opposite of the
+                       soldier'. Both of them re-aim..." - the sentence §3.4
+                       asked for, in the place a reader meets it.
+  item 7  REST         gone, replaced by `restClip(e)` asking the character for
+                       its own first clip. Verified for all three: cull and
+                       showcase agree ('idle', 'idle', 'trot'), and the jack's
+                       missing `anim` is skipped by the existing guard. The two
+                       places now use two different notions of "first clip"
+                       (`Object.keys(clips)[0]` against `clipList[0].key`); they
+                       agree today and would be one line to unify.
+  item 6  e.knock      the exception is written into the `down()` comment, with
+                       the reason. Closed.
+  item 3  wheel floor  see §10.2.
+```
+
+---
+
+## 10. The two questions
+
+### 10.1 Is there a general version of the ADVANCES check worth having?
+
+**Yes, and `game.js` already tells the next author it exists.** That alone is
+reason enough to build it. The fault was never about the rusty soldier — it was
+about a split function, and the jack and the rescue toy each arrive by the same
+route.
+
+The shape I would build is the weak form in `test-game.js`, the cross-character
+suite, keeping the strong per-character form where it is: drive N frames of the
+real loop and assert, for every enemy carrying an `anim`, that `anim.pose()`
+takes more than one value. That is `>= 2` rather than `>= 6`, it needs no
+knowledge of any character's clip table, and it extends to character four by
+doing nothing. It would have caught round 4 on its first run.
+
+**The trap to design around is a vacuous pass, and it is easy to fall into.**
+The cull calls `anim.set(restClip(e), true)` — with `force` — on every off-screen
+enemy, every tick. An enemy outside the camera is therefore reset to frame zero
+and advanced one tick, forever, so its pose never changes and a naive generic
+check reports a frozen animation for a perfectly healthy character. This is not
+hypothetical: it is how my own first measurement in §2 came back `trot:trot1`
+for the mouse, which animates correctly. So the check must pin the camera to
+each character in turn and assert only over the frames that character was
+actually drawn. A generic check that silently measures culled enemies would pass
+forever, and a check that cannot fail is worse than no check — which is the
+sentence at the top of `mouse.js`.
+
+### 10.2 Does the pixel floor close the occlusion case, or just move the threshold?
+
+**It closes the case, and it is still a proxy.** Both halves are true and the
+second is the one worth acting on.
+
+Re-run of §4.1 against 4b — the same rebaked sheet with the shell painted back
+over the wheels to the axle:
+
+```
+                              leanest iron frame     assertion     verdict
+  shipped                            35 px            >= 18        passes
+  shell painted over the wheels      12 px            >= 18        FAILS
+```
+
+Round 4's check passed that input. This one fails it, and the comment's own
+"buried it was 9, it is 35 now" matches what I measure. §4.1 is closed as a
+regression.
+
+What it does not do is measure the property. It measures how much iron survives,
+not whether the wheel is drawn on top of the body, and there is a lot of room
+between 35 and 18 — a redraw can lose roughly half the wheel and still pass.
+Two ways a future character slides under it without trying: draw bigger wheels
+and then occlude them, keeping the count up while the eye loses the rotation; or
+let the occluding shell take an iron tone, where the pixels being counted are
+not wheel at all.
+
+The non-proxy version is as cheap and has no magic number in it. Bake a second
+sheet through `Mouse.def.bake` with the body omitted, count the iron in that —
+the wheel as drawn, un-occluded — and assert the real frame retains most of it.
+That is a ratio against the subject's own drawing rather than an absolute, which
+is exactly the move PASS2 forced onto the key check and this round forced onto
+the parameter table: stop comparing a measurement against a number someone typed,
+and compare it against the thing itself. It cannot be slid under by a redraw,
+because a redraw moves both sides of it.
+
+I would not hold anything for this. 18 is a real floor and it fails the real
+regression; the ratio is a better version of a check that now works. Phase 3 if
+it is written before the jack's wheels, otherwise whenever.
+
+---
+
+## 11. The two answers, after `26d4d03`
+
+### Is round 4 signed off?
+
+**Yes.** Both must-change items are closed and closed better than asked: the one
+line is back with an accurate record of what happened beside it, and the check
+that catches its absence is joined by a second one that catches it independently.
+Verified by removing the line again and watching the suite go to 19/21.
+
+Five of the fourteen items in §7 were taken as well, including the two comments
+the build refuted and the `REST` table that would have crashed on the jack, and
+one of them (`item 5`) was found to be wrong in a second file I had not
+measured. What is left is in `QUALITY-PLAN` with the phase assigned, which is
+where it belongs.
+
+The sample quoted as a measurement in §9 and the wrong filename in the fix's
+comment are both worth one line each when someone is next in those files.
+Neither is worth a round, and I am not asking for one.
+
+### Is round 5 the jack?
+
+**Yes.** Nothing has changed in that answer except that it is now safe to start.
+The rusty soldier animates, the mouse needs no further round, `restClip` asks
+the character instead of a table so the jack's clip names cannot crash the cull,
+and the one trap that still arms on the jack — `fireAt` mutating `e.anim` behind
+`e.anim && e.anim.clips.shoot`, with `game.js:682` calling it on every jack shot
+— is written down as the first thing round 5 reads. §7 item 12.
+
+The two checks worth having before or alongside it are §10.1's generic ADVANCES
+check, which the jack and the rescue toy each need and neither will get for free,
+and §10.2's ratio in place of the pixel floor, if the jack's lid turns out to
+have anything that can be drawn and then painted over.
