@@ -199,7 +199,8 @@ const Fx = (() => {
 
   // ------------------------------------------------------------ driving ----
   function update(dt) {
-    if (sh.t > 0) sh.t -= dt;
+    if (sh.born) sh.born = false;
+    else if (sh.t > 0) sh.t -= dt;
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i];
       p.life -= dt;
@@ -286,7 +287,9 @@ const Fx = (() => {
     // whole frames ran one frame long - and hit-stop is tuned in frames.
     if (hold <= 1e-9) { hold = 0; return false; }
     hold -= dt;
-    if (sh.t > 0) sh.t -= dt;          // the shake is presentation; it keeps going
+    // The shake is presentation; it keeps going through a freeze.
+    if (sh.born) sh.born = false;
+    else if (sh.t > 0) sh.t -= dt;
     return true;
   }
 
@@ -310,11 +313,11 @@ const Fx = (() => {
     const live = sh.t > 0 ? sh.amp * (sh.t / sh.dur) : 0;
     if (amp >= live) {
       // A blow bigger than the ring it lands in takes over outright.
-      sh = { t: secs, dur: secs, amp, dx: dx / d, dy: dy / d };
+      sh = { t: secs, dur: secs, amp, dx: dx / d, dy: dy / d, born: true };
     } else {
       // A smaller one cannot restart it. It turns it, and nothing else:
       // a landing during a kill should not re-strike the kill.
-      sh = { t: sh.t, dur: sh.dur, amp: sh.amp, dx: dx / d, dy: dy / d };
+      sh = { t: sh.t, dur: sh.dur, amp: sh.amp, dx: dx / d, dy: dy / d, born: sh.born };
     }
   }
 
@@ -359,7 +362,7 @@ const Fx = (() => {
     return { x: R(sh.dx * k), y: R(sh.dy * k) };
   }
 
-  function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1 }; }
+  function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1, born: false }; }
 
   return {
     dust, scuff, shards, cog, key, spring, spark, flash, piece, preroll,

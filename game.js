@@ -127,7 +127,24 @@ const TERMINAL_VY = 700;
 // same 240 screen pixels of swing the clamp was meant to remove plus a
 // velocity cliff that was not there before. A clamp cannot fix a whip,
 // because the swing is set by the size of the lead and not by the rate.
-const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 7.5;
+// What LOOK_BACK buys and what it costs, measured on a turn at a settled
+// 60px lead - the trade is monotonic, so there is no value that wins both:
+//
+//     2.4   16 frames still leading the way you came,  4.8px first frame
+//     4     10 frames,                                 8.0px
+//     5      7 frames,                                10.0px
+//     6      6 frames,                                12.0px
+//     7.5    5 frames,                                15.0px
+//     10     3 frames,                                20.0px
+//
+// 7.5 started the retract 50% faster than the clamp did, which put the whip
+// the clamp existed to stop back on the first frame. 5 starts no harder than
+// the clamp but gives back two frames of the fault look-ahead exists to
+// prevent. 6 is one frame off the fastest retract for 12px rather than 15,
+// and that is the whole argument for it - do not re-tune it without the
+// table, because each of these numbers is somebody's preference and the
+// trade is real.
+const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 6;
 
 // Both holds are three frames, and they are the same three frames on
 // purpose: a kill and a hit are the same size of event to the player's hand,
@@ -407,11 +424,13 @@ function update(dt) {
       const sole = player.y + player.h - 1;
       Fx.scuff(player.x + 4, sole, 3 + Math.round(force * 3), '#e0d6c4', force);
       Fx.scuff(player.x + player.w - 4, sole, 3 + Math.round(force * 3), '#e0d6c4', force);
-      // Under about 1.5px a whole-pixel shake is not subtle, it is absent
-      // on most of its frames - so a small landing gets dust and nothing
-      // else, and the shake starts where it can be felt.
+      // Under about 2px a whole-pixel shake is not subtle, it is absent on
+      // most of its frames - so a small landing gets dust and nothing else,
+      // and the shake starts where it can be felt. The floor was 1.5, which
+      // drew 0, -1, -1, 0: no displacement at all on the first frame, and
+      // the only shake in the game that never changed direction.
       const amp = player.fellVy / 260;
-      if (amp >= 1.5) Fx.shake(Math.min(2.5, amp), 0.09, 0, 1);
+      if (amp >= 2) Fx.shake(Math.min(2.5, amp), 0.09, 0, 1);
     }
     player.fellVy = 0;
   }
@@ -1400,25 +1419,59 @@ function paintHud() {
 
 // ----------------------------------------------------------------- loop ----
 let last = 0, artDt = 1 / 60;
+// The two halves of a frame that are neither update() nor draw(), named so
+// the suite can drive a real frame instead of writing its own. The feel
+// suite used to re-implement this loop inline and the copy drifted: an
+// epsilon went into the game and not into the copy, so a check about a
+// one-frame offset failed on a one-frame offset of its own making. Anything
+// that has to happen in frame() goes in one of these two.
+//
+// Hit-stop lives HERE, in the decision about whether to call update at all -
+// never inside update itself. The gameplay suite drives update(1/60) by hand
+// and counts frames: a pause hidden inside it would move every number in all
+// 69 of those checks, and the bots that have to finish the level would be
+// finishing a different one.
+function tick(dt) {
+  const held = Fx.held(dt);
+  if (held) artDt = 0; else update(dt);
+  return held;
+}
+
+// The tipping drawing is tied to the freeze rather than run beside it.
+//
+// It started as its own timer inside update(), which does not run during a
+// freeze - so the pose got the hold and then its own three frames on top,
+// six drawn frames, the last three of them rising. Moving the countdown into
+// frame() fixed the length and left it one frame out of step: the hold is
+// set during the update that kills the toy, so held() does not go true until
+// the frame after, and the toy snapped flat on the last frozen frame. The
+// drawing changed while the world was stopped, which is the one thing a
+// freeze is supposed to make impossible.
+//
+// So the countdown runs only on frozen frames, and AFTER draw(). The toy is
+// drawn going over on every frame of the freeze and is flat on the frame the
+// world starts again - a claim that stays true whatever dt is, where "three
+// frames" was only true at 60fps. The second half of the condition is a
+// safety net: a body created without any hold would otherwise tip for ever.
+function afterDraw(dt, held) {
+  if (held || Fx.holding <= 0) {
+    for (const c of corpses) {
+      // 0.05 - 3 * (1/60) is 1.7e-17, not zero. The same floating-point tail
+      // ran a three-frame hold for four, two rounds ago, in the only other
+      // countdown in this codebase: held() grew an epsilon for it and this
+      // one had none.
+      if (c.tilt > 0) c.tilt = c.tilt - dt <= 1e-9 ? 0 : c.tilt - dt;
+    }
+  }
+}
+
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
   artDt = dt;
-  // Hit-stop lives HERE, in the decision about whether to call update at
-  // all - never inside update itself. The gameplay suite drives update(1/60)
-  // by hand and counts frames: a pause hidden inside it would move every
-  // number in all 69 of those checks, and the bots that have to finish the
-  // level would be finishing a different one.
-  if (Fx.held(dt)) artDt = 0; else update(dt);
-  // The tipping drawing ticks HERE, beside the hold, for the same reason the
-  // hold is taken here: update() does not run during a freeze, so a timer
-  // decremented inside it does not tick either. It got the hold AND THEN its
-  // own three frames on top - six drawn frames where the commit said three,
-  // and the last three of them with the body rising. A mid-topple pose that
-  // floats upward is a worse picture than no mid-topple pose at all, because
-  // it asserts something the eye knows to be false.
-  for (const c of corpses) if (c.tilt > 0) c.tilt = Math.max(0, c.tilt - dt);
+  const held = tick(dt);
   draw();
+  afterDraw(dt, held);
   requestAnimationFrame(frame);
 }
 

@@ -112,8 +112,9 @@ The third review put it plainly and this plan agrees: a second baked pose makes
 a good moment slightly better, and everything it would have displaced in round 4
 made a bad moment stop being bad.
 
-**Two things phase 2 leaves open on purpose**, both found by the fourth review
-and both deliberately not built in round 5:
+**Four things phase 2 leaves open on purpose.** The first two were found by
+the fourth review and deliberately not built in round 5; the last two were
+found by the fifth, which measured them and placed them in phase 3:
 
 - **The player's own death has no escalation.** Losing your last 25 wind and
   losing a quarter of it produce exactly the same event: one hold, one shake,
@@ -127,6 +128,20 @@ and both deliberately not built in round 5:
   settled palette. Only the fallen and tipping drawings were brought to it.
   That is phase 3's job and the reason phase 3 exists; it is recorded here so
   nobody reads the flat corpses as a claim that the living toys match them.
+- **The tipping drawings are thin.** The soldier's topple carries 155 ink
+  against 369 standing, and the mouse's new pitch is the emptiest picture in
+  the game. The silhouettes are right and the staircase reads at 3x - this is
+  not a bug, it is a pose drawn to half the density of the one beside it, on
+  toys phase 3 exists to redraw.
+- **A third of the topple goes white.** The corpse's hit flash is
+  highlights-only, as intended, but on the soldier the highlights are the top
+  two rows of each of three stacked blocks - 52 pure-white pixels of 155, on
+  frames the hit-stop exists precisely to let you look at. It reads as a
+  struck toy rather than as markings, because the bands run diagonally rather
+  than along the body, which is why it survived three reviews. It belongs with
+  the pose work and not with a tuning pass: the number to change is one
+  number, but what it is worth depends on a drawing that is about to be
+  redrawn.
 
 ### Phase 3 — The rest of the animation
 *The soldier's pose system from phase 1, applied to everything else. Right now
@@ -166,9 +181,25 @@ both rounded to three frames, so they were one length with two names.
 
 And the picture inside those three frames **moves**. Until round 5 the shake
 was a monotonic ramp and shifted the frozen picture by a single pixel across
-all three; it is a decaying cosine now and they come out at 3, 1, -2 pixels,
-which genuinely vibrates. That changes what the sound has to do there: it can
-be an impact rather than a sustain.
+all three; it is a decaying cosine now. Read off the frames that are actually
+drawn - not off the model - a rusty soldier's death goes:
+
+```
+  the shot lands   x = +3     the toy is going over
+  frozen           x = +1     going over
+  frozen           x = -1     going over
+  frozen           x = -2     going over
+  the world moves  x =  0     flat
+```
+
+So the blow itself is the full three pixels on the frame it lands, and the
+freeze carries a reversal and a two-pixel step inside it. That changes what a
+sound has to do there: it can be an impact rather than a sustain.
+
+One more thing a composer should know: the three frozen frames are **one
+picture**. The toy is drawn going over on every frame of the freeze and does
+not snap flat until the world starts again, so there is no event inside the
+slot that nobody put there on purpose.
 
 ### Phase 5 — Gameplay depth
 *These are the design questions. Each one is yours to accept or reject — I will

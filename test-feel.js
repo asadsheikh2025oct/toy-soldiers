@@ -251,17 +251,32 @@ function runFeelTests() {
   // sine starts at zero and the peak of its first half-cycle fell between
   // two frames. The fix was never to ask for more. A hit is a displacement
   // that recovers, so the first drawn frame IS the amplitude now.
+  // frame() runs update() - which is where Fx.update lives - and THEN
+  // draw(), which is where Fx.offset is read. So the drawn sequence is the
+  // offset AFTER each update, and a check that reads it before the first one
+  // is measuring a frame that is never on screen. Every shake check in this
+  // suite did that for two rounds; it flattered the first sample, which is
+  // the largest one.
+  const drawnShake = (amp, secs, dx, dy, n = 30) => {
+    Fx.clear(); Fx.shake(amp, secs, dx, dy);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      Fx.update(1 / 60);
+      const o = Fx.offset();
+      out.push(Math.abs(dx) >= Math.abs(dy) ? o.x : o.y);
+    }
+    Fx.clear();
+    return out;
+  };
   const shortWhy = [];
-  for (const [amp, secs] of [[3, 0.18], [4, 0.22], [2.5, 0.14], [1.5, 0.09]]) {
-    Fx.clear(); Fx.shake(amp, secs, 1, 0);
-    let peak = 0;
-    for (let i = 0; i < 30; i++) { peak = Math.max(peak, Math.abs(Fx.offset().x)); Fx.update(1 / 60); }
+  for (const [amp, secs] of [[3, 0.12], [4, 0.22], [2.5, 0.14], [2, 0.09]]) {
+    const peak = Math.max(...drawnShake(amp, secs, 1, 0).map(Math.abs));
     if (peak < Math.floor(amp)) shortWhy.push(`asked for ${amp}px and the screen moved ${peak}`);
   }
   Fx.clear();
   rec('pixels', 'a shake moves the screen as far as it was asked to',
       shortWhy.length === 0,
-      shortWhy.join('; ') || '3, 4, 2.5 and 1.5px all delivered in whole pixels');
+      shortWhy.join('; ') || '3, 4, 2.5 and 2px all delivered in whole pixels, on the frames that are drawn');
 
   // An amplitude is not a movement, and a peak cannot tell a shove from a
   // pan. Round 4's shake delivered every pixel it was asked for and was
@@ -271,26 +286,26 @@ function runFeelTests() {
   // There was no frame in a running kill on which the screen did anything
   // it was not going to do anyway. This is the check that would have caught
   // it, and the suite had nothing like it for four rounds.
+  // Including the SMALLEST shake the game can produce - the floor of the
+  // landing ramp. It was excluded, and it was the one case that failed as
+  // drawn: at 1.5 the drawn frames were 0, -1, -1, 0, which has no
+  // displacement on the frame of the landing and never changes direction.
+  // A check that omits its own worst case is not a check.
   const moveWhy = [];
-  for (const [amp, secs, dx, dy] of [[3, 0.12, 1, 0.35], [4, 0.20, 0, 1], [2.5, 0.09, 0, 1]]) {
-    Fx.clear(); Fx.shake(amp, secs, dx, dy);
-    const seen = [];
-    for (let i = 0; i < 24; i++) {
-      const o = Fx.offset();
-      seen.push(Math.abs(dx) >= Math.abs(dy) ? o.x : o.y);
-      Fx.update(1 / 60);
-    }
+  for (const [amp, secs, dx, dy] of [[3, 0.12, 1, 0.35], [4, 0.20, 0, 1],
+                                     [2.5, 0.09, 0, 1], [2, 0.09, 0, 1]]) {
+    const seen = drawnShake(amp, secs, dx, dy, 24);
     const signs = seen.filter(v => v !== 0).map(Math.sign);
     const flips = signs.filter((v, i) => i && v !== signs[i - 1]).length;
     const steps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]));
     const big = Math.max(...steps);
     if (!flips) moveWhy.push(`${amp}px never changed direction - that is a pan, not a shake`);
     if (big < 2) moveWhy.push(`${amp}px moved the screen at most ${big}px between frames`);
+    if (!seen[0]) moveWhy.push(`${amp}px does not move the screen on the frame of the blow`);
   }
-  Fx.clear();
   rec('pixels', 'and it changes direction instead of drifting back',
       moveWhy.length === 0,
-      moveWhy.join('; ') || 'every shake reverses at least once and steps 2px or more between frames');
+      moveWhy.join('; ') || 'every shake down to the smallest landing reverses and steps 2px or more');
 
   // A landing arriving under a kill must not re-strike the kill. Round 2
   // had a small shake throw away its own axis for a big one's; round 3
@@ -378,28 +393,56 @@ function runFeelTests() {
   const b7 = corpses[0];
   const bornY = b7 ? b7.y : 0, bornX = b7 ? b7.x : 0;
   const atDeath = b7 ? b7.vy : 1;
-  let tipFrames = 0, heldFrames = 0, rose = 0;
-  for (let i = 0; i < 30 && b7; i++) {
-    // exactly what frame() does, in the order frame() does it
-    const held = Fx.held(1 / 60);
-    if (!held) update(1 / 60);
-    for (const c of corpses) if (c.tilt > 0) c.tilt = Math.max(0, c.tilt - 1 / 60);
-    if (held) heldFrames++;
-    if (b7.tilt > 0) tipFrames++;
-    rose = Math.max(rose, bornY - b7.y);
-  }
+  // Run at two different frame times. "Three frames" was only ever true at
+  // 60fps; what has to hold is that the toy is drawn going over on every
+  // frozen frame and is flat on the frame the world starts again. The last
+  // version of this check asserted two counts were equal, which they were -
+  // while being offset by one, so the toy snapped flat on the final frozen
+  // frame and the drawing changed inside a freeze.
+  let rose = 0, skid = 0;
   const tipWhy = [];
+  let tipSaid = '';
+  for (const fdt of [1 / 60, 1 / 30]) {
+    if (!b7) break;
+    corpses.length = 0; Fx.clear();
+    kill(enemies.find(e => e.kind === 't') || { kind: 't', x: 100, y: 100, w: 16, h: 24, dir: -1 }, 60);
+    const body = corpses[corpses.length - 1];
+    const spawnY = body ? body.y : 0, spawnX = body ? body.x : 0;
+    let frozen = 0, tipped = 0, bad = 0, flatWhileFrozen = 0;
+    let resumedPose = null;
+    for (let i = 0; i < 20 && body; i++) {
+      // The real halves of frame(), not a copy of them. A copy is how this
+      // check came to fail on a one-frame offset of its own making.
+      const held = tick(fdt);
+      const drawnTipping = body.tilt > 0;          // what draw() is about to use
+      if (held) {
+        frozen++;
+        if (drawnTipping) tipped++; else flatWhileFrozen++;
+      } else if (frozen && resumedPose === null) {
+        resumedPose = drawnTipping ? 'still going over' : 'flat';
+      }
+      afterDraw(fdt, held);
+      if (body.vy < 0) bad++;
+      rose = Math.max(rose, spawnY - body.y);
+    }
+    skid = Math.max(skid, body ? Math.abs(body.x - spawnX) : 0);
+    const fps = Math.round(1 / fdt);
+    if (flatWhileFrozen) tipWhy.push(`at ${fps}fps the toy is flat on ${flatWhileFrozen} of ${frozen} frozen frames - the drawing changes inside the freeze`);
+    if (resumedPose !== 'flat') tipWhy.push(`at ${fps}fps it is "${resumedPose}" on the frame the world starts again`);
+    if (bad) tipWhy.push(`at ${fps}fps it is moving upward on ${bad} frames`);
+    tipSaid += `${fps}fps: ${tipped}/${frozen} frozen frames going over; `;
+  }
+  corpses.length = 0; Fx.clear();
   if (!b7) tipWhy.push('no body');
   else {
-    if (tipFrames !== heldFrames) tipWhy.push(`the toy is drawn going over for ${tipFrames} frames but the world is frozen for ${heldFrames}`);
     if (atDeath < 0) tipWhy.push(`it is thrown upward at ${(-atDeath).toFixed(0)}px/s`);
     if (rose > 0) tipWhy.push(`it climbs ${rose.toFixed(1)}px above where it died`);
-    if (Math.abs(b7.x - bornX) < 4) tipWhy.push(`it travels ${Math.abs(b7.x - bornX).toFixed(1)}px, so it stops where it stood`);
+    if (skid < 4) tipWhy.push(`it travels ${skid.toFixed(1)}px, so it stops where it stood`);
   }
-  rec('kill', 'the toy is drawn going over for exactly the frames the world is frozen',
+  rec('kill', 'the toy is drawn going over for the whole freeze, and is flat when it ends',
       tipWhy.length === 0,
       tipWhy.join('; ') ||
-      `${tipFrames} tipping frames against ${heldFrames} frozen, no lift, and it skids ${Math.abs(b7.x - bornX).toFixed(1)}px`);
+      `${tipSaid}no lift, and it skids ${skid.toFixed(1)}px`);
 
   // ----------------------------------------------------------- no blend ----
   // THE BLOCKER FROM THE FIRST REVIEW. canvas anti-aliases fillRect under a
