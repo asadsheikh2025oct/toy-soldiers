@@ -75,7 +75,7 @@ of phase 3 are drawn to this standard, in this system, at this resolution.
 - **Fahad approves or redirects before phase 2 starts.** If the style is wrong,
   this is the cheap moment to find out.
 
-### Phase 2 — Game feel ("juice")
+### Phase 2 — Game feel ("juice") — SIGNED OFF 2026-12-09
 *The cheapest, most visible improvement available. Nothing here is a new system.*
 
 - **Enemy deaths**: the toy comes apart — a puff of tin dust, a spring that pings
