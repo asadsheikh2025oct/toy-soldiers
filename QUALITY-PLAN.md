@@ -112,6 +112,22 @@ The third review put it plainly and this plan agrees: a second baked pose makes
 a good moment slightly better, and everything it would have displaced in round 4
 made a bad moment stop being bad.
 
+**Two things phase 2 leaves open on purpose**, both found by the fourth review
+and both deliberately not built in round 5:
+
+- **The player's own death has no escalation.** Losing your last 25 wind and
+  losing a quarter of it produce exactly the same event: one hold, one shake,
+  six pieces of dust. The collapse pose is good and the invulnerability flicker
+  is a strong tell, but in feel terms the moment a run ends is a scratch. It is
+  not on phase 2's named list, so it was not built here - but it is the obvious
+  hole in the phase, and it is written down now rather than discovered in phase
+  4 by somebody looking for a sound to put on it.
+- **The mouse's and the soldier's standing drawings** are still `drawEnemy`'s
+  ad-hoc ellipses, arcs and strokes - 57 and 75 colours against the hero's
+  settled palette. Only the fallen and tipping drawings were brought to it.
+  That is phase 3's job and the reason phase 3 exists; it is recorded here so
+  nobody reads the flat corpses as a claim that the living toys match them.
+
 ### Phase 3 — The rest of the animation
 *The soldier's pose system from phase 1, applied to everything else. Right now
 every other sprite is drawn with ad-hoc canvas calls inside one function, which
@@ -138,6 +154,21 @@ start; we are not starting from nothing.*
 - A **launch jingle** on the splash screen, the way GrassHopper opens.
 - **Level-clear sting**.
 - Keep the mute button and first-tap start, both of which already work.
+
+**What phase 2 leaves for the sound.** All four independent reviews of phase 2
+ended by naming the same slot, so it is written down here rather than
+rediscovered: **the three frozen frames of hit-stop are the best place for a
+sound in this game.** Two things about them that a composer needs to know.
+
+Both holds are the same three frames on purpose - `HOLD` in `game.js`, one
+constant, used by the kill and by being hurt. They were 0.05 and 0.045, which
+both rounded to three frames, so they were one length with two names.
+
+And the picture inside those three frames **moves**. Until round 5 the shake
+was a monotonic ramp and shifted the frozen picture by a single pixel across
+all three; it is a decaying cosine now and they come out at 3, 1, -2 pixels,
+which genuinely vibrates. That changes what the sound has to do there: it can
+be an impact rather than a sustain.
 
 ### Phase 5 — Gameplay depth
 *These are the design questions. Each one is yours to accept or reject — I will

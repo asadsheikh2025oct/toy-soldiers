@@ -122,7 +122,12 @@ const TERMINAL_VY = 700;
 // a tack and standing on one. The ease is deliberately slower than the
 // player: a camera that keeps up exactly is a camera nobody notices moving,
 // and one that snaps is a camera everybody notices.
-const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 11, LOOK_MAX = 10;
+// The retract is an ease, not a clamp. LOOK_MAX made it linear: six frames
+// at a flat 13-14 world pixels and then an abrupt drop to 5, which is the
+// same 240 screen pixels of swing the clamp was meant to remove plus a
+// velocity cliff that was not there before. A clamp cannot fix a whip,
+// because the swing is set by the size of the lead and not by the rate.
+const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 7.5;
 
 // Both holds are three frames, and they are the same three frames on
 // purpose: a kill and a hit are the same size of event to the player's hand,
@@ -251,8 +256,16 @@ function shoot() {
   // RUN = 190 it is 3.17px, one frame of running, every shot, for the whole
   // time the player is doing the thing this game is about. Ten screen
   // pixels of flash trailing the gun at 3x.
-  const m = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
-  if (m) Fx.flash(player.x + m.x, player.y + m.y, a.x, a.y);
+  // The flash is not placed here. It is REQUESTED here and placed by
+  // drawPlayer, because drawPlayer is the only place that knows where the
+  // rifle actually goes: playerArt chooses the clip during draw(), and the
+  // blit is shoved two pixels back while the recoil runs. Placing it here
+  // meant two pixels of error on every shot in the game, and six and a half
+  // on the first shot of a standing burst - where shoot() read the idle
+  // pose and playerArt then picked the raise bridge, a different drawing
+  // with a different muzzle. The flash now comes off whichever pose is on
+  // screen, by construction, and cannot drift from it again.
+  player.flashReq = { ax: a.x, ay: a.y };
   // No camera shake on the shot. One pixel for one frame is a dropped
   // pixel, and it kept the shake live a third of the time the player held
   // fire, so the kill's shove arrived into a camera that was already
@@ -546,7 +559,12 @@ function update(dt) {
       if (!e.alive || b.life <= 0) continue;
       if (e.kind === 's' && e.state === 'hide') continue;      // the lid protects it
       if (hit(b, e)) {
-        b.life = 0; e.hp--; e.hurt = 0.12; stats.hits++; Sfx.hitToy();
+        // Four frames. Eight was long enough that the eye stopped reading
+        // the white bands as light and started reading them as markings -
+        // and since they land exactly on the highlight rows, they read as
+        // tape across the toy's cap and chest. A rusty soldier has 2hp, so
+        // a third of the visible life of a dying toy was spent striped.
+        b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++; Sfx.hitToy();
         // On the tin, not in the air in front of it. b.x is the bullet's
         // LEFT EDGE and it steps 7.6px a frame, so the spark landed at
         // whatever sub-position the overlap test happened to catch.
@@ -602,24 +620,33 @@ function update(dt) {
   for (const c of corpses) {
     c.life -= dt;
     c.flash = Math.max(0, c.flash - dt);
-    // Three frames of going over, which is exactly the length of the hold,
-    // so the freeze and the tipping drawing are the same three frames.
-    c.tilt = Math.max(0, c.tilt - dt);
     if (c.down) continue;
     const f = FALLEN[c.kind];
     c.vy += GRAV * dt;
     c.x += c.vx * dt; c.y += c.vy * dt;
-    if (c.vy > 0 && Fx.solid(c.x + f.w / 2, c.y + f.h)) {
+    if (c.vy >= 0 && Fx.solid(c.x + f.w / 2, c.y + f.h)) {
       c.y = Math.floor((c.y + f.h) / TILE) * TILE - f.h;
-      if (c.bounce > 0) {
-        // One bounce. A toy that stops dead on the frame it lands is a toy
-        // that was never made of anything - and 85% of the body's life was
-        // being spent absolutely motionless. This spends five frames of it.
-        c.bounce--; c.vy = -110; c.vx *= 0.45;
+      if (c.bounce > 0 && c.vy > 70) {
+        // A bounce only for a body that was actually falling - one killed
+        // over a drop. A toy killed standing on the boards is already at
+        // rest vertically, and bouncing it there is a 3px hop upward on the
+        // frame it dies, which is the levitation this round removed, moved
+        // one frame later.
+        c.bounce--; c.vy = -c.vy * 0.45; c.vx *= 0.6;
         Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 4, '#cfc0a8', 0.8);
       } else {
-        c.x = Math.round(c.x); c.vx = 0; c.vy = 0; c.down = true;
-        Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 3, '#cfc0a8', 0.5);
+        // It SKIDS. A toy that stops dead on the frame it lands is a toy
+        // that was never made of anything, and 81% of the body's life was
+        // being spent absolutely motionless - but the answer to that is
+        // travel along the boards, not lift off them. Seventeen frames and
+        // about eleven pixels, slowing the whole way.
+        c.vy = 0;
+        if (c.bounce > 0) { c.bounce--; Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 4, '#cfc0a8', 0.8); }
+        c.vx *= 0.84;
+        if (Math.abs(c.vx) < 6) {
+          c.x = Math.round(c.x); c.vx = 0; c.down = true;
+          Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 3, '#cfc0a8', 0.5);
+        }
       }
     }
   }
@@ -639,13 +666,7 @@ function update(dt) {
   // moved from everywhere to every direction change.
   const want = Math.sign(player.vx) * LOOK;
   const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
-  const step = (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
-  // The retract is capped, the extension is not. Uncapped it moved 25 world
-  // pixels in a frame against a settled run of 3.17, and tapping left and
-  // right swung the room 65 pixels in seven frames: a third of the screen
-  // sliding past in a tenth of a second because the player touched a key.
-  // It still crosses zero in six frames, against round 1's seventeen.
-  cam.look += wrongWay ? Math.max(-LOOK_MAX, Math.min(LOOK_MAX, step)) : step;
+  cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
   cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W / 2));
 }
 
@@ -697,7 +718,7 @@ function kill(e, fromX) {
   // spent hiding the thing they exist to show.
   Fx.preroll(spawnedAt, 4);
   Fx.hold(HOLD);
-  Fx.shake(3, 0.18, away, 0.35);
+  Fx.shake(3, 0.12, away, 0.35);
   // A real throw: 70px/s out, 150 up, ordinary gravity - about a quarter
   // of a second in the air and a visible arc. The first version shoved it
   // 34px/s at 0.8 gravity and damped vx every frame it was in contact,
@@ -707,7 +728,12 @@ function kill(e, fromX) {
   // centred on it, feet on the same row. No jump on the frame it dies.
   const f = FALLEN[e.kind];
   corpses.push({ kind: e.kind, x: e.x + (e.w - f.w) / 2, y: e.y + e.h - f.h,
-                 dir: e.dir, vx: away * 70, vy: -150,
+                 // No lift. A thing that has come apart goes down; if it
+                 // should travel, that is horizontal speed, not altitude.
+                 // The body used to climb six pixels over its first nine
+                 // frames, which read as levitation once it was drawn flat
+                 // and as nonsense once it was drawn mid-topple.
+                 dir: e.dir, vx: away * 110, vy: 0,
                  down: false, bounce: 1, life: 1.35, tilt: 0.05,
                  // Four frames, and only on the HIGHLIGHTS. A flash says
                  // THIS WAS HIT; a white silhouette says THIS WAS REMOVED,
@@ -785,7 +811,7 @@ function draw() {
   // with image-rendering: pixelated smears every pixel on the screen for as
   // long as it lasts - the one effect that makes the art look worse.
   const k = Fx.offset(), sx = k.x, sy = k.y;
-  drawRoom();
+  drawRoom(sy);
   ctx.save();
   ctx.translate(-Math.round(cam.x) + sx, sy);
 
@@ -798,8 +824,19 @@ function draw() {
   for (const c of corpses) drawCorpse(c);
   for (const e of enemies) if (e.alive) drawEnemy(e);
 
-  ctx.fillStyle = '#ffd36e';
-  for (const b of bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
+  // A trail behind it and a hot tip in front. It was a flat 5x3 brick in one
+  // colour - the least-drawn object in the game, and the one the player
+  // produces six times a second. The box is unchanged: the trail is drawn
+  // outside it and hits nothing.
+  for (const b of bullets) {
+    const bx = Math.round(b.x), by = Math.round(b.y), s = Math.sign(b.vx) || 1;
+    ctx.fillStyle = '#8a6a2e';
+    ctx.fillRect(s > 0 ? bx - 3 : bx + b.w, by + 1, 3, 1);
+    ctx.fillStyle = '#ffd36e';
+    ctx.fillRect(bx, by, b.w, b.h);
+    ctx.fillStyle = '#fff6d0';
+    ctx.fillRect(s > 0 ? bx + b.w - 1 : bx, by + 1, 1, 1);
+  }
   ctx.fillStyle = '#ff7a5e';
   for (const b of ebullets) {
     const bx = Math.round(b.x + b.w / 2), by = Math.round(b.y + b.h / 2);
@@ -817,7 +854,15 @@ function draw() {
 // Bedroom: striped wallpaper, a skirting board, a soft pool of lamplight.
 // Both gradients are built once - rebuilding them 60 times a second is waste.
 let wallGrad = null, lampGrad = null;
-function drawRoom() {
+// `sy` is the shake's vertical offset. The wallpaper does not move with it -
+// it is the far wall and holding it still is what gives the shake depth - but
+// the SKIRTING BOARD sits on the floor and must travel with the floorboards,
+// which are painted inside the camera translate. It was painted outside, so
+// every vertical shake opened a full-width strip of dark wallpaper between
+// the skirting and the floor: three pixels, nine at 3x, on every landing.
+// Round 3's shake oscillated and the gap flickered shut on half the frames;
+// a monotonic one held it open, which is how this surfaced.
+function drawRoom(sy = 0) {
   if (!wallGrad) {
     wallGrad = ctx.createLinearGradient(0, 0, 0, H);
     wallGrad.addColorStop(0, '#2d3550'); wallGrad.addColorStop(1, '#4a4360');
@@ -833,9 +878,9 @@ function drawRoom() {
   // Skirting board, sitting on the floor line where a skirting board belongs.
   // It scrolls with the room at the same rate as the wallpaper behind it.
   ctx.fillStyle = '#5b5270';
-  ctx.fillRect(0, GROUND_ROW * TILE - 13, W, 13);
+  ctx.fillRect(0, GROUND_ROW * TILE - 13 + sy, W, 13 + Math.max(0, -sy));
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, GROUND_ROW * TILE - 13, W, 2);
+  ctx.fillRect(0, GROUND_ROW * TILE - 13 + sy, W, 2);
 }
 
 // The lamp hangs over one end of the room, so its pool of light has to stay
@@ -991,10 +1036,21 @@ function playerArt(dt) {
 function drawPlayer() {
   const p = player;
   playerArt(artDt);
+  const pose = art.anim.pose();
+  const shove = art.kick > 0 ? -p.facing * 2 : 0;
+  // Placed against the pose that is about to be blitted, and shoved with it.
+  // Emitted before the invulnerability flicker's early return, so a shot
+  // fired on a blinked-out frame still shows its flash - and cleared as it
+  // is emitted, so a hold, which redraws without updating, cannot spawn it
+  // three times.
+  if (p.flashReq) {
+    const m = Soldier.sheet.mark(pose, 'muzzle', p.facing);
+    if (m) Fx.flash(p.x + m.x + shove, p.y + m.y, p.flashReq.ax, p.flashReq.ay);
+    p.flashReq = null;
+  }
   // the flicker that says you cannot be hit again yet
   if (p.invuln > 0 && p.down <= 0 && Math.floor(stats.time * 14) % 2) return;
-  Soldier.sheet.blit(ctx, art.anim.pose(), p.facing,
-                     p.x, p.y, art.kick > 0 ? -p.facing * 2 : 0, 0);
+  Soldier.sheet.blit(ctx, pose, p.facing, p.x, p.y, shove, 0);
 }
 
 function drawEnemy(e) {
@@ -1066,7 +1122,13 @@ const FALLEN = { t: { w: 26, h: 14 }, r: { w: 24, h: 11 }, s: { w: 24, h: 18 } }
 // and hit-stop froze on the second of those. Hit-stop exists to let the eye
 // land on the moment of impact, and the moment of impact is the toy STARTING
 // to go over - which did not exist as a picture. Three frames of it now do.
-const TIPPING = { t: { w: 20, h: 20 }, r: { w: 20, h: 11 }, s: { w: 24, h: 20 } };
+// The mouse's was 20x11 against a flat 24x11 and a living 12: the player saw
+// an ellipse become a slab and then a slab become a slightly wider slab,
+// which is no topple at all. A thing on wheels does not topple, it PITCHES -
+// so it is 16 tall now, nose into the boards and tail in the air, which is a
+// different silhouette from both the living toy and the corpse. That is the
+// whole job of the middle frame of a death.
+const TIPPING = { t: { w: 20, h: 20 }, r: { w: 20, h: 16 }, s: { w: 24, h: 20 } };
 
 // Mid-topple, head toward the way it is falling; drawCorpse mirrors them,
 // the same as the flat ones, and like those they are flat fillRect only.
@@ -1078,17 +1140,26 @@ function drawTipping(kind, x, y, flash) {
     R2(4, 3, 6, 6, '#c9a98f'); R2(4, 3, 6, 2, lit('#e2cab4'));
     R2(7, 5, 2, 2, '#2b1f16');                                 // the eye
     R2(1, 9, 8, 2, '#6b7280');                                 // the rifle, swinging out
-    R2(8, 7, 6, 5, '#9a6b4f'); R2(8, 7, 6, 2, lit('#bb8a6a')); // the torso, a staircase
-    R2(11, 11, 6, 5, '#9a6b4f'); R2(11, 11, 6, 2, lit('#bb8a6a'));
-    R2(15, 15, 5, 3, '#8a5f45');                               // the legs, trailing
-    R2(13, 17, 5, 3, '#9a6b4f'); R2(18, 17, 2, 3, '#4a3a2c');
+    // The torso is a staircase whose steps OVERLAP. Separated 6x5 and 5x3
+    // blocks with a gap at every riser read as loose debris at 3x, not as a
+    // body: he was 36% filled going over against 95% standing up. A
+    // staircase is still how a pixel drawing tilts - the rifle above uses
+    // one - but a staircase that is the body itself needs its risers in.
+    R2(7, 7, 7, 5, '#9a6b4f'); R2(10, 10, 7, 5, '#9a6b4f');
+    R2(13, 13, 6, 5, '#9a6b4f');
+    R2(7, 7, 7, 2, lit('#bb8a6a')); R2(10, 10, 7, 2, lit('#bb8a6a'));
+    R2(13, 13, 6, 2, lit('#bb8a6a'));
+    R2(12, 17, 5, 3, '#9a6b4f');                               // the legs, trailing
+    R2(15, 16, 5, 4, '#8a5f45'); R2(18, 16, 2, 4, '#4a3a2c');
   } else if (kind === 'r') {
-    R2(6, 1, 3, 3, '#8c8599'); R2(7, 2, 1, 1, '#2b2733');      // a wheel coming over
-    R2(12, 0, 2, 4, '#e3c04a'); R2(11, 0, 4, 1, '#e3c04a');    // the key, last seen here
-    R2(3, 4, 14, 6, '#b9b3c7'); R2(4, 4, 12, 2, lit('#d2cdda'));
-    R2(4, 9, 12, 2, '#8c8599');
-    R2(1, 6, 4, 4, '#b9b3c7'); R2(2, 7, 1, 1, '#2b2733');      // head and eye
-    R2(17, 7, 3, 1, '#8c8599');                                // the tail
+    R2(17, 1, 3, 1, '#8c8599'); R2(14, 2, 4, 1, '#8c8599');    // the tail, up
+    R2(13, 3, 3, 3, '#8c8599'); R2(14, 4, 1, 1, '#2b2733');    // back wheel, off the boards
+    R2(9, 2, 2, 4, '#e3c04a'); R2(8, 2, 4, 1, '#e3c04a');      // the key, last seen here
+    R2(6, 6, 11, 4, '#b9b3c7'); R2(7, 6, 9, 2, lit('#d2cdda'));
+    R2(3, 9, 11, 4, '#b9b3c7'); R2(4, 9, 9, 2, lit('#d2cdda'));
+    R2(4, 12, 10, 2, '#8c8599');
+    R2(5, 13, 3, 3, '#8c8599'); R2(6, 14, 1, 1, '#2b2733');    // front wheel, driven in
+    R2(0, 11, 5, 5, '#b9b3c7'); R2(1, 12, 1, 1, '#2b2733');    // the head, down
   } else {
     R2(14, 2, 7, 2, '#44538a'); R2(19, 0, 5, 2, '#44538a');    // the lid, leaving
     R2(5, 7, 2, 1, '#9aa3b0'); R2(3, 6, 2, 1, '#9aa3b0');      // the spring, stretched
@@ -1339,6 +1410,14 @@ function frame(t) {
   // number in all 69 of those checks, and the bots that have to finish the
   // level would be finishing a different one.
   if (Fx.held(dt)) artDt = 0; else update(dt);
+  // The tipping drawing ticks HERE, beside the hold, for the same reason the
+  // hold is taken here: update() does not run during a freeze, so a timer
+  // decremented inside it does not tick either. It got the hold AND THEN its
+  // own three frames on top - six drawn frames where the commit said three,
+  // and the last three of them with the body rising. A mid-topple pose that
+  // floats upward is a worse picture than no mid-topple pose at all, because
+  // it asserts something the eye knows to be false.
+  for (const c of corpses) if (c.tilt > 0) c.tilt = Math.max(0, c.tilt - dt);
   draw();
   requestAnimationFrame(frame);
 }

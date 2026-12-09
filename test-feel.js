@@ -263,6 +263,35 @@ function runFeelTests() {
       shortWhy.length === 0,
       shortWhy.join('; ') || '3, 4, 2.5 and 1.5px all delivered in whole pixels');
 
+  // An amplitude is not a movement, and a peak cannot tell a shove from a
+  // pan. Round 4's shake delivered every pixel it was asked for and was
+  // still invisible: one axis, one sign, monotonic decay, so standing still
+  // it dealt three pixels out one at a time over 150ms and running it
+  // modulated a 5-6px scroll by one, the way the camera was already going.
+  // There was no frame in a running kill on which the screen did anything
+  // it was not going to do anyway. This is the check that would have caught
+  // it, and the suite had nothing like it for four rounds.
+  const moveWhy = [];
+  for (const [amp, secs, dx, dy] of [[3, 0.12, 1, 0.35], [4, 0.20, 0, 1], [2.5, 0.09, 0, 1]]) {
+    Fx.clear(); Fx.shake(amp, secs, dx, dy);
+    const seen = [];
+    for (let i = 0; i < 24; i++) {
+      const o = Fx.offset();
+      seen.push(Math.abs(dx) >= Math.abs(dy) ? o.x : o.y);
+      Fx.update(1 / 60);
+    }
+    const signs = seen.filter(v => v !== 0).map(Math.sign);
+    const flips = signs.filter((v, i) => i && v !== signs[i - 1]).length;
+    const steps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]));
+    const big = Math.max(...steps);
+    if (!flips) moveWhy.push(`${amp}px never changed direction - that is a pan, not a shake`);
+    if (big < 2) moveWhy.push(`${amp}px moved the screen at most ${big}px between frames`);
+  }
+  Fx.clear();
+  rec('pixels', 'and it changes direction instead of drifting back',
+      moveWhy.length === 0,
+      moveWhy.join('; ') || 'every shake reverses at least once and steps 2px or more between frames');
+
   // A landing arriving under a kill must not re-strike the kill. Round 2
   // had a small shake throw away its own axis for a big one's; round 3
   // inverted it, and a 1.2px landing restarted a 3px kill at full strength
@@ -295,7 +324,12 @@ function runFeelTests() {
   if (body6) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
     ctx.fillStyle = '#1b1b1b'; ctx.fillRect(0, 0, 40, 30);
-    drawCorpse({ kind: body6.kind, x: 4, y: 6, dir: body6.dir, life: 1, flash: 0, tilt: body6.tilt });
+    // flash and tilt BOTH have to match the body being measured, or the
+    // template is a different drawing from the one on screen and every
+    // pixel counts as covered. With flash: 0 against a flashing body this
+    // reported 25% where the truth was 1%.
+    drawCorpse({ kind: body6.kind, x: 4, y: 6, dir: body6.dir, life: 1,
+                 flash: body6.flash, tilt: body6.tilt });
     const solo = ctx.getImageData(0, 0, 40, 30).data;
     const own = [];
     for (let i = 0; i < solo.length; i += 4) {
@@ -326,6 +360,46 @@ function runFeelTests() {
       !!body6 && worstCover <= 0.35,
       body6 ? `${Math.round(worstCover * 100)}% of the body covered on the frozen frames (it was 65-69%)`
             : 'no body');
+
+  // ------------------------------------------------------- going over ----
+  // The commit for round 4 said the tipping drawing was "held for exactly
+  // the three frames of the hold". It was not: c.tilt was decremented in
+  // the corpse loop inside update(), and hit-stop's whole mechanism is that
+  // update() is not called - so the pose got the hold AND THEN its own
+  // three frames, six drawn frames, the last three of them rising. Nothing
+  // in the suite measured the duration, which is how a commit message came
+  // to describe the opposite of what the code did.
+  reset(); keysOff();
+  const v7 = enemies.find(e => e.kind === 't');
+  player.x = v7.x - 70; player.y = v7.y; player.vx = player.vy = 0; player.invuln = 9;
+  step(20); keys.fire = true;
+  for (let i = 0; i < 300 && v7.alive; i++) update(1 / 60);
+  keysOff();
+  const b7 = corpses[0];
+  const bornY = b7 ? b7.y : 0, bornX = b7 ? b7.x : 0;
+  const atDeath = b7 ? b7.vy : 1;
+  let tipFrames = 0, heldFrames = 0, rose = 0;
+  for (let i = 0; i < 30 && b7; i++) {
+    // exactly what frame() does, in the order frame() does it
+    const held = Fx.held(1 / 60);
+    if (!held) update(1 / 60);
+    for (const c of corpses) if (c.tilt > 0) c.tilt = Math.max(0, c.tilt - 1 / 60);
+    if (held) heldFrames++;
+    if (b7.tilt > 0) tipFrames++;
+    rose = Math.max(rose, bornY - b7.y);
+  }
+  const tipWhy = [];
+  if (!b7) tipWhy.push('no body');
+  else {
+    if (tipFrames !== heldFrames) tipWhy.push(`the toy is drawn going over for ${tipFrames} frames but the world is frozen for ${heldFrames}`);
+    if (atDeath < 0) tipWhy.push(`it is thrown upward at ${(-atDeath).toFixed(0)}px/s`);
+    if (rose > 0) tipWhy.push(`it climbs ${rose.toFixed(1)}px above where it died`);
+    if (Math.abs(b7.x - bornX) < 4) tipWhy.push(`it travels ${Math.abs(b7.x - bornX).toFixed(1)}px, so it stops where it stood`);
+  }
+  rec('kill', 'the toy is drawn going over for exactly the frames the world is frozen',
+      tipWhy.length === 0,
+      tipWhy.join('; ') ||
+      `${tipFrames} tipping frames against ${heldFrames} frozen, no lift, and it skids ${Math.abs(b7.x - bornX).toFixed(1)}px`);
 
   // ----------------------------------------------------------- no blend ----
   // THE BLOCKER FROM THE FIRST REVIEW. canvas anti-aliases fillRect under a
@@ -439,14 +513,55 @@ function runFeelTests() {
   enemies.forEach(e => e.alive = false);
   player.x = 300; player.y = GROUND_ROW * TILE - player.h;
   player.vx = player.vy = 0; player.cool = 0;
+  // Measured against the rifle AS DRAWN - the pose playerArt chose in
+  // draw(), with the recoil's two-pixel shove on it - and not against the
+  // mark of whatever pose happened to be current during update(). Computing
+  // it the second way is why 34 green checks sat on top of a two-pixel
+  // error on every shot in the game, and six and a half on the first shot
+  // of a standing burst. A check that does not look at the drawn frame
+  // cannot see a drawing fault.
+  const drawnMuzzle = () => {
+    const m = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
+    if (!m) return null;
+    const shove = art.kick > 0 ? -player.facing * 2 : 0;
+    return { x: player.x + m.x + shove, y: player.y + m.y };
+  };
   step(8); Fx.clear();
   keys.fire = true; update(1 / 60); keysOff();
+  draw();                                  // this is where the flash is placed
   const fl = Fx.list.filter(p => p.shape === 'flash')[0];
-  const mk = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
+  const mk = drawnMuzzle();
   rec('muzzle', 'the flash sits on the muzzle, not on his chest',
-      !!fl && !!mk && near(fl.x, player.x + mk.x, 2) && near(fl.y, player.y + mk.y, 2),
-      fl ? `flash at ${Math.round(fl.x)},${Math.round(fl.y)}, muzzle at ${Math.round(player.x + mk.x)},${Math.round(player.y + mk.y)}`
-         : 'no flash was spawned');
+      !!fl && !!mk && near(fl.x, mk.x, 1) && near(fl.y, mk.y, 1),
+      fl && mk ? `flash at ${Math.round(fl.x)},${Math.round(fl.y)}, the drawn muzzle at ${Math.round(mk.x)},${Math.round(mk.y)}`
+               : 'no flash was spawned');
+
+  // The first shot of a standing burst, which is the first thing a player
+  // does when they stop to shoot something: shoot() saw the idle pose and
+  // playerArt then picked the raise bridge, a different drawing with a
+  // different muzzle, and the flash hung in the air up and to the right of
+  // a rifle that was still halfway up.
+  reset(); keysOff();
+  enemies.forEach(e => e.alive = false);
+  player.x = 300; player.y = GROUND_ROW * TILE - player.h;
+  player.vx = player.vy = 0; player.invuln = 9;
+  for (let i = 0; i < 40; i++) { update(1 / 60); draw(); }     // settle into idle
+  const burst = [];
+  for (let shot = 0; shot < 3; shot++) {
+    player.cool = 0; Fx.clear();
+    keys.fire = true; update(1 / 60); keysOff();
+    draw();
+    const f3 = Fx.list.filter(p => p.shape === 'flash')[0];
+    const m4 = drawnMuzzle();
+    if (f3 && m4) burst.push({ pose: art.anim.pose(), d: Math.hypot(f3.x - m4.x, f3.y - m4.y) });
+    for (let i = 0; i < 9; i++) { update(1 / 60); draw(); }
+  }
+  const burstWorst = burst.length === 3 ? Math.max(...burst.map(b => b.d)) : 99;
+  rec('muzzle', 'including the first shot of a burst, where the rifle is still coming up',
+      burst.length === 3 && burstWorst <= 1.5,
+      burst.length === 3
+        ? `worst ${burstWorst.toFixed(2)}px over three shots (${burst.map(b => b.pose).join(', ')}); the first was 6.57`
+        : 'the burst did not fire three shots');
 
   // And at a run, which is the only way this check is worth anything.
   // shoot() is called before moveBody, so the flash was placed at the
@@ -463,13 +578,14 @@ function runFeelTests() {
     step(30);                                   // up to full speed
     player.cool = 0; Fx.clear();
     keys.fire = true; update(1 / 60); keysOff();
+    draw();
     const f2 = Fx.list.filter(p => p.shape === 'flash')[0];
-    const m2 = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
-    if (f2 && m2) runGap.push(f2.x - (player.x + m2.x));
+    const m2 = drawnMuzzle();
+    if (f2 && m2) runGap.push(f2.x - m2.x);
   }
   const worst = runGap.length ? Math.max(...runGap.map(Math.abs)) : 99;
   rec('muzzle', 'and it still sits on the muzzle at a full run',
-      runGap.length === 2 && worst <= 1.2,
+      runGap.length === 2 && worst <= 1,
       runGap.length === 2
         ? `${worst.toFixed(2)}px behind the gun at a run (it was 3.17, one frame at RUN)`
         : 'no flash was spawned while running');

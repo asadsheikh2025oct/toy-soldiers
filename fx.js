@@ -237,10 +237,18 @@ const Fx = (() => {
         ctx.fillRect(x + t4[q][0], y + t4[q][1], 1, 1);
         ctx.fillRect(x + t4[(q + 2) % 4][0], y + t4[(q + 2) % 4][1], 1, 1);
       } else if (p.shape === 'key') {
-        // A stem with a bow on the end, end over end.
+        // A stem with a bow on the end, end over end - and a hole punched
+        // through the bow. Eleven flat pixels of #c8a85c sat 7 units of
+        // luminance from the rusty soldier's own #c9a98f in the same warm
+        // family, so on five of the ten toys on this level the loudest idea
+        // in the kill did not read at all. The hole gives it an edge that a
+        // chip of tin does not have, which is a cheaper separation than any
+        // colour available in this palette.
         const flat = Math.abs(Math.cos(p.ang)) < 0.5;
-        if (flat) { ctx.fillRect(x, y, 5, 1); ctx.fillRect(x, y - 1, 2, 3); }
-        else { ctx.fillRect(x, y, 1, 5); ctx.fillRect(x - 1, y, 3, 2); }
+        if (flat) { ctx.fillRect(x, y, 6, 1); ctx.fillRect(x, y - 1, 3, 3); }
+        else { ctx.fillRect(x, y, 1, 6); ctx.fillRect(x - 1, y, 3, 3); }
+        ctx.fillStyle = '#3a3026';
+        if (flat) ctx.fillRect(x + 1, y, 1, 1); else ctx.fillRect(x, y + 1, 1, 1);
       } else if (p.shape === 'spring') {
         // Three coils, flattening as it tumbles.
         const flat = Math.abs(Math.cos(p.ang)) < 0.5;
@@ -326,18 +334,28 @@ const Fx = (() => {
   // at dead centre. 11Hz steps 66 degrees, so the samples walk round the
   // circle and the screen is somewhere other than home on nearly every
   // frame it is shaking.
+  const OMEGA = Math.PI * 2 * 11;
   function offset() {
     if (sh.t <= 0) return { x: 0, y: 0 };
-    // A hit is a displacement that recovers, not a vibration. This used to
-    // be a decaying sine, and a sine starts at zero: the peak of the first
-    // half-cycle fell between two frames, so a 3px kill moved the screen 2
-    // and a 4px hurt moved it 3. Every shake in the game delivered a pixel
-    // less than it asked for, and the fix was never to ask for more.
+    // Two faults, one formula, and it took three rounds to get both at once.
     //
-    // Now the first drawn frame IS the amplitude, and it eases back to rest
-    // without crossing over. At 3x on pixel art a shove reads as force where
-    // a three-cycle ring reads as a buzz.
-    const k = sh.amp * (sh.t / sh.dur);
+    // A SINE starts at zero, so the peak of its first half-cycle fell between
+    // two frames: every shake in the game delivered a pixel less than it
+    // asked for, a 3px kill moving the screen 2. Round 4 fixed that with a
+    // monotonic ramp - and a ramp never changes sign, so what the eye
+    // actually integrates, the CHANGE in the offset, went to one pixel a
+    // frame in a single direction. Standing still that is three pixels
+    // dealt out over 150ms, slower than the camera's own ease; running, the
+    // camera is already moving 5-6px a frame and the shake modulated it by
+    // one, the way it was already going. There was no frame in a running
+    // kill on which the screen did anything it was not going to do anyway.
+    // The amplitude was right and the movement was gone.
+    //
+    // COSINE starts at 1. The first drawn frame is the full amplitude, and
+    // it still crosses zero: steps of up to three pixels that change sign,
+    // which is legible against a running scroll in a way that one pixel in
+    // the same direction never is.
+    const k = sh.amp * (sh.t / sh.dur) * Math.cos((sh.dur - sh.t) * OMEGA);
     return { x: R(sh.dx * k), y: R(sh.dy * k) };
   }
 
