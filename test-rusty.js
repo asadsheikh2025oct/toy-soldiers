@@ -217,7 +217,7 @@ function runRustyTests() {
   const windKeys = new Set(Array.from({ length: 7 }, (_, i) => keyShape('wind' + (i + 1))));
   const marchKeys = new Set(Array.from({ length: 6 }, (_, i) => keyShape('march' + (i + 1))));
   rec('tell', 'the key on his back actually turns, where it is drawn and not where it sits',
-      windKeys.size >= 4 && marchKeys.size >= 3,
+      windKeys.size >= 4 && marchKeys.size >= 4,
       `${windKeys.size} bow shapes across the 7 wind frames and ${marchKeys.size} across the march, ` +
       `measured against the bow's own box (the absolute version of this check said 5 and 5 when the answer was 1 and 4)`);
 

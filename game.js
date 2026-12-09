@@ -156,36 +156,55 @@ const HOLD = 0.05;
 
 // How long a rusty soldier winds himself before he fires: 21 ticks.
 //
-// What that buys is NOT "67 pixels of running room", which is what the first
-// version of this comment claimed. He re-aims at the player's centre at the
-// instant of launch, so distance travelled during the wind is not distance
-// gained - run the full sixty-seven pixels and stop, and the shot still
-// lands. What the window actually buys is the chance to put something
-// between you and him, to drop off the ledge he is on, or to shoot him
-// first, and only the last of those is a sure thing.
+// WHAT THE WINDOW BUYS. Three versions of this comment have been wrong in
+// three different ways - "67 pixels of running room" (he re-aims at launch,
+// so distance travelled is not distance gained), then "cover, a ledge, or
+// shooting him first", then "reacting denies the shot at every distance" -
+// and the third was written in the round convened to delete the second,
+// under the words "measured rather than assumed". So here are the numbers
+// with the conditions they were taken under, and nothing else.
 //
-// What the window buys, measured rather than assumed: the chance to SHOOT
-// HIM FIRST, and nothing else. Being hit mid-wind costs him the shot and a
-// second of cooldown, and reacting inside the twelve frames the budget
-// assumes denies the shot at every distance inside his range.
+// HOLDING THE FIRE BUTTON beats him at every range. Pinned at 60, 100, 150
+// and 195px with the button simply held down, he dies without getting a
+// single shot away in all four cases. He is not an unfair enemy and he is
+// not the hard part of this level.
 //
-// It does NOT buy cover, and it does not buy distance. The branch below
+// REACTING to the tell is the narrower thing, and it is limited by how far
+// the player's bullet has to travel. Reaction measured as ticks between the
+// wind starting and the player's first shot leaving:
+//
+//     reacting at      the shot is denied out to
+//        0 ticks            ~175px
+//        6 ticks            ~135px
+//       12 ticks             ~80px    <- roughly human reaction
+//
+// against a FIRE_RANGE of 200. Written as approximations on purpose: phase
+// 3's second and third reviews measured this independently and got figures
+// a few pixels apart either way, because the answer moves with where the
+// player is standing relative to his muzzle. The shape is what matters, and
+// both agree on it - inside about 80px the telegraph is something you can
+// answer by reacting to it, and beyond that it is something you answer by
+// already shooting. Near the edge of his range it cannot be denied at any
+// reaction time including zero: ~187px of bullet flight at 470px/s is 24
+// ticks against a 21-tick telegraph.
+//
+// It does NOT buy cover and it does not buy distance. The branch below
 // never re-checks `sees` once the wind has started, so breaking line of
 // sight on the second tick, or retreating to 330px - well past FIRE_RANGE -
 // still takes an aimed bullet on tick 21, because fireAt re-aims at the
-// player's live position at launch. An earlier version of this comment told
-// the next author the opposite on both counts.
+// player's live position at launch.
 //
 // Whether a wound-up toy SHOULD be able to shoot a player it can no longer
 // see is a design question and a difficulty change, so it belongs to phase
-// 5 and is written down in QUALITY-PLAN rather than decided here. What this
-// phase owed was a comment that does not lie about it.
+// 5 and is written down in QUALITY-PLAN with three named answers rather
+// than decided here. What this phase owed was a comment that does not lie
+// about it.
 //
-// The 21 itself is left where round 1 put it, for the same reason: it was
-// tuned against arithmetic that did not describe the mechanic, and
-// re-tuning it before the mechanic is honest would be guessing twice.
+// The 21 itself is left where round 1 put it: it was tuned against
+// arithmetic that did not describe the mechanic, and re-tuning it before
+// the mechanic is honest would be guessing twice.
 //
-// It is also exactly the length of the wind clip in rusty.js (3 poses, 7
+// It is also exactly the length of the wind clip in rusty.js (7 poses, 3
 // ticks each). That is on purpose and the suite asserts it: a tell whose
 // drawing and whose timer disagree is worse than no tell, because the
 // player learns the picture and the picture lies.

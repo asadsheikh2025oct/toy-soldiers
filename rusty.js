@@ -87,13 +87,22 @@ const Rusty = (() => {
   // pose that can only be reached by a different set of drawing calls is a
   // second character wearing the first one's name.
   //
-  //   step   -2..2   where the near leg is in its stride
-  //   bob    -1..0   body lift, so a march is not a slide
-  //   lean   -1..2   torso shifted along the facing, for the wind and the shot
+  // The ranges below are MEASURED from Rusty.poses rather than remembered,
+  // over the 21 living poses (the Hit twins carry the same numbers). Three
+  // of them had drifted as the march and the wind-up were rebuilt and a
+  // reviewer found the drift; then the corrected table I wrote from memory
+  // was wrong in three further places, which is the argument for measuring
+  // it. Anything unset on a pose is 0.
+  //
+  //   step   -3..3   where the near leg is in its stride
+  //   bob    -1..1   body lift, so a march is not a slide
+  //   lean   -1..3   torso shifted along the facing, for the wind and the shot
+  //   lift    0..3   near boot raised off the floor, and the thigh shortened
+  //   flift   0..3   the same for the far leg
   //   aim     0..1   how far the rifle has come up
   //   key     0..1   the wind-up key's rotation, one full turn per cycle
-  //   kick    0..2   barrel driven back by the shot
-  //   tilt   -2..2   head knocked off square, for the stagger
+  //   kick    1..2   barrel driven back by the shot (on the two it is set on)
+  //   tilt   -2..1   head knocked off square, for the stagger
   //   hit    bool    the white frame of a bullet landing
   function paint(p, s, info) {
     const X = ANCHOR.x, Y = ANCHOR.y;
