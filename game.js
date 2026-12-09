@@ -210,6 +210,65 @@ const HOLD = 0.05;
 // player learns the picture and the picture lies.
 const WIND = 21 / 60;
 
+// How long the wind-up mouse coils before it launches: 18 ticks.
+//
+// It used to have NO telegraph of any kind. `const charging = sees &&
+// Math.abs(dx) < 200` and then it moved, so it went from 55px/s to 150px/s
+// on the frame it saw you, with no drawing in between and nothing in the
+// world to react to. That is the rusty soldier's original fault in its
+// purest form - worse, in fact, because his bullet at least travelled.
+//
+// Eighteen rather than the soldier's twenty-one because the threats are
+// shaped differently. His bullet crosses any distance inside his range in
+// about three ticks, so the whole of the player's window has to be in the
+// wind-up. The mouse still has to carry its own body to you afterwards, so
+// the window is the gather PLUS the travel: at 150px/s it needs 12 ticks to
+// cross 30px and 40 to cross 100. Eighteen ticks is 300ms against roughly
+// 200ms of human reaction, before any of that travel is counted.
+//
+// It is also exactly the length of the gather clip in mouse.js (6 poses, 3
+// ticks each), and test-mouse.js asserts the two are equal, because they
+// live one typed number apart in two files.
+const GATHER = 18 / 60;
+// How long it stays committed once it launches, and how long it is helpless
+// afterwards. A telegraphed charge the mouse can abort is not telegraphed:
+// the player reads the coil, moves, and the mouse simply does not go, which
+// teaches them that the tell means nothing. Committing also creates the
+// over-run, which is where the player gets the free hit - a tell that makes
+// an enemy readable without making it answerable has only moved the problem.
+const DASH = 0.55, SPENT = 18 / 60;
+
+// What each kind of toy does when it is doing nothing. The cull resets an
+// off-screen toy to this, and it is a table rather than a literal because
+// 'idle' is not a universal clip name: the mouse has no idle at all, since a
+// wind-up mouse that is awake is a wind-up mouse that is moving.
+const REST = { t: 'idle', r: 'trot' };
+
+// Counting down to zero in floating point does not reach zero, so every
+// countdown needs this. Subtracting 1/60 from 0.3 eighteen times leaves
+// about 6e-17, which is still greater than zero, so an unguarded timer runs
+// ONE TICK LONGER than the number written beside it.
+//
+// This is the third time this project has been bitten by that tail. Phase 2
+// found it in `Fx.held` and guarded it, then found it again in the corpse
+// tilt and guarded that. The ENEMY timers were never guarded, which means
+// the rusty soldier's twenty-one-tick telegraph has been a twenty-two-tick
+// telegraph since the day it was built - he holds the last wind pose for an
+// extra tick, because the clip has run out and the timer has not.
+//
+// Worth saying plainly, because it went through three independent reviews:
+// `test-rusty.js` asserts that the wind clip's length equals WIND, and that
+// check compares the DECLARED 21 against the DECLARED 21. Both were right
+// and the behaviour was still 22. Measuring the thing itself is the only
+// version of this that works, and the suite measures observed ticks now.
+const down = (v, dt) => (v - dt <= 1e-9 ? 0 : v - dt);
+
+// How much track a toy has left in a given direction. Patrol bounds exist so
+// a toy does not walk off a shelf, and a charging toy has to respect them for
+// the same reason - but a toy that is already against its bound should not be
+// telegraphing a charge along it.
+const room = (e, dir) => (dir > 0 ? e.max - e.x : e.x - e.min);
+
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
   let start = { x: 60, y: 200 }, goal = null;
@@ -255,7 +314,11 @@ function mkEnemy(kind, x, yTop) {
     anim: new Pose.Anim(Rusty.sheet, Rusty.clips, 'idle'),
     wind: 0, fired: 0,
   });
-  if (kind === 'r') Object.assign(base, { w: 20, h: 12, hp: 1, speed: 55, chase: 150 });
+  if (kind === 'r') Object.assign(base, {
+    w: 20, h: 12, hp: 1, speed: 55, chase: 150,
+    anim: new Pose.Anim(Mouse.sheet, Mouse.clips, 'trot'),
+    gather: 0, dash: 0, spent: 0,
+  });
   if (kind === 's') Object.assign(base, { w: 20, h: 24, hp: 3, speed: 0, chase: 0 });
   base.y = yTop + TILE - base.h;              // feet exactly on the surface, not sunk into it
   Object.assign(base, patrolBounds(base.x, base.y, base.w, base.h));
@@ -588,10 +651,16 @@ function update(dt) {
       // when you came back, spending the surprise it exists for.
       if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
       e.hurt = 0; e.kx = 0; e.knock = 0; e.wind = 0; e.fired = 0;
-      if (e.anim) e.anim.set('idle', true);
+      e.gather = 0; e.dash = 0; e.spent = 0;
+      // Back to whatever that character calls standing about. This used to
+      // say 'idle' for everyone, which threw the moment a second character
+      // arrived with its own clip names - the mouse never stands about, it
+      // trots. The rest clip is declared by the character, because only the
+      // character knows what its resting state is called.
+      if (e.anim) e.anim.set(REST[e.kind] || 'idle', true);
       continue;
     }
-    if (e.hurt > 0) e.hurt -= dt;
+    if (e.hurt > 0) e.hurt = down(e.hurt, dt);
     // Two frames of recoil ON THE TOY. A bullet that does not kill is the
     // commonest event in the game and it used to nudge the whole room by
     // one pixel for one frame.
@@ -614,12 +683,49 @@ function update(dt) {
         if (e.t > 2.4) { e.state = 'hide'; e.t = 0; }
       }
     } else if (e.kind === 'r') {
-      // wind-up mouse: patrols, then charges. No gun - it just runs at you.
-      const charging = sees && Math.abs(dx) < 200;
-      if (charging) e.dir = Math.sign(dx) || e.dir;
-      e.x += e.dir * (charging ? e.chase : e.speed) * dt;
-      if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-      if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+      // wind-up mouse: patrols, COILS, launches, and runs out of wind.
+      //
+      // Four states and they are all timers the simulation owns, so the
+      // drawing can read them instead of inferring them from a position
+      // delta. Inferring is what phase 3's first round did for the
+      // soldier's walk, and it took two rounds to undo.
+      if (e.gather > 0) {
+        // Coiling. PLANTED: it does not creep forward while it winds. A
+        // toy that closes the distance during its own tell is a toy whose
+        // tell you cannot stand still and read, which is the lesson the
+        // soldier's wind branch is built around. It keeps turning, though -
+        // getting past a telegraphed charge is the obvious thing to try.
+        e.dir = Math.sign(dx) || e.dir;
+        e.gather = down(e.gather, dt);
+        if (e.gather <= 0) e.dash = DASH;
+      } else if (e.dash > 0) {
+        // Committed. No `sees` term and no re-aim: it goes where it was
+        // pointed when it launched, which is what makes stepping aside work
+        // and is the opposite of the soldier, who re-aims at the instant he
+        // fires. Two enemies, two answers - dodge one, outshoot the other.
+        e.dash = down(e.dash, dt);
+        e.x += e.dir * e.chase * dt;
+        if (e.dash <= 0) e.spent = SPENT;
+      } else if (e.spent > 0) {
+        // Run out of wind. This is the player's free hit, and it is the
+        // half of the telegraph that makes the other half worth having.
+        e.spent = down(e.spent, dt);
+      } else if (sees && Math.abs(dx) < 200 && room(e, Math.sign(dx)) > 12) {
+        // Only coil if there is track to coil into. Without the room test
+        // it stands at the end of its run and plays the whole eighteen-tick
+        // tell over and over against the bound, launching for a single tick
+        // each time - measured as gather(18) charge(1) spent(17) repeating,
+        // which teaches the player that the tell means nothing. A toy on a
+        // track that cannot reach you should go back to trotting, not mime
+        // a threat it cannot carry out.
+        e.gather = GATHER;
+      } else {
+        e.x += e.dir * e.speed * dt;
+      }
+      // Hitting the end of its run cuts the charge short rather than
+      // letting it grind against the bound for the rest of DASH.
+      if (e.x < e.min) { e.x = e.min; e.dir = 1; if (e.dash > 0) { e.dash = 0; e.spent = SPENT; } }
+      if (e.x > e.max) { e.x = e.max; e.dir = -1; if (e.dash > 0) { e.dash = 0; e.spent = SPENT; } }
     } else {
       // rusty soldier: patrols, closes in, WINDS HIMSELF, and shoots.
       //
@@ -645,7 +751,7 @@ function update(dt) {
         // The drawing this replaced set e.dir on the frame it fired and could
         // not do that.
         e.dir = Math.sign(dx) || e.dir;
-        e.wind -= dt;
+        e.wind = down(e.wind, dt);
         if (e.wind <= 0) {
           fireAt(e, dx, dy, 165);
           e.cool = 1.5 + Math.random() * 0.7;
@@ -673,7 +779,7 @@ function update(dt) {
         if (e.x > e.max) { e.x = e.max; e.dir = -1; }
         e.walking = Math.abs(e.x - was) > 1e-6;
       }
-      if (e.fired > 0) e.fired -= dt;
+      if (e.fired > 0) e.fired = down(e.fired, dt);
     }
   }
 
@@ -830,7 +936,7 @@ function update(dt) {
 // twelve cogs is a bag of cogs; a toy that sheds one was a mechanism.
 const TIN = {
   t: ['#9a6b4f', '#6d4833', '#bb8a6a', '#c9a98f', '#5f4a39'],
-  r: ['#b9b3c7', '#8c8599', '#d2cdda', '#2b2733'],
+  r: ['#b3abc4', '#6f6882', '#d3cde0', '#241f2c'],
   s: ['#5c6ea8', '#3c4a74', '#8fa0d4', '#d8d2e4', '#c0533f'],
 };
 function kill(e, fromX) {
@@ -1266,6 +1372,21 @@ function rustyArt(e) {
   // has no such pair yet.
   else if (e.walking) a.set('march');
   else a.set('idle');
+}
+
+// Which drawing the mouse is wearing, from the same rule: every branch reads
+// a timer the simulation owns, in priority order, and nothing here looks at
+// where it was last frame.
+function mouseArt(e) {
+  const a = e.anim;
+  // Four branches, four timers, no "let it finish" case - the over-run clip
+  // has no `next`, so it holds its last settled pose until `e.spent` runs
+  // out and this switches it. The version with a `next` and a finish branch
+  // disagreed with the simulation for one frame of every over-run.
+  if (e.gather > 0) a.set('gather');
+  else if (e.dash > 0) a.set('charge');
+  else if (e.spent > 0) a.set('spent');
+  else a.set('trot');
   a.advance(artDt);
 }
 
@@ -1283,18 +1404,15 @@ function drawEnemy(e) {
     Rusty.sheet.blit(ctx, Rusty.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
                      Math.round(e.x) + kx, Math.round(e.y));
   } else if (e.kind === 'r') {
-    const x = Math.round(e.x + kx), y = Math.round(e.y);
-    ctx.fillStyle = '#b9b3c7';
-    ctx.beginPath(); ctx.ellipse(x + e.w / 2, y + 6, e.w / 2, 6, 0, 0, 7); ctx.fill();
-    if (flash) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y + 1, e.w - 6, 2); }
-    ctx.fillStyle = '#8c8599';
-    ctx.beginPath(); ctx.arc(e.dir > 0 ? x + e.w - 2 : x + 2, y + 5, 4, 0, 7); ctx.fill();
-    ctx.fillStyle = '#2b2733'; ctx.fillRect(e.dir > 0 ? x + e.w - 3 : x + 1, y + 3, 2, 2);
-    ctx.strokeStyle = '#8c8599'; ctx.lineWidth = 1.5;   // tail
-    ctx.beginPath(); ctx.moveTo(e.dir > 0 ? x : x + e.w, y + 7);
-    ctx.lineTo(e.dir > 0 ? x - 7 : x + e.w + 7, y + 3); ctx.stroke();
-    ctx.fillStyle = '#e3c04a';                           // key on its back
-    ctx.fillRect(x + e.w / 2 - 1, y - 2, 2, 4);
+    mouseArt(e);
+    // One drawImage, from the baked atlas, exactly like the soldier. What
+    // was here was live canvas work - two ellipses, an arc and a stroked
+    // 1.5px line - which is why the mouse could not be posed at all: an
+    // ellipse has no frames. It also meant the only character in the game
+    // drawn with antialiasing was the one that moves fastest.
+    const pose = e.anim.pose() + (flash ? 'Hit' : '');
+    Mouse.sheet.blit(ctx, Mouse.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
+                     Math.round(e.x) + kx, Math.round(e.y));
   } else {
     const x = Math.round(e.x + kx), y = Math.round(e.y);
     const rise = e.state === 'hide' ? 0 : e.state === 'rise' ? Math.min(1, e.t / 0.35) : 1;
@@ -1362,14 +1480,14 @@ function drawTipping(kind, x, y, flash) {
     R2(12, 17, 5, 3, '#9a6b4f');                               // the legs, trailing
     R2(15, 16, 5, 4, '#8a5f45'); R2(18, 16, 2, 4, '#4a3a2c');
   } else if (kind === 'r') {
-    R2(17, 1, 3, 1, '#8c8599'); R2(14, 2, 4, 1, '#8c8599');    // the tail, up
-    R2(13, 3, 3, 3, '#8c8599'); R2(14, 4, 1, 1, '#2b2733');    // back wheel, off the boards
-    R2(9, 2, 2, 4, '#e3c04a'); R2(8, 2, 4, 1, '#e3c04a');      // the key, last seen here
-    R2(6, 6, 11, 4, '#b9b3c7'); R2(7, 6, 9, 2, lit('#d2cdda'));
-    R2(3, 9, 11, 4, '#b9b3c7'); R2(4, 9, 9, 2, lit('#d2cdda'));
-    R2(4, 12, 10, 2, '#8c8599');
-    R2(5, 13, 3, 3, '#8c8599'); R2(6, 14, 1, 1, '#2b2733');    // front wheel, driven in
-    R2(0, 11, 5, 5, '#b9b3c7'); R2(1, 12, 1, 1, '#2b2733');    // the head, down
+    R2(17, 1, 3, 1, '#6f6882'); R2(14, 2, 4, 1, '#6f6882');    // the tail, up
+    R2(13, 3, 3, 3, '#6f6882'); R2(14, 4, 1, 1, '#241f2c');    // back wheel, off the boards
+    R2(9, 2, 2, 4, '#bd9a3c'); R2(8, 2, 4, 1, '#bd9a3c');      // the key, last seen here
+    R2(6, 6, 11, 4, '#b3abc4'); R2(7, 6, 9, 2, lit('#d3cde0'));
+    R2(3, 9, 11, 4, '#b3abc4'); R2(4, 9, 9, 2, lit('#d3cde0'));
+    R2(4, 12, 10, 2, '#6f6882');
+    R2(5, 13, 3, 3, '#6f6882'); R2(6, 14, 1, 1, '#241f2c');    // front wheel, driven in
+    R2(0, 11, 5, 5, '#b3abc4'); R2(1, 12, 1, 1, '#241f2c');    // the head, down
   } else {
     R2(14, 2, 7, 2, '#44538a'); R2(19, 0, 5, 2, '#44538a');    // the lid, leaving
     R2(5, 7, 2, 1, '#9aa3b0'); R2(3, 6, 2, 1, '#9aa3b0');      // the spring, stretched
@@ -1459,10 +1577,10 @@ function drawFallen(kind, x, y, flash) {
     // small crates. A wheel at this size needs a round corner or a hub and
     // these had neither.
     for (const wx of [4, 14]) {
-      R2(wx + 1, 1, 2, 1, '#8c8599');
-      R2(wx, 2, 4, 1, '#8c8599');
-      R2(wx + 1, 3, 2, 1, '#8c8599');
-      R2(wx + 1, 2, 1, 1, '#2b2733');                            // the hub
+      R2(wx + 1, 1, 2, 1, '#6f6882');
+      R2(wx, 2, 4, 1, '#6f6882');
+      R2(wx + 1, 3, 2, 1, '#6f6882');
+      R2(wx + 1, 2, 1, 1, '#241f2c');                            // the hub
     }
     // No key. A toy lying on its BACK cannot be showing you its back, and
     // the key was both the brightest thing on the corpse and the one element
@@ -1470,12 +1588,12 @@ function drawFallen(kind, x, y, flash) {
     // instead, which is the last frame you see it - and losing it here is
     // what makes this picture the underside of a toy you are never otherwise
     // allowed to see the underside of.
-    R2(3, 4, 14, 1, lit('#d2cdda'));                             // corners off, both ends
-    R2(2, 5, 16, 1, lit('#d2cdda'));
-    R2(2, 6, 16, 3, '#b9b3c7');
-    R2(3, 9, 14, 2, '#8c8599');
-    R2(1, 5, 4, 4, '#b9b3c7'); R2(2, 6, 1, 1, '#2b2733');        // head, with a small eye
-    R2(18, 7, 3, 1, '#8c8599'); R2(21, 8, 3, 1, '#8c8599');      // the tail, limp
+    R2(3, 4, 14, 1, lit('#d3cde0'));                             // corners off, both ends
+    R2(2, 5, 16, 1, lit('#d3cde0'));
+    R2(2, 6, 16, 3, '#b3abc4');
+    R2(3, 9, 14, 2, '#6f6882');
+    R2(1, 5, 4, 4, '#b3abc4'); R2(2, 6, 1, 1, '#241f2c');        // head, with a small eye
+    R2(18, 7, 3, 1, '#6f6882'); R2(21, 8, 3, 1, '#6f6882');      // the tail, limp
   } else {
     // A jack-in-the-box, 24x18: lid sprung open and bent, head slumped out
     // over the lip, spring kinked.

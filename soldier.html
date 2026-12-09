@@ -88,6 +88,7 @@
 <script src="pose.js"></script>
 <script src="soldier.js"></script>
 <script src="rusty.js"></script>
+<script src="mouse.js"></script>
 <script>
 (() => {
   'use strict';
@@ -99,17 +100,39 @@
   //
   //   soldier.html             the hero
   //   soldier.html?who=rusty   the rusty soldier
+  //   soldier.html?who=mouse   the wind-up mouse
+  //   soldier.html#mouse       the same, for previews that drop the query
+  //
+  // A table, not a pair of ternaries. The page had two of those reading
+  // `CHAR === CAST.rusty ? ... : ...`, which silently calls every character
+  // that is not the rusty soldier "the wind-up tin soldier" - correct while
+  // there were two of us and wrong the moment there were three. Seven more
+  // characters follow.
   const CAST = { soldier: typeof Soldier !== 'undefined' ? Soldier : null,
-                 rusty:   typeof Rusty   !== 'undefined' ? Rusty   : null };
-  const WHO = (location.search.match(/who=([a-z]+)/) || [])[1];
-  const CHAR = CAST[WHO] || CAST.soldier;
-  document.title = 'Toy Soldiers — ' + (CHAR === CAST.rusty ? 'the rusty soldier' : 'the tin soldier');
+                 rusty:   typeof Rusty   !== 'undefined' ? Rusty   : null,
+                 mouse:   typeof Mouse   !== 'undefined' ? Mouse   : null };
+  const TITLES = { soldier: 'The wind-up tin soldier', rusty: 'The rusty tin soldier',
+                   mouse:   'The wind-up tin mouse' };
+  // Either `?who=rusty` or `#rusty`, and the links below use the hash.
+  //
+  // The query alone does not survive every way this page gets opened: the
+  // dev preview this project is developed in rewrites the address to
+  // /soldier and drops both the extension and the query, so `location.search`
+  // is empty and the page silently falls back to the hero. Round 2 added
+  // `?who=` and reported the showcase as taking a character name; it does,
+  // in a plain browser, and it did not here. The hash survives the rewrite.
+  const whoArg = (location.hash.match(/^#([a-z]+)/) || [])[1] ||
+               (location.search.match(/who=([a-z]+)/) || [])[1];
+  const WHO = CAST[whoArg] ? whoArg : 'soldier';
+  const CHAR = CAST[WHO];
+  document.title = 'Toy Soldiers — ' + TITLES[WHO].replace(/^The /, 'the ');
   const h1 = document.querySelector('h1');
-  if (h1) h1.textContent = CHAR === CAST.rusty ? 'The rusty tin soldier' : 'The wind-up tin soldier';
+  if (h1) h1.textContent = TITLES[WHO];
   const nav = document.createElement('p');
   nav.style.cssText = 'margin:.2rem 0 1rem;font-size:.85rem;opacity:.75';
   nav.innerHTML = Object.keys(CAST).filter(k => CAST[k])
-    .map(k => CAST[k] === CHAR ? '<b>' + k + '</b>' : '<a href="?who=' + k + '" style="color:inherit">' + k + '</a>')
+    .map(k => CAST[k] === CHAR ? '<b>' + k + '</b>'
+                               : '<a href="#' + k + '" onclick="setTimeout(function(){location.reload()},0)" style="color:inherit">' + k + '</a>')
     .join(' · ');
   if (h1) h1.insertAdjacentElement('afterend', nav);
 
@@ -119,7 +142,12 @@
   const sheetC = document.getElementById('sheet'), hx = sheetC.getContext('2d');
   const readEl = document.getElementById('read');
 
-  const anim = new Pose.Anim(sheet, CHAR.clips, 'idle');
+  // The character's FIRST clip, not 'idle'. The mouse has no idle - a
+  // wind-up mouse that is awake is a wind-up mouse that is moving - and
+  // Pose.Anim throws on a clip name that does not exist, so this page died
+  // on load for the third character in the cast. The same assumption was in
+  // game.js's cull and broke there too.
+  const anim = new Pose.Anim(sheet, CHAR.clips, CHAR.clipList[0].key);
   const S = { playing: true, speed: 1, facing: 1, zoom: 6, boxes: false };
 
   // ------------------------------------------------------------ the stage --

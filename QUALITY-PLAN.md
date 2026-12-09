@@ -173,10 +173,41 @@ in the round that redraws the mouse and the jack, so all three deaths come out
 of one idiom. Patching the rusty soldier's corpse alone would be the second
 half of the seam rather than the end of it.
 
+**Round 4 closed the mouse's half of it, and added the check.** Rewriting the
+living mouse made its seam worse before it made it better: the new tin ramp
+had nothing in common with the old corpse at all, so the two drawings shared
+no colour by construction. Its `drawFallen`, `drawTipping` and death-particle
+colours are now the living mouse's own five, scoped to its own blocks because
+two of those hexes are shared with the jack's eyes and the rescue toy's key.
+`test-mouse.js` reads the colours back off the real canvas and fails on any
+colour in the fallen or tipping drawing that is not also in the living atlas,
+so this half cannot reopen. **The rusty soldier's and the jack's halves are
+still owed, and now they are the odd ones out rather than the rule.**
+
 It also carries PASS5's reservation forward: 52 of the topple's 155 pixels go
 pure white on every frozen frame, where the living toy's new baked hit frame
 is about 10%. The number to copy already exists; it is the old drawing that
 has not been brought to it.
+
+**What round 4 found in the engine rather than in a character.** A countdown
+that decrements by `dt` never reaches zero: subtracting 1/60 from 0.3 eighteen
+times leaves about 6e-17, which is still greater than zero. Every unguarded
+enemy timer therefore ran one tick longer than the number written beside it,
+so the rusty soldier's twenty-one-tick telegraph was a twenty-two-tick
+telegraph for its whole life. Phase 2 found this same tail twice - in
+`Fx.held` and in the corpse tilt - and guarded both; nobody carried the guard
+to the enemy timers. Three independent reviews did not catch it either,
+because `test-rusty.js` asserts that the wind clip's length equals `WIND` and
+both of those are the DECLARED 21. The checks that matter measure observed
+ticks, and `test-mouse.js` now measures the soldier's telegraph that way as
+well as the mouse's.
+
+**Still owed by phase 3**, in the order the plan lists them: the jack's
+juddering lid, the wound-down toy's slump and salute, and the hero's cheer at
+the level end. The jack and the rescue toy are also the two characters that
+would finally exercise the parts of `pose.js` nothing has touched yet - the
+two-bone solver, clip chaining and `phase`/`carry` - which the first three
+reviews each noted and no round has yet had a reason to use.
 
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer
