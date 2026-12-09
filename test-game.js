@@ -381,6 +381,76 @@ function runTests() {
       `no-fire run: collapses ${noShots.deaths}, finished on ${Math.round(player.wind)} wind ` +
       `(firing run: ${fair.deaths} collapses)`);
 
+  // ----------------------------------------------- the atlas reaches the screen
+  // EVERY character that carries an `anim`, not just the one that broke.
+  //
+  // Round 4 split `mouseArt` out of the bottom of `rustyArt` and took
+  // `a.advance(artDt)` with it; the rusty soldier showed one frozen pose per
+  // clip for a whole commit through 182 green checks, because every check
+  // that looked at him drove `a.set`/`a.advance` itself or read `anim.name`
+  // rather than `anim.pose()`. `test-rusty.js` has the strong form of this
+  // (six distinct march drawings); this is the weak, generic form, and it
+  // extends to the fourth and fifth characters by doing nothing.
+  //
+  // THE TRAP, which is easy to fall into and would make this pass forever:
+  // the cull calls `anim.set(restClip(e), true)` with force on every
+  // off-screen enemy on every tick, so a culled toy is reset to frame zero
+  // and advanced one tick for ever and its pose never changes. A check that
+  // measured culled enemies would report every healthy character as frozen,
+  // or - once someone "fixed" that by loosening it - would pass for ever.
+  // So each character is measured only over the frames it was actually
+  // drawn, with the camera parked on it.
+  // MEASURED WITHIN EACH CLIP, which is the whole difficulty. The obvious
+  // form of this check - "the pose takes more than one value" - is VACUOUS,
+  // and I wrote it and watched it pass before measuring it. With
+  // `a.advance` stripped out the rusty soldier still reports FOUR distinct
+  // poses across 200 frames, because `a.set` changes the clip and `pose()`
+  // returns whatever frame the clip is parked on: idle1, march1, wind1,
+  // shoot1. A frozen character moving between four frozen clips clears any
+  // bar of that shape. So the question has to be asked per clip - does THIS
+  // clip's drawing change while it is the one playing - and only of clips
+  // seen for at least as long as they are declared to be.
+  reset();
+  const kinds = [...new Set(enemies.filter(e => e.anim).map(e => e.kind))];
+  const stuck = [], fine = [];
+  for (const kind of kinds) {
+    reset();
+    const e = enemies.find(x => x.kind === kind && x.anim);
+    player.x = e.x - 110; player.y = e.y; player.vx = player.vy = 0; player.invuln = 1e9;
+    const seen = {};             // clip -> { frames, poses:Set }
+    let drawnFrames = 0;
+    for (let i = 0; i < 240; i++) {
+      const held = tick(1 / 60);
+      draw();
+      afterDraw(1 / 60, held);
+      // Only while it is on camera. THE TRAP: the cull calls
+      // `anim.set(restClip(e), true)` with force on every off-screen enemy
+      // every tick, so a culled toy is reset to frame zero and advanced one
+      // tick for ever and its pose never changes. Measuring culled frames
+      // would report every healthy character as frozen - and the natural
+      // "fix" for that is to loosen the check until it passes for ever.
+      if (e.x + e.w >= cam.x - 40 && e.x <= cam.x + W + 40) {
+        drawnFrames++;
+        const c = e.anim.name;
+        (seen[c] = seen[c] || { frames: 0, poses: new Set() });
+        seen[c].frames++; seen[c].poses.add(e.anim.pose());
+      }
+    }
+    const judged = Object.entries(seen).filter(([c, v]) =>
+      e.anim.clips[c] && e.anim.clips[c].frames.length >= 2 &&
+      v.frames >= e.anim.clips[c].frames.length);
+    const bad = judged.filter(([, v]) => v.poses.size < 2);
+    const report = `${kind}: ` + judged.map(([c, v]) =>
+      `${c} ${v.poses.size}/${e.anim.clips[c].frames.length} drawings in ${v.frames}f`).join(', ');
+    if (!judged.length || bad.length) stuck.push(report || `${kind}: no clip seen long enough`);
+    else fine.push(report);
+    void drawnFrames;
+  }
+  rec('anim', 'every character advances the clip it is PLAYING, on screen',
+      stuck.length === 0 && kinds.length > 0,
+      (stuck.length ? 'STUCK - ' + stuck.join(' | ') + ' ;; ' : '') +
+      `${kinds.length} animated kinds - ${fine.join(' | ')}`);
+
   reset(); clear();
   Sfx.muted = wasMuted;
   const pass = out.filter(o => o.pass).length;

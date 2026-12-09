@@ -175,25 +175,55 @@ function runMouseTests() {
   // atlas and not the eye, which is the same class of fault as the
   // soldier's key check reading absolute positions.
   //
-  // Two full wheels are about 26 iron pixels. The floor is set at 18 so a
-  // little honest overlap with the body is allowed and burial is not; with
-  // the wheels drawn under the shell it was 9.
-  const ironCount = name => {
+  // A RATIO against the wheel as drawn, not a number someone typed.
+  //
+  // The first version of this asserted a minimum of 18 iron pixels. That
+  // does close the regression it was written for - the wheels really were
+  // drawn and then painted over by the shell, and 18 fails that input - but
+  // it is a proxy twice over: a redraw can lose half a wheel and still clear
+  // the number, and a shell drawn in an iron tone would keep the count up
+  // with no wheel visible at all. So the same poses are baked a second time
+  // with the body omitted, which is the wheel un-occluded, and the real
+  // frame has to retain most of it. A redraw moves both sides.
+  //
+  // Measured both ways, by reversing the draw order in mouse.js and
+  // rebaking - which is the bug this character actually shipped during
+  // round 4, the wheels drawn and then painted over by the shell they are
+  // supposed to be carrying:
+  //
+  //   wheels after the body (correct)    35 of 35 iron pixels   100%
+  //   wheels before the body (the bug)   27 of 35                77%
+  //
+  // The old typed floor of 18 pixels PASSED that second input. That is the
+  // whole reason this is a ratio. The bar is 0.9 and not 0.8 because a
+  // correct draw order occludes nothing at all, so 100% is the healthy
+  // reading: the 10% is slack for a redraw that honestly overlaps a pixel
+  // or two of wheel, not room for a third of one to go missing.
+  const ironIn = (sheet, frame, name) => {
     const cols = new Set(Object.values(Mouse.palette.iron));
-    const px = pixelsOf(name);
+    const c = document.createElement('canvas');
+    c.width = frame.w; c.height = frame.h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(sheet.canvas, sheet.index[name] * frame.w, 0, frame.w, frame.h, 0, 0, frame.w, frame.h);
+    const px = g.getImageData(0, 0, frame.w, frame.h).data;
     let n = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] >= 250 && cols.has(hexAt(px, i))) n++;
-    }
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] >= 250 && cols.has(hexAt(px, i))) n++;
     return n;
   };
-  const counts = Mouse.clips.trot.frames.concat(Mouse.clips.charge.frames)
-                   .map(f => ironCount(f[0]));
-  const leanest = Math.min(...counts);
-  rec('wheels', 'the road wheels turn, and enough of them is on screen to see it',
-      trotWheels.size >= 4 && chargeWheels.size >= 4 && leanest >= 18,
-      `${trotWheels.size} distinct iron shapes across the 4 trot frames and ${chargeWheels.size} ` +
-      `across the charge; the leanest frame shows ${leanest} iron pixels (buried under the shell it was 9)`);
+  const wheelFrames = Mouse.clips.trot.frames.concat(Mouse.clips.charge.frames).map(f => f[0]);
+  const barePoses = {};
+  wheelFrames.forEach(n => { barePoses[n + 'Bare'] = Object.assign({}, Mouse.poses[n], { bare: true }); });
+  const bareSheet = Mouse.def.bake(barePoses);
+  const ratios = wheelFrames.map(n => {
+    const shown = ironIn(sheet, F, n), drawn = ironIn(bareSheet, F, n + 'Bare');
+    return { n, shown, drawn, r: drawn ? shown / drawn : 0 };
+  });
+  const worst = ratios.reduce((a, b) => (b.r < a.r ? b : a));
+  rec('wheels', 'the road wheels turn, and the body does not bury them',
+      trotWheels.size >= 4 && chargeWheels.size >= 4 && worst.r >= 0.9,
+      `${trotWheels.size} distinct iron shapes across the 4 trot frames and ${chargeWheels.size} across the charge; ` +
+      `the most-occluded frame is ${worst.n}, showing ${worst.shown} of the ${worst.drawn} iron pixels it draws ` +
+      `(${(worst.r * 100).toFixed(0)}%)`);
 
   // --------------------------------------------- the comment cannot drift --
   // mouse.js documents its pose parameters in a comment. The soldier's

@@ -116,6 +116,7 @@ const Mouse = (() => {
   //                  twice. The wheel's identical-looking comment below is
   //                  correct at one turn, because that one is round(t*4)%4.
   //   hit    bool    the white frame of a bullet landing
+  //   bare   bool    chassis only, no shell - see the body loop
   // The mouse's outline, one entry per column from the tail root to the
   // nose: [how far the back dips below the body's top line, how far the
   // belly rises above its bottom line]. Eighteen columns for a twenty-pixel
@@ -198,7 +199,17 @@ const Mouse = (() => {
     // left six rows for a profile that needed eight.
     const T = Y + 1 + crouch, B = AXLE - 1;
     const bx = X + 2 + lean;
-    for (let i = 0; i < PROFILE.length; i++) {
+    // `bare` draws the chassis without the shell over it, and it exists for
+    // one check. The wheel check used to assert a typed minimum of iron
+    // pixels, which closes the regression it was written for - the wheels
+    // were once drawn and then painted over by this very loop - but it is a
+    // proxy: a redraw can lose half a wheel and still clear the number, and
+    // a shell that took an iron tone would keep the count up with no wheel
+    // in it at all. Baking the same pose without the body gives the wheel AS
+    // DRAWN, so the check becomes a ratio against the character's own
+    // drawing instead of against a number somebody typed. A redraw moves
+    // both sides of that, which is the whole point.
+    for (let i = 0; i < PROFILE.length && !s.bare; i++) {
       // The haunch is what rises when it coils, so the arch is applied to
       // the rear columns and tapers out by the shoulder. That is the tell.
       const arch = i <= 6 ? hunch : i <= 9 ? R(hunch / 2) : 0;

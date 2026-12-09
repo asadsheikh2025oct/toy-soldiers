@@ -277,6 +277,45 @@ const restClip = e => (e.anim && e.anim.clips && Object.keys(e.anim.clips)[0]) |
 // and settled. If you are tidying, leave that one alone.
 const down = (v, dt) => (v - dt <= 1e-9 ? 0 : v - dt);
 
+// The jack's lid knocks for this long before it opens, and its head goes
+// back in over this long. Both are asserted against jack.js's clip lengths
+// by the suite, because a tell whose drawing and timer disagree teaches the
+// player a picture that lies - the soldier's wind-up ran 22 ticks against a
+// 21-tick drawing for three rounds and four reviews without anyone noticing,
+// because the check compared the declared number against itself.
+const JUDDER = 21 / 60;
+const RISE   = 21 / 60;
+const DROP   = 18 / 60;
+
+// `down()` above is for a timer counting to zero. This is the same bug from
+// the other end, for the jack's `e.t`, which counts UP and is compared
+// against a clip length.
+//
+// `e.t > 21/60` after twenty-one additions of 1/60 is FALSE: the sum lands
+// a hair under the literal, so the state runs a twenty-second tick and the
+// drawing - which has no twenty-second frame - holds its last pose for one
+// frame of every single telegraph. Measured on all three of the jack's
+// timed states before this existed: judder 22 ticks against 21 declared,
+// rise 22 against 21, drop 19 against 18.
+//
+// That is precisely the fault that made the soldier's wind-up 22 ticks for
+// three rounds and four reviews. It survived because `test-rusty.js`
+// compared the declared number against itself rather than against the
+// running game. The jack's suite counts ticks in the real loop.
+const over = (t, lim) => t >= lim - 1e-9;
+
+// A jack with its lid shut is armoured: bullets skip it, the player's
+// auto-aim does not pick it, and walking into it costs nothing. That now
+// covers the judder as well as the wait, which is the whole design of this
+// character - its telegraph happens from inside cover, so the answer to it
+// is distance rather than damage.
+//
+// It was three separate `e.state === 'hide'` comparisons in three
+// unconnected places. Adding a fourth state in front of them would have
+// left the jack shootable through a shut lid in all three, and nothing in
+// the suite was looking at any of them.
+const sealed = e => e.kind === 's' && (e.state === 'hide' || e.state === 'judder');
+
 // How much track a toy has left in a given direction. Patrol bounds exist so
 // a toy does not walk off a shelf, and a charging toy has to respect them for
 // the same reason - but a toy that is already against its bound should not be
@@ -327,13 +366,25 @@ function mkEnemy(kind, x, yTop) {
     // they are looking at copies of a thing instead of at two things.
     anim: new Pose.Anim(Rusty.sheet, Rusty.clips, 'idle'),
     wind: 0, fired: 0,
+    // Which clip fireAt should put him in before it reads his muzzle. Named
+    // here because only this character knows that its firing drawing is
+    // called 'shoot' - see fireAt for what guessing it cost.
+    fireClip: 'shoot',
   });
   if (kind === 'r') Object.assign(base, {
     w: 20, h: 12, hp: 1, speed: 55, chase: 150,
     anim: new Pose.Anim(Mouse.sheet, Mouse.clips, 'trot'),
     gather: 0, dash: 0, spent: 0,
   });
-  if (kind === 's') Object.assign(base, { w: 20, h: 24, hp: 3, speed: 0, chase: 0 });
+  if (kind === 's') Object.assign(base, {
+    w: Jack.box.w, h: Jack.box.h, hp: 3, speed: 0, chase: 0,
+    anim: new Pose.Anim(Jack.sheet, Jack.clips, 'shut'),
+    // Named by the character, the way the soldier's is. The jack's firing
+    // drawing really is called 'shoot', but fireAt no longer finds that out
+    // by guessing - see the note there for what the guess was about to cost
+    // on exactly this character.
+    fireClip: 'shoot',
+  });
   base.y = yTop + TILE - base.h;              // feet exactly on the surface, not sunk into it
   Object.assign(base, patrolBounds(base.x, base.y, base.w, base.h));
   return base;
@@ -384,7 +435,7 @@ function clearShot(ax, ay, bx, by) {
 function aimAt() {
   let best = null, bestD = 1e9;
   for (const e of enemies) {
-    if (!e.alive || (e.kind === 's' && e.state === 'hide')) continue;
+    if (!e.alive || sealed(e)) continue;
     const dx = cx(e) - cx(player), dy = cy(e) - cy(player), d = Math.hypot(dx, dy);
     if (d > 340) continue;
     if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;
@@ -685,16 +736,31 @@ function update(dt) {
                  clearShot(cx(e), cy(e), cx(player), cy(player));
 
     if (e.kind === 's') {
-      // jack-in-the-box: hides (and is safe) until you get close, pops up and fires
+      // jack-in-the-box: hides (and is safe) until you get close, JUDDERS,
+      // pops up and fires, then goes back in.
+      //
+      // Five states, all of them timers this simulation owns, so the
+      // drawing never has to infer what the toy is doing. The judder is the
+      // tell and the lid is SHUT through all of it: `sealed()` keeps it
+      // safe from bullets, from the player's auto-aim and from contact for
+      // the whole telegraph, which is what makes backing off the answer to
+      // this character rather than shooting it.
       if (e.state === 'hide') {
         // stay shut long enough for the player to see it is shut, and safe
-        if (e.t > 1.6 && sees && Math.abs(dx) < 220) { e.state = 'rise'; e.t = 0; Sfx.pop(); }
+        if (e.t > 1.6 && sees && Math.abs(dx) < 220) { e.state = 'judder'; e.t = 0; Sfx.pop(); }
+      } else if (e.state === 'judder') {
+        // No `sees` term: once the lid starts knocking it is coming open.
+        // A tell that can be called off by stepping behind a chair leg is
+        // not a tell, it is a flicker.
+        if (over(e.t, JUDDER)) { e.state = 'rise'; e.t = 0; }
       } else if (e.state === 'rise') {
-        if (e.t > 0.35) { e.state = 'up'; e.t = 0; e.cool = 0.25; }
+        if (over(e.t, RISE)) { e.state = 'up'; e.t = 0; e.cool = 0.25; }
       } else if (e.state === 'up') {
         e.cool -= dt;
         if (e.cool <= 0 && sees) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
-        if (e.t > 2.4) { e.state = 'hide'; e.t = 0; }
+        if (e.t > 2.4) { e.state = 'drop'; e.t = 0; }
+      } else if (e.state === 'drop') {
+        if (over(e.t, DROP)) { e.state = 'hide'; e.t = 0; }
       }
     } else if (e.kind === 'r') {
       // wind-up mouse: patrols, COILS, launches, and runs out of wind.
@@ -811,7 +877,7 @@ function update(dt) {
     if (b.life <= 0) continue;
     for (const e of enemies) {
       if (!e.alive || b.life <= 0) continue;
-      if (e.kind === 's' && e.state === 'hide') continue;      // the lid protects it
+      if (sealed(e)) continue;                                 // the lid protects it
       if (hit(b, e)) {
         // Four frames. Eight was long enough that the eye stopped reading
         // the white bands as light and started reading them as markings -
@@ -872,7 +938,7 @@ function update(dt) {
 
   // ---- touching things ----
   if (player.down <= 0) {
-    for (const e of enemies) if (e.alive && !(e.kind === 's' && e.state === 'hide') && hit(player, e)) unwind(25, cx(e));
+    for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) unwind(25, cx(e));
     for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + 50); Sfx.key(); }
     for (const t of rescues) if (!t.freed && hit(player, t)) { t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue(); }
   }
@@ -1037,8 +1103,16 @@ function muzzleOf(e) {
   }
   if (e.kind === 't') return { x: e.x + (e.dir > 0 ? e.w + 6 : -6), y: e.y + 11 };
   if (e.kind === 's') {
-    const rise = e.state === 'hide' ? 0 : e.state === 'rise' ? Math.min(1, e.t / 0.35) : 1;
-    return { x: e.x + 10, y: e.y + 6 - rise * 12 };
+    // Off the art, like the soldier's. This was `e.y + 6 - rise * 12` with
+    // `rise` recomputed here from e.t - a second copy of the animation,
+    // kept in a file that cannot see the drawing, which went stale the
+    // moment the head moved. The mouth mark is recorded by the paint
+    // function as it paints the grin.
+    if (e.anim) {
+      const m = Jack.sheet.mark(e.anim.pose(), 'mouth', e.dir);
+      if (m) return { x: e.x + m.x, y: e.y + m.y };
+    }
+    return { x: cx(e), y: e.y + 4 };
   }
   return { x: cx(e), y: cy(e) };
 }
@@ -1063,7 +1137,20 @@ function fireAt(e, dx, dy, speed) {
   // pose that gets drawn. rustyArt sees e.fired and asks for 'shoot' too,
   // and Anim.set returns early when the name has not changed, so this does
   // not restart it.
-  if (e.anim && e.anim.clips.shoot) e.anim.set('shoot', true);
+  //
+  // The clip is named by the CHARACTER, in mkEnemy, not guessed here. This
+  // read `if (e.anim && e.anim.clips.shoot)` for two rounds, which is a
+  // guard that holds by luck: it does nothing today only because the mouse
+  // has no clip called 'shoot' and the jack has no `anim` at all - and the
+  // jack is put through fireAt on every one of its shots. The moment it got
+  // a pose table with a 'shoot' clip in it, this would have started silently
+  // forcing that clip from inside update(), on a character whose firing is a
+  // lid and a spring rather than a rifle. Three reviews flagged it as armed
+  // and waiting for exactly the round that is about to start.
+  //
+  // An enemy with no fireClip gets no pose change, which is now a decision
+  // its character made rather than an accident of what its clips are called.
+  if (e.fireClip && e.anim && e.anim.clips[e.fireClip]) e.anim.set(e.fireClip, true);
   // A toy firing at you was the one event in this game with no visual tell
   // at all: a red dot simply appeared in mid-air. Warmer than the player's
   // own flash, so the two are told apart at a glance.
@@ -1402,8 +1489,10 @@ function rustyArt(e) {
   //
   // Every check that looks at his march drives `a.set`/`a.advance` itself,
   // or reads `anim.name` rather than `anim.pose()`, so not one of them was
-  // looking at the thing that broke. test-game.js has a check now that
-  // plays the real frame and asserts each character's POSE changes.
+  // looking at the thing that broke. There are two checks now: the strong
+  // one below in this file, which asserts six distinct march DRAWINGS in
+  // the running game, and a generic one in test-game.js that asserts every
+  // character carrying an `anim` advances its pose on screen.
   a.advance(artDt);
 }
 
@@ -1447,28 +1536,40 @@ function drawEnemy(e) {
     Mouse.sheet.blit(ctx, Mouse.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
                      Math.round(e.x) + kx, Math.round(e.y));
   } else {
-    const x = Math.round(e.x + kx), y = Math.round(e.y);
-    const rise = e.state === 'hide' ? 0 : e.state === 'rise' ? Math.min(1, e.t / 0.35) : 1;
-    if (rise > 0) {                                      // the jack on its spring
-      ctx.strokeStyle = '#9aa3b0'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i <= 8; i++) {
-        const t = i / 8, yy = y + 14 - rise * 14 * t;
-        ctx[i ? 'lineTo' : 'moveTo'](x + 10 + Math.sin(i * 1.6) * 4, yy);
-      }
-      ctx.stroke();
-      const hy = y + 2 - rise * 12;
-      ctx.fillStyle = '#d8d2e4';
-      ctx.beginPath(); ctx.arc(x + 10, hy + 4, 7, 0, 7); ctx.fill();
-      if (flash) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, hy - 1, 10, 2); }
-      ctx.fillStyle = '#c0533f';                          // silly hat
-      ctx.beginPath(); ctx.moveTo(x + 4, hy); ctx.lineTo(x + 16, hy); ctx.lineTo(x + 10, hy - 8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2b2733';
-      ctx.fillRect(x + 6, hy + 3, 2, 2); ctx.fillRect(x + 12, hy + 3, 2, 2);
-    }
-    tin(x, y + 12, e.w, 12, '#5c6ea8', '#3c4a74', '#8fa0d4');     // the box
-    ctx.fillStyle = '#44538a'; ctx.fillRect(x, y + 10, e.w, 3);
+    jackArt(e);
+    const pose = e.anim.pose() + (flash ? 'Hit' : '');
+    Jack.sheet.blit(ctx, Jack.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
+                    Math.round(e.x) + kx, Math.round(e.y));
   }
+}
+
+// The jack's clip, chosen from the state machine and nothing else.
+//
+// Five states, five clips, one branch each, and no "let it finish" case
+// anywhere: every one of these is a timer update() owns, so the drawing can
+// be a plain lookup rather than a negotiation between the clip's length and
+// the simulation's clock. The two exceptions earn themselves - `hurt` plays
+// out because being shot interrupts whatever was happening, and `shoot`
+// plays out over the top of `up` because the shot is an event inside that
+// state rather than a state of its own.
+//
+// The last line is the one that matters most and it is the one that went
+// missing in round 4. a.advance is what puts the atlas on the screen; set()
+// only chooses which strip to read. The rusty soldier spent a whole commit
+// frozen on one pose per clip because this line ended up inside the wrong
+// function, and all 182 checks stayed green. test-game.js now plays the real
+// frame and asserts every character advances the clip it is PLAYING.
+function jackArt(e) {
+  const a = e.anim;
+  if (e.hurt > 0 && a.name !== 'hurt') a.set('hurt', true);
+  else if (a.name === 'hurt' && !a.done) { /* the flinch finishes */ }
+  else if (a.name === 'shoot' && !a.done && e.state === 'up') { /* the shot finishes */ }
+  else if (e.state === 'hide') a.set('shut');
+  else if (e.state === 'judder') a.set('judder');
+  else if (e.state === 'rise') a.set('rise');
+  else if (e.state === 'drop') a.set('drop');
+  else a.set('up');
+  a.advance(artDt);
 }
 
 // How big each toy is once it is down. The fallen drawings are separate

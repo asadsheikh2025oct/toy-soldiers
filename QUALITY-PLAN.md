@@ -250,6 +250,74 @@ Left on purpose, with the phase each belongs to:
   calling `down()`; and the `%8` in the bow index is dead code. **Phase 3,
   except the tilt, which is phase 4 or later.**
 
+**Round 5: the jack-in-the-box, and the fault a screenshot found in one
+second.** It had no tell at all - the whole of its warning was a sound
+effect, and on one frame a head was out and a quarter of your wind was
+gone. It judders now: twenty-one ticks, three rising knocks, the crank
+turning, the crate shivering on the boards, and the lid SHUT throughout.
+`sealed()` keeps it safe from bullets, auto-aim and contact for the whole
+telegraph, which makes distance the answer to this character - the soldier
+you outshoot, the mouse you avoid, the jack you back away from.
+
+Round 4's trap was disarmed first, as the review asked: `fireAt` no longer
+guesses the firing clip from `e.anim.clips.shoot`. The character names it in
+`mkEnemy`, and the jack - which goes through `fireAt` on every shot and was
+about to get a 'shoot' clip - now opts in deliberately instead of by
+accident.
+
+**Everything green, and a screenshot showed the character was broken.** The
+jack wore its hat through a closed lid: two cap points and two bobbles above
+the crate in `shut` and in all six judder frames, because a crate is twelve
+rows tall and a head with a cap on it is fifteen. The box the player is
+meant to read as shut, safe and empty visibly had a clown in it - so the
+judder had nothing to change FROM. Every check passed. The poses were all
+distinct, the tell was timed to the tick, the palette closed, the clips all
+existed. None of them asked what is above the lid when the lid is shut.
+
+That check is now the first in `test-jack.js`, verified by restoring the bug
+(8 to 24 px of cap leaked through every sealed pose). It is the third
+costume this phase's one lesson has worn: the mouse's wheels turned in the
+atlas and sat buried on the floor, the soldier's clips were named but never
+advanced, and the jack's silhouette was right in every frame and wrong in
+the state it spends most of its life in. **An instrument that measures the
+atlas is not measuring the game.**
+
+Three more faults the eye caught and the numbers did not: the open lid was a
+twenty-pixel slab tilted seven pixels, which is a diving board and not a lid
+- it rotates and foreshortens now; the spring was dark steel in the same
+pixels as the dark lid and vanished, so the head read as sitting ON the box
+rather than being thrown out of it; and the crank was one brass pixel moving
+one pixel.
+
+And one the numbers caught after the eye had signed it off: the crate's
+first palette went dark to luma 59.6, landing within five luma of **five of
+the room's ten commonest colours at once**. The screenshot that convinced me
+it worked happened to be against a lighter stripe of wallpaper. The floor
+runs 84 to 133 and the wallpaper 55 to 88, which leaves two places for a
+large object; the head holds the top at 185, so the crate went to 32.
+
+The float tail bit a third time, from the other end: `e.t > 21/60` after
+twenty-one additions of 1/60 is false, so all three of the jack's timed
+states ran one tick long behind drawings with no such frame. `over()` is the
+up-counting counterpart to `down()`, and `test-jack.js` counts the ticks in
+the running game rather than comparing a declared number to itself - which
+is exactly how the soldier's 22-tick wind-up survived three rounds and four
+reviews.
+
+The generic ADVANCES check the fourth review asked for is in `test-game.js`,
+and **the weak form it specified is vacuous**: with `a.advance` stripped the
+soldier still reports four distinct poses, because `a.set` changes the clip
+and `pose()` returns whichever frame that clip is parked on. A frozen
+character moving between four frozen clips clears any "more than one pose"
+bar. It is measured per clip now - does THIS clip's drawing change while it
+is the one playing - and only over frames the character was actually drawn,
+because the cull force-resets every off-screen enemy and would otherwise
+report healthy characters as frozen. Verified red for either character.
+
+The wheel check's typed floor became a ratio against the wheel as drawn,
+baked a second time with the body omitted: 100% correct, 77% with the draw
+order reversed, and the old floor of 18 pixels passed that second input.
+
 **Still owed by phase 3**, in the order the plan lists them: the jack's
 juddering lid, the wound-down toy's slump and salute, and the hero's cheer at
 the level end. The jack and the rescue toy are also the two characters that

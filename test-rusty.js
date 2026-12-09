@@ -367,7 +367,7 @@ function runRustyTests() {
   rec('play', 'and the drawing ADVANCES in the running game, not merely gets named',
       marchPoses.size >= 6,
       `${marchPoses.size} distinct march drawings and ${seenPoses.size} distinct poses in all ` +
-      `across 180 frames of the real loop (reproduced with a.advance removed: 1 and 2)`);
+      `across 180 frames of the real loop (with a.advance removed the first figure is 1)`);
 
   // Being shot has to interrupt it, and "interrupt" has to mean the SHOT
   // does not happen - not that a different picture plays while the timer
