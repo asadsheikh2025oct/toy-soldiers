@@ -185,22 +185,53 @@ function runRustyTests() {
   // poses sampled them so that wind1's key was byte-identical to stand's:
   // about two pixels of rotation across the whole telegraph, on the last
   // frame of three.
+  // NORMALISED against the bow's own bounding box, which is the whole point.
+  //
+  // The first version of this check built its signature from absolute pixel
+  // indices. `lean` and `bob` move the key, so every wind frame got a
+  // different signature and it reported "5 distinct bow shapes across the 7
+  // wind frames" while there was exactly ONE: a static ring being carried
+  // about by a leaning torso, with a single highlight pixel toggling. It was
+  // measuring translation and reporting rotation - the same class of
+  // instrument fault that let both of round 1's blockers ship, written in
+  // the same commit that removed it from the interrupt check.
+  //
+  // A check that cannot fail is worse than no check, because it is evidence.
   const brass = new Set(Object.values(Rusty.palette.brass));
   const keyShape = name => {
     const px = pixelsOf(name);
-    let s = '';
+    const pts = [];
     for (let i = 0; i < px.length; i += 4) {
       if (px[i + 3] < 250) continue;
       const hex = '#' + [px[i], px[i + 1], px[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
-      if (brass.has(hex)) s += (i / 4) + ',';
+      // Colour is part of the drawing, not decoration: the two three-quarter
+      // positions of a bow are the same width and are told apart only by
+      // whether you are looking at its lit face or its shaded back. A
+      // signature that records position alone calls them the same shape.
+      if (brass.has(hex)) pts.push([(i / 4) % F.w, Math.floor((i / 4) / F.w), hex]);
     }
-    return s;
+    if (!pts.length) return '';
+    const x0 = Math.min(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1]));
+    return pts.map(p => `${p[0] - x0},${p[1] - y0},${p[2]}`).sort().join(' ');
   };
   const windKeys = new Set(Array.from({ length: 7 }, (_, i) => keyShape('wind' + (i + 1))));
   const marchKeys = new Set(Array.from({ length: 6 }, (_, i) => keyShape('march' + (i + 1))));
-  rec('tell', 'the key on his back actually turns', windKeys.size >= 4 && marchKeys.size >= 4,
-      `${windKeys.size} distinct bow shapes across the 7 wind frames and ${marchKeys.size} across the march ` +
-      `(round 1 had 2 and 2, and wind1's key was identical to standing)`);
+  rec('tell', 'the key on his back actually turns, where it is drawn and not where it sits',
+      windKeys.size >= 4 && marchKeys.size >= 3,
+      `${windKeys.size} bow shapes across the 7 wind frames and ${marchKeys.size} across the march, ` +
+      `measured against the bow's own box (the absolute version of this check said 5 and 5 when the answer was 1 and 4)`);
+
+  // The wind clip gets the same all-pairs treatment the march has. Round 2
+  // added that check for the march only, and then put a one-pixel pair in
+  // the wind clip it had just rewritten: wind6 and wind7 were the same
+  // drawing, so the last six ticks of a twenty-one tick warning were held.
+  let wWorst = Infinity, wPair = '';
+  for (let i = 1; i <= 7; i++) for (let j = i + 1; j <= 7; j++) {
+    const d = differ(pixelsOf('wind' + i), pixelsOf('wind' + j));
+    if (d < wWorst) { wWorst = d; wPair = `wind${i}/wind${j}`; }
+  }
+  rec('tell', 'and no two frames of the telegraph are the same drawing', wWorst > 12,
+      `the closest pair anywhere in the wind-up is ${wPair} at ${wWorst} pixels (wind6/wind7 were 1)`);
 
   // The timer and the drawing are one number apart in two files. This is the
   // check that keeps them honest.

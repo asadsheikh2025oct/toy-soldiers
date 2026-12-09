@@ -164,10 +164,26 @@ const HOLD = 0.05;
 // between you and him, to drop off the ledge he is on, or to shoot him
 // first, and only the last of those is a sure thing.
 //
-// The number is left where round 1 put it on purpose. It was tuned against
-// an argument that did not describe the mechanic, so re-tuning it before the
-// mechanic is honest would be guessing twice. Phase 5 owns the balance; this
-// phase owes it a tell that does what it says.
+// What the window buys, measured rather than assumed: the chance to SHOOT
+// HIM FIRST, and nothing else. Being hit mid-wind costs him the shot and a
+// second of cooldown, and reacting inside the twelve frames the budget
+// assumes denies the shot at every distance inside his range.
+//
+// It does NOT buy cover, and it does not buy distance. The branch below
+// never re-checks `sees` once the wind has started, so breaking line of
+// sight on the second tick, or retreating to 330px - well past FIRE_RANGE -
+// still takes an aimed bullet on tick 21, because fireAt re-aims at the
+// player's live position at launch. An earlier version of this comment told
+// the next author the opposite on both counts.
+//
+// Whether a wound-up toy SHOULD be able to shoot a player it can no longer
+// see is a design question and a difficulty change, so it belongs to phase
+// 5 and is written down in QUALITY-PLAN rather than decided here. What this
+// phase owed was a comment that does not lie about it.
+//
+// The 21 itself is left where round 1 put it, for the same reason: it was
+// tuned against arithmetic that did not describe the mechanic, and
+// re-tuning it before the mechanic is honest would be guessing twice.
 //
 // It is also exactly the length of the wind clip in rusty.js (3 poses, 7
 // ticks each). That is on purpose and the suite asserts it: a tell whose
@@ -1215,11 +1231,21 @@ function rustyArt(e) {
   else if (a.name === 'hurt' && !a.done) { /* let it finish */ }
   else if (e.wind > 0) a.set('wind');
   else if (e.fired > 0) a.set('shoot');
-  // carry: march and idle declare the same phase, so a soldier who stops for
-  // a frame at the end of his patrol and starts again does not restart his
-  // legs. Without it the cycle resets every time the chase clamps him at a
-  // bound, which on this level is most of every approach.
-  else if (e.walking) a.set('march', false, true);
+  // No carry here, and no phase declared. The previous version passed
+  // carry: true and said in a comment that march and idle share a phase so a
+  // soldier who stops for a frame does not restart his legs. They do not
+  // share one - nothing in Rusty.clips declares a phase at all, and
+  // sharesPhase also wants equal frame counts and equal holds, which a
+  // six-frame march at seven ticks and a three-frame idle at twenty-odd
+  // will never have. The guard was a no-op and the comment asserted it was
+  // working, which is worse than not having it.
+  //
+  // It is not needed: e.walking comes from the simulation and is steady, so
+  // this does not flap, and Anim.set returns early when the name has not
+  // changed. phase/carry are for two clips that are the same cadence with a
+  // different upper body - the hero's run and runShoot - and this character
+  // has no such pair yet.
+  else if (e.walking) a.set('march');
   else a.set('idle');
   a.advance(artDt);
 }
@@ -1579,7 +1605,18 @@ let last = 0, artDt = 1 / 60;
 // finishing a different one.
 function tick(dt) {
   const held = Fx.held(dt);
-  if (held) artDt = 0; else update(dt);
+  // artDt is SET here and not only in frame(). It used to be zeroed here on
+  // a frozen frame and restored up in the requestAnimationFrame loop, which
+  // meant every hand-driven loop - all four suites, and every probe any
+  // reviewer has written - ran with artDt stuck at zero for the rest of the
+  // run the moment anything called Fx.hold. The suites were measuring a
+  // still image and reporting it as an animation, and the comment below
+  // says these two halves exist "so the suite can drive a real frame
+  // instead of writing its own". A frame that does not advance the art is
+  // not a real frame.
+  artDt = held ? 0 : dt;
+  if (held) { /* frozen: the world does not move and neither does he */ }
+  else update(dt);
   return held;
 }
 
@@ -1614,7 +1651,6 @@ function afterDraw(dt, held) {
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
-  artDt = dt;
   const held = tick(dt);
   draw();
   afterDraw(dt, held);

@@ -226,6 +226,26 @@ slot that nobody put there on purpose.
 *These are the design questions. Each one is yours to accept or reject — I will
 bring them back with a recommendation rather than deciding.*
 
+- **A wound-up soldier finishes his shot whatever you do.** Found by phase 3's
+  second review, and left alone on purpose: the wind branch never re-checks
+  `sees`, so breaking line of sight on the second tick of the telegraph, or
+  retreating to 330px — well past the 200px firing range — still takes an aimed
+  bullet on tick 21, because `fireAt` re-aims at the player's live position at
+  the moment of launch. Shooting him first is the only counterplay the window
+  actually buys.
+
+  Two defensible answers and they are different games. *He is committed* — a
+  wound-up toy cannot stop, which is the more characterful reading and makes
+  cover useless against him. *He loses you* — re-check `sees` and the shot is
+  cancelled, which makes the level's shelves and furniture into real cover and
+  makes him much weaker. There is a third: he fires anyway, but along the
+  bearing he had when the wind started rather than re-aiming, so committing to
+  the shot costs him accuracy. That one is probably right, and it is still a
+  difficulty change, which is why it is here and not in phase 3.
+
+  Phase 3 owed this a comment that does not lie about it, and `game.js` now
+  says plainly what the window does and does not buy.
+
 - **Hit-stagger** so the gun matters: being hit costs you half a second of
   control. Running past three soldiers then costs more than shooting them. This
   is the cheapest fix for "the gun is free to ignore" and needs no new art.

@@ -224,19 +224,26 @@ const Rusty = (() => {
   // three pixels of radius there is nothing for a formula to interpolate
   // between - it only ever rounds to the shapes below, and writing them down
   // is how you find out there are four of them and not two.
+  // The two three-quarter positions are the SAME WIDTH, so what tells them
+  // apart has to be tone: coming round you see the lit face of the bow,
+  // going away you see its shaded back. The first version tried to do it
+  // with a highlight pixel and could not - at rx 2 that pixel lands exactly
+  // where the ring's own top already is, so the "lit" and "unlit"
+  // three-quarters were byte-identical and the key oscillated between three
+  // drawings instead of turning through four.
   const BOW = [
-    { rx: 3, lit: true },      // face on - the full ring, catching the light
-    { rx: 2, lit: true },      // three-quarters round
-    { rx: 0, lit: false },     // edge on - a bar, and nothing to catch
-    { rx: 2, lit: false },     // three-quarters, the unlit side coming back
+    { rx: 3, tone: 'body',  lit: true  },   // face on - the full ring, in the light
+    { rx: 2, tone: 'body',  lit: true  },   // three-quarters, coming round
+    { rx: 0, tone: 'body',  lit: false },   // edge on - a bar, and nothing to catch
+    { rx: 2, tone: 'shade', lit: false },   // three-quarters, the back of it going away
   ];
   function key(p, x, y, t, hit) {
     const r = C.brass;
     p.rect(x + 2, y + 1, 4, 2, r.body);                 // the stem
     p.rect(x + 2, y + 1, 4, 1, hit ? HOT : r.light);
     const b = BOW[((R(t * 8) % 8) + 8) % 8 % 4];
-    if (b.rx === 0) p.rect(x, y - 1, 1, 7, r.body);     // edge on
-    else p.ring(x, y + 2, b.rx, 3, r.body);
+    if (b.rx === 0) p.rect(x, y - 1, 1, 7, r[b.tone]);  // edge on
+    else p.ring(x, y + 2, b.rx, 3, r[b.tone]);
     // A highlight on an edge-on ring is how a turning key becomes a
     // flickering one, so only the faces that have one get it.
     if (b.lit) p.px(x, y - 1, hit ? HOT : r.light);
@@ -266,10 +273,22 @@ const Rusty = (() => {
   //
   // Now it is contact, push-off, passing - twice, mirrored. The trailing
   // foot leaves the floor on the push-off and is at its highest on the
-  // passing frame, and at full stride the legs stand three pixels apart so
-  // the edge pass can put a contour between them. The body drops a row on
+  // passing frame, and at full stride the legs stand far enough apart for
+  // the edge pass to put a contour between them. The body drops a row on
   // each contact and rides a row higher through the passing frames, which is
   // the difference between marching and being slid along.
+  //
+  // Two things this does NOT do, measured by the second review and written
+  // here so the next character does not inherit the claim instead of the
+  // behaviour. The daylight at full stride is ONE column of background, not
+  // three - the two 4-wide legs sit two columns apart and the contour takes
+  // one from each side. One is enough, because the contour exists at all,
+  // which is what round 1 lacked. And on the two passing frames the lifted
+  // boot is drawn BEHIND the planted thigh, because both legs are on the
+  // same columns there: the lift is in the pose table and only partly on
+  // the screen. That is correct for a far leg in a side view and wrong for
+  // a near one, and sorting it out properly wants the two-bone solver in
+  // `pose.js` that this character still does not use.
   //
   // The key is sampled at eighths so that consecutive frames land on
   // different bow drawings. At sixths it returned |cos| = 1, .5, .5, 1, .5,
@@ -302,13 +321,31 @@ const Rusty = (() => {
   // rifle. Then the key spins up and the rifle comes level over five more
   // frames, so the warning gets louder the closer it gets - which is the
   // shape a telegraph wants, and the opposite of what round 1 drew.
-  add('wind1', { step: 2, bob:  1, lean: -1, aim: 0.05, key: 0.125, lift: 0, flift: 0 });
+  // The key samples CONSECUTIVE eighths, which is the only way it turns.
+  //
+  // The first version of this table used .125 .375 .625 .875 .125 .375 .625
+  // - the odd eighths only - and `BOW` is indexed `round(t*8) % 8 % 4`, so
+  // all seven landed on indices 1 and 3. Those are the same bow drawing and
+  // differ only in whether it catches the light. The entire twenty-one-tick
+  // telegraph contained one 5px ring and a highlight pixel going on and off
+  // every three ticks: exactly the flicker `key()`'s own comment forbids by
+  // name, in the round that was convened to make the key turn. It ends
+  // face-on, on the frame the shot leaves, so the last thing the player sees
+  // before the bullet is the bow fully presented.
+  //
+  // And the last beat has to be a beat. The first version ran `aim` 0.90
+  // into 1.00, which round to the same barrel row, so wind6 and wind7 were
+  // one pixel apart and the final SIX ticks of the warning were a held
+  // frame. Round 2 fixed round 1's dead frame at the front of this clip and
+  // put a longer one at the back. He settles a pixel further forward on the
+  // last frame now - committed, not merely still.
+  add('wind1', { step: 2, bob:  1, lean: -1, aim: 0.05, key: 0.25,  lift: 0, flift: 0 });
   add('wind2', { step: 2, bob:  1, lean: -1, aim: 0.20, key: 0.375 });
-  add('wind3', { step: 1, bob:  0, lean:  0, aim: 0.40, key: 0.625 });
-  add('wind4', { step: 1, bob:  0, lean:  1, aim: 0.60, key: 0.875 });
-  add('wind5', { step: 0, bob: -1, lean:  1, aim: 0.75, key: 0.125 });
-  add('wind6', { step: 0, bob: -1, lean:  2, aim: 0.90, key: 0.375 });
-  add('wind7', { step: 0, bob: -1, lean:  2, aim: 1.00, key: 0.625 });
+  add('wind3', { step: 1, bob:  0, lean:  0, aim: 0.40, key: 0.5   });
+  add('wind4', { step: 1, bob:  0, lean:  1, aim: 0.60, key: 0.625 });
+  add('wind5', { step: 0, bob: -1, lean:  1, aim: 0.78, key: 0.75  });
+  add('wind6', { step: 0, bob: -1, lean:  2, aim: 0.90, key: 0.875 });
+  add('wind7', { step: 0, bob: -1, lean:  3, aim: 1.00, key: 1.0   });
 
   add('aim',    { step: 0, bob: -1, lean: 2, aim: 1, key: 0 });
   add('fire1',  { step: 0, bob: -1, lean: 1, aim: 1, key: 0, kick: 2 });
