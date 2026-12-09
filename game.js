@@ -154,12 +154,20 @@ const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 6;
 // down once, here.
 const HOLD = 0.05;
 
-// How long a rusty soldier winds himself before he fires: 21 ticks, and the
-// number is the whole fairness argument. At 60fps the player needs about
-// 12 frames to see a thing and act on it, and he runs 190px a second, so
-// 21 frames is 66 pixels of room to get out of the way - two body widths,
-// and a hair over a third of a second. Shorter and the tell is decoration;
-// much longer and he stops being a threat at all.
+// How long a rusty soldier winds himself before he fires: 21 ticks.
+//
+// What that buys is NOT "67 pixels of running room", which is what the first
+// version of this comment claimed. He re-aims at the player's centre at the
+// instant of launch, so distance travelled during the wind is not distance
+// gained - run the full sixty-seven pixels and stop, and the shot still
+// lands. What the window actually buys is the chance to put something
+// between you and him, to drop off the ledge he is on, or to shoot him
+// first, and only the last of those is a sure thing.
+//
+// The number is left where round 1 put it on purpose. It was tuned against
+// an argument that did not describe the mechanic, so re-tuning it before the
+// mechanic is honest would be guessing twice. Phase 5 owns the balance; this
+// phase owes it a tell that does what it says.
 //
 // It is also exactly the length of the wind clip in rusty.js (3 poses, 7
 // ticks each). That is on purpose and the suite asserts it: a tell whose
@@ -588,8 +596,20 @@ function update(dt) {
       // it, so the warning is the toy being a toy rather than a marker
       // bolted to one.
       if (e.wind > 0) {
-        // Planted. A toy that walks at you while it winds is a toy whose
-        // tell you cannot stand still and read.
+        e.walking = false;
+        // Planted, but still turning. He keeps his feet and loses the chase
+        // speed - a toy that walks at you while it winds is a toy whose tell
+        // you cannot stand still and read - but his facing has to track you,
+        // because twenty-one ticks is sixty-seven pixels and he is sixteen
+        // wide: getting past him is the obvious thing to do with a telegraph.
+        //
+        // Round 1 froze e.dir for the whole wind. fireAt takes live dx/dy for
+        // the bullet but muzzleOf takes e.dir for the mark's mirror, so a
+        // player who crossed him got a flash eight pixels off his BACK, a
+        // bullet through his own body, and a firing pose aimed the other way.
+        // The drawing this replaced set e.dir on the frame it fired and could
+        // not do that.
+        e.dir = Math.sign(dx) || e.dir;
         e.wind -= dt;
         if (e.wind <= 0) {
           fireAt(e, dx, dy, 165);
@@ -598,13 +618,25 @@ function update(dt) {
         }
       } else if (sees) {
         e.dir = Math.sign(dx) || e.dir;
+        const was = e.x;
         e.x = Math.max(e.min, Math.min(e.max, e.x + e.dir * e.chase * dt));
+        // Whether his feet are carrying him is a fact about the SIMULATION,
+        // so the simulation says so. Round 1 worked it out in draw() by
+        // comparing e.x against its own value from the previous frame, which
+        // meant that during hit-stop - when update() does not run and e.x
+        // cannot change - a marching soldier was classified as standing
+        // still. He snapped his legs shut and dropped a pixel for the three
+        // frozen frames, which is the one thing a freeze exists to prevent,
+        // and his march restarted from frame one after every kill.
+        e.walking = Math.abs(e.x - was) > 1e-6;
         e.cool -= dt;
         if (e.cool <= 0) e.wind = WIND;
       } else {
+        const was = e.x;
         e.x += e.dir * e.speed * dt;
         if (e.x < e.min) { e.x = e.min; e.dir = 1; }
         if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+        e.walking = Math.abs(e.x - was) > 1e-6;
       }
       if (e.fired > 0) e.fired -= dt;
     }
@@ -624,6 +656,31 @@ function update(dt) {
         // tape across the toy's cap and chest. A rusty soldier has 2hp, so
         // a third of the visible life of a dying toy was spent striped.
         b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++; Sfx.hitToy();
+        // The wind-up dies with the hit. Round 1 claimed "being shot
+        // interrupts it" and only ever changed the CLIP: e.wind read 0.35
+        // before the bullet and 0.35 after it, so he fired on the same tick
+        // either way, having spent nine of his twenty-one ticks of telegraph
+        // playing the stagger and then restarting the wind clip from frame
+        // one. The player saw the first frame of a wind-up with nine ticks
+        // left on a timer they cannot see, and the shot left on a pose they
+        // had learned does not fire. The file two hundred lines up warns
+        // about exactly this - "a tell whose drawing and whose timer
+        // disagree is worse than no tell" - and round 1 shipped it anyway,
+        // because the check that was supposed to catch it read e.anim.name
+        // and never read e.wind.
+        if (e.wind > 0) {
+          e.wind = 0;
+          // And he has to pay for it in TIME, not just in the shot.
+          //
+          // Zeroing the wind alone was not enough and the way it failed is
+          // worth keeping: the enemy loop runs before the bullet loop, so
+          // the frame after a hit he fell straight back into the branch that
+          // starts a wind-up - and his cooldown was already expired, because
+          // that is what let him start the first one. He re-wound on the
+          // next frame and fired 22 ticks later, which is a stagger that
+          // costs the player a bullet and buys them nothing.
+          e.cool = 1 + Math.random() * 0.5;
+        }
         // On the tin, not in the air in front of it. b.x is the bullet's
         // LEFT EDGE and it steps 7.6px a frame, so the spark landed at
         // whatever sub-position the overlap test happened to catch.
@@ -825,6 +882,25 @@ function muzzleOf(e) {
 
 function fireAt(e, dx, dy, speed) {
   const d = Math.hypot(dx, dy) || 1;
+  // The firing pose is set HERE, before anything asks where the barrel is.
+  //
+  // fireAt runs inside update(), one step before draw() picks a pose, so
+  // round 1 asked wind3 where the muzzle was while fire1 was the frame
+  // actually on screen - 3px out, 9 on a screen, on the object whose
+  // position decides whether you lose a quarter of your wind. The mechanism
+  // was right (the mark is recorded by the paint function as it draws the
+  // barrel) and the frame was wrong, which is phase 2's lesson arriving one
+  // layer late.
+  //
+  // The player's flash solves this by being requested in shoot() and placed
+  // in drawPlayer. That cannot work here: the BULLET's position comes off
+  // the same mark, and deferring only the flash would put the two of them on
+  // different poses. So instead the clip is advanced to its firing frame
+  // before the muzzle is read, and the pose that answers the question is the
+  // pose that gets drawn. rustyArt sees e.fired and asks for 'shoot' too,
+  // and Anim.set returns early when the name has not changed, so this does
+  // not restart it.
+  if (e.anim && e.anim.clips.shoot) e.anim.set('shoot', true);
   // A toy firing at you was the one event in this game with no visual tell
   // at all: a red dot simply appeared in mid-air. Warmer than the player's
   // own flash, so the two are told apart at a glance.
@@ -1127,16 +1203,24 @@ function drawPlayer() {
 // artDt.
 function rustyArt(e) {
   const a = e.anim;
-  // Priority, highest first. Being shot interrupts winding: the stagger IS
-  // the counterplay, and a tell you cannot interrupt is a tell with nothing
-  // on the other end of it.
+  // Priority, highest first, and every branch reads a fact the SIMULATION
+  // owns. Round 1's comment claimed this split and then derived the walking
+  // state from a position difference measured inside draw() - see e.walking
+  // in update() for what that cost.
+  //
+  // Being shot interrupts winding: the stagger is the counterplay, and now
+  // that e.wind is zeroed with it, interrupting it actually costs him the
+  // shot instead of just the picture.
   if (e.hurt > 0 && a.name !== 'hurt') a.set('hurt', true);
   else if (a.name === 'hurt' && !a.done) { /* let it finish */ }
   else if (e.wind > 0) a.set('wind');
   else if (e.fired > 0) a.set('shoot');
-  else if (Math.abs(e.x - (e.wasX === undefined ? e.x : e.wasX)) > 0.01) a.set('march');
+  // carry: march and idle declare the same phase, so a soldier who stops for
+  // a frame at the end of his patrol and starts again does not restart his
+  // legs. Without it the cycle resets every time the chase clamps him at a
+  // bound, which on this level is most of every approach.
+  else if (e.walking) a.set('march', false, true);
   else a.set('idle');
-  e.wasX = e.x;
   a.advance(artDt);
 }
 
@@ -1151,7 +1235,8 @@ function drawEnemy(e) {
     // a white silhouette says THIS WAS REMOVED, and a rusty soldier has 2hp,
     // so most of the bullets that land on one do not remove it.
     const pose = e.anim.pose() + (flash ? 'Hit' : '');
-    Rusty.sheet.blit(ctx, Rusty.sheet.has(pose) ? pose : e.anim.pose(), e.dir, Math.round(e.x) + kx, Math.round(e.y));
+    Rusty.sheet.blit(ctx, Rusty.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
+                     Math.round(e.x) + kx, Math.round(e.y));
   } else if (e.kind === 'r') {
     const x = Math.round(e.x + kx), y = Math.round(e.y);
     ctx.fillStyle = '#b9b3c7';

@@ -87,16 +87,39 @@
 
 <script src="pose.js"></script>
 <script src="soldier.js"></script>
+<script src="rusty.js"></script>
 <script>
 (() => {
   'use strict';
-  const sheet = Soldier.sheet, F = Soldier.frame, BOX = Soldier.box, A = Soldier.anchor;
+  // Which character this page is showing. It was hardwired to the hero, so
+  // when the second character was drawn the one instrument that would have
+  // shown his key never turning and two of his six march frames being the
+  // same image simply did not point at him. Seven more characters follow;
+  // the page takes a name now.
+  //
+  //   soldier.html             the hero
+  //   soldier.html?who=rusty   the rusty soldier
+  const CAST = { soldier: typeof Soldier !== 'undefined' ? Soldier : null,
+                 rusty:   typeof Rusty   !== 'undefined' ? Rusty   : null };
+  const WHO = (location.search.match(/who=([a-z]+)/) || [])[1];
+  const CHAR = CAST[WHO] || CAST.soldier;
+  document.title = 'Toy Soldiers — ' + (CHAR === CAST.rusty ? 'the rusty soldier' : 'the tin soldier');
+  const h1 = document.querySelector('h1');
+  if (h1) h1.textContent = CHAR === CAST.rusty ? 'The rusty tin soldier' : 'The wind-up tin soldier';
+  const nav = document.createElement('p');
+  nav.style.cssText = 'margin:.2rem 0 1rem;font-size:.85rem;opacity:.75';
+  nav.innerHTML = Object.keys(CAST).filter(k => CAST[k])
+    .map(k => CAST[k] === CHAR ? '<b>' + k + '</b>' : '<a href="?who=' + k + '" style="color:inherit">' + k + '</a>')
+    .join(' · ');
+  if (h1) h1.insertAdjacentElement('afterend', nav);
+
+  const sheet = CHAR.sheet, F = CHAR.frame, BOX = CHAR.box, A = CHAR.anchor;
 
   const stage = document.getElementById('stage'), sx = stage.getContext('2d');
   const sheetC = document.getElementById('sheet'), hx = sheetC.getContext('2d');
   const readEl = document.getElementById('read');
 
-  const anim = new Pose.Anim(sheet, Soldier.clips, 'idle');
+  const anim = new Pose.Anim(sheet, CHAR.clips, 'idle');
   const S = { playing: true, speed: 1, facing: 1, zoom: 6, boxes: false };
 
   // ------------------------------------------------------------ the stage --
@@ -194,8 +217,8 @@
     // sixteen-frame cycle reads as two lines of eight rather than running
     // off the edge of the page. Eight to a line also puts the two halves of
     // a cycle one above the other, which is the comparison you want.
-    const rows = Soldier.clipList.map(c => {
-      const frames = Soldier.clips[c.key].frames;
+    const rows = CHAR.clipList.map(c => {
+      const frames = CHAR.clips[c.key].frames;
       return { c, frames, lines: Math.ceil(frames.length / PER_LINE) };
     });
     const widest = Math.min(PER_LINE, Math.max(...rows.map(r => r.frames.length)));
@@ -215,7 +238,7 @@
       hx.font = '11px system-ui, sans-serif';
       const ticks = g.frames.reduce((a, f) => a + f[1], 0);
       hx.fillText(`${g.frames.length} frames · ${ticks} ticks · ${(ticks / 60).toFixed(2)}s` +
-                  (Soldier.clips[g.c.key].loop ? ' · loops' : ''),
+                  (CHAR.clips[g.c.key].loop ? ' · loops' : ''),
                   PAD + 150, gy + 11);
       hx.fillStyle = '#394052';
       hx.fillRect(PAD, gy + 16, sheetC.width - PAD * 2, 1);
@@ -265,7 +288,7 @@
 
   // ---------------------------------------------------------------- the UI --
   const clipBar = document.getElementById('clips');
-  Soldier.clipList.forEach((c, i) => {
+  CHAR.clipList.forEach((c, i) => {
     const b = document.createElement('button');
     b.textContent = `${i + 1}. ${c.label}`;
     b.dataset.clip = c.key;
@@ -324,7 +347,7 @@
       // 1-9 then 0, minus, equals: twelve clips need twelve keys.
       const row = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6',
                    'Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
-      const c = Soldier.clipList[row.indexOf(e.code)];
+      const c = CHAR.clipList[row.indexOf(e.code)];
       if (c) pick(c.key);
     }
   });

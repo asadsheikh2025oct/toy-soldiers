@@ -157,6 +157,27 @@ will not survive seven levels and four more enemy types.*
 *Why second:* it needs the pose system to exist first, and phase 1 will have
 already told us which moments deserve frames.
 
+**The death seam, opened by round 1 and owed by this phase.** Bringing the
+rusty soldier's STANDING drawing onto the pose system left his dying one
+behind: `drawTipping`, `drawFallen`, `TIN` and the colour `Fx.key` sheds are
+still the ad-hoc palette, and the first review of this phase measured that the
+two palettes now share **not one colour** - and that the corpse is the
+*lighter* of the two (body luma 114.9 against the living 91.0, before round 2
+darkened the living one further). So on the frame a toy dies it is replaced by
+a brighter, differently-hued toy, and hit-stop holds that substitution still
+for three frames.
+
+This is not patched character by character, on purpose. The corpse drawings
+need the same treatment the standing drawing just got, and they should get it
+in the round that redraws the mouse and the jack, so all three deaths come out
+of one idiom. Patching the rusty soldier's corpse alone would be the second
+half of the seam rather than the end of it.
+
+It also carries PASS5's reservation forward: 52 of the topple's 155 pixels go
+pure white on every frozen frame, where the living toy's new baked hit frame
+is about 10%. The number to copy already exists; it is the old drawing that
+has not been brought to it.
+
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer
 with note-name notation, per-track bass/arp/melody/drums. That is a large head

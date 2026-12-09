@@ -83,13 +83,54 @@ function runRustyTests() {
   rec('march', 'the legs actually open and close across the cycle', widest - narrowest >= 3,
       `leg span runs ${narrowest}px to ${widest}px across the six frames (it was 10 to 10)`);
 
-  const frameDiffs = [];
-  for (let i = 1; i <= 6; i++) {
-    const a = pixelsOf('march' + i), b = pixelsOf('march' + (i % 6 + 1));
-    frameDiffs.push(differ(a, b));
+  // ALL PAIRS, not neighbours. The first version of this check compared
+  // (1,2) (2,3) ... (6,1) and reported "the smallest change between
+  // neighbouring frames is 36 pixels" while march3 and march6 were byte for
+  // byte the same image. A check written to catch "six frames and one
+  // drawing" has to look at every pair, or it is six frames and one drawing
+  // in a different place.
+  let worst = Infinity, worstPair = '';
+  for (let i = 1; i <= 6; i++) for (let j = i + 1; j <= 6; j++) {
+    const d = differ(pixelsOf('march' + i), pixelsOf('march' + j));
+    if (d < worst) { worst = d; worstPair = `march${i}/march${j}`; }
   }
-  rec('march', 'and no two frames of it are the same drawing', Math.min(...frameDiffs) > 12,
-      `the smallest change between neighbouring frames is ${Math.min(...frameDiffs)} pixels`);
+  rec('march', 'and no two frames of it are the same drawing, any pair', worst > 12,
+      `the closest pair anywhere in the cycle is ${worstPair} at ${worst} pixels`);
+
+  // Six frames with three outlines is a tone swap, not a walk. The outline
+  // is what survives being small and being seen out of the corner of an eye.
+  const shapes = new Set();
+  for (let i = 1; i <= 6; i++) {
+    const px = pixelsOf('march' + i);
+    let sig = '';
+    for (let y = 0; y < F.h; y++) {
+      let lo = -1, hi = -1;
+      for (let x = 0; x < F.w; x++) if (px[(y * F.w + x) * 4 + 3] > 8) { if (lo < 0) lo = x; hi = x; }
+      sig += `${lo},${hi};`;
+    }
+    shapes.add(sig);
+  }
+  rec('march', 'and the cycle has six silhouettes, not three', shapes.size === 6,
+      `${shapes.size} distinct outlines across the six frames (it was 3)`);
+
+  // A walk is a foot leaving the floor.
+  //
+  // Measured as the ink in the bottom row of the boots, NOT as the lowest
+  // drawn row: one foot is planted at every instant of a walk, so the lowest
+  // row is constant by definition and the first version of this check
+  // asserted something that can never be true. Two feet down fills that row
+  // twice over; one foot up halves it.
+  const floorRow = Rusty.anchor.y + 23;
+  const onFloor = [];
+  for (let i = 1; i <= 6; i++) {
+    const px = pixelsOf('march' + i);
+    let n = 0;
+    for (let x = 0; x < F.w; x++) if (px[(floorRow * F.w + x) * 4 + 3] > 8) n++;
+    onFloor.push(n);
+  }
+  rec('march', 'and a foot actually leaves the ground',
+      Math.max(...onFloor) - Math.min(...onFloor) >= 3,
+      `the bottom row carries ${Math.min(...onFloor)}-${Math.max(...onFloor)} pixels of boot across the cycle (it was 8-8)`);
 
   // ---------------------------------------------------------- the tell ---
   // The rifle has to MOVE through the wind-up, or there is nothing to read.
@@ -101,10 +142,65 @@ function runRustyTests() {
   rec('tell', 'the rifle is down at rest and level to fire', rest && ready && rest.y - ready.y >= 4,
       rest && ready ? `the muzzle sits ${rest.y - ready.y}px lower when he is standing about` : 'no muzzle mark');
 
-  const windY = ['wind1', 'wind2', 'wind3'].map(n => tipOf(n).y);
-  const rising = windY.every((y, i) => i === 0 || y <= windY[i - 1]) && windY[0] > windY[2];
+  // All seven frames, not the first three. The wind-up grew from three poses
+  // to seven and this check went on measuring the first three of them.
+  //
+  // It opens with a PLANT - he settles a row DOWN before the rifle starts
+  // coming up - so the muzzle is allowed to dip on frame one and only on
+  // frame one. After that it may never go back down: a telegraph that
+  // retreats is a telegraph the player reads as finished.
+  const windY = Array.from({ length: 7 }, (_, i) => tipOf('wind' + (i + 1)).y);
+  const afterPlant = windY.slice(1);
+  const rising = afterPlant.every((y, i) => i === 0 || y <= afterPlant[i - 1]) &&
+                 windY[0] >= rest.y && windY[6] <= ready.y;
   rec('tell', 'and it comes up through the wind-up, never back down', rising,
-      `muzzle rows ${rest.y} -> ${windY.join(' -> ')} -> ${ready.y}`);
+      `muzzle rows ${rest.y} -> ${windY.join(' -> ')} (aim sits at ${ready.y})`);
+
+  // The first third of the telegraph has to be worth something. Round 1's
+  // wind1 differed from standing about by 27 pixels, every one of them
+  // rifle, moved one row - no change in the key, the legs, the cap or the
+  // head, and an identical boot span. A third of the warning was a held
+  // frame with a rounding error on it, so the readable tell was 14 ticks,
+  // not 21. The plant is measured on the SILHOUETTE, because an outline
+  // change is what reads at the edge of the screen.
+  const outline = name => {
+    const px = pixelsOf(name);
+    let s = '';
+    for (let y = 0; y < F.h; y++) {
+      let lo = -1, hi = -1;
+      for (let x = 0; x < F.w; x++) if (px[(y * F.w + x) * 4 + 3] > 8) { if (lo < 0) lo = x; hi = x; }
+      s += `${lo},${hi};`;
+    }
+    return s;
+  };
+  const standRows = outline('stand').split(';'), w1Rows = outline('wind1').split(';');
+  const movedRows = standRows.filter((r, i) => r !== w1Rows[i]).length;
+  rec('tell', 'and its first frame changes his outline, not one line of rifle',
+      movedRows >= 6 && differ(pixelsOf('stand'), pixelsOf('wind1')) >= 40,
+      `${movedRows} rows of silhouette change and ${differ(pixelsOf('stand'), pixelsOf('wind1'))} pixels ` +
+      `between standing and the plant (it was 2 rows and 27 pixels, all of them barrel)`);
+
+  // The key is called the tell in this file's own header, in capitals. It
+  // had better move. Round 1's bow had two width states and the three wind
+  // poses sampled them so that wind1's key was byte-identical to stand's:
+  // about two pixels of rotation across the whole telegraph, on the last
+  // frame of three.
+  const brass = new Set(Object.values(Rusty.palette.brass));
+  const keyShape = name => {
+    const px = pixelsOf(name);
+    let s = '';
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 250) continue;
+      const hex = '#' + [px[i], px[i + 1], px[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      if (brass.has(hex)) s += (i / 4) + ',';
+    }
+    return s;
+  };
+  const windKeys = new Set(Array.from({ length: 7 }, (_, i) => keyShape('wind' + (i + 1))));
+  const marchKeys = new Set(Array.from({ length: 6 }, (_, i) => keyShape('march' + (i + 1))));
+  rec('tell', 'the key on his back actually turns', windKeys.size >= 4 && marchKeys.size >= 4,
+      `${windKeys.size} distinct bow shapes across the 7 wind frames and ${marchKeys.size} across the march ` +
+      `(round 1 had 2 and 2, and wind1's key was identical to standing)`);
 
   // The timer and the drawing are one number apart in two files. This is the
   // check that keeps them honest.
@@ -115,8 +211,14 @@ function runRustyTests() {
 
   // And it has to be long enough to be worth having. Twelve frames is about
   // the floor of human reaction; anything under it is decoration.
+  //
+  // Deliberately NOT stated as "px of running room at RUN", which is what
+  // this said before and is arithmetic that does not describe the mechanic:
+  // he re-aims at the player's centre at the instant of launch, so distance
+  // travelled during the wind is not distance gained. What the window buys
+  // is the chance to break line of sight or to shoot him first.
   rec('tell', 'and it is long enough to react to', clipTicks >= 18,
-      `${clipTicks} ticks - ${(clipTicks / 60 * 190).toFixed(0)}px of running room at RUN`);
+      `${clipTicks} ticks, ${(clipTicks / 60 * 1000).toFixed(0)}ms - against roughly 200ms of human reaction`);
 
   // --------------------------------------------------------- the muzzle --
   // Measured against the drawing, not against a number typed next to it.
@@ -204,24 +306,107 @@ function runRustyTests() {
       windFrames >= 18 && fireAtFrame > 0,
       `${windFrames} frames of wind-up, then a bullet at frame ${fireAtFrame}`);
 
-  // Being shot has to interrupt it. A telegraph you cannot punish is a
-  // telegraph with nothing on the other end of it.
+  // Being shot has to interrupt it, and "interrupt" has to mean the SHOT
+  // does not happen - not that a different picture plays while the timer
+  // runs on underneath.
+  //
+  // The first version of this check asserted `e.anim.name === 'hurt'` and
+  // printed "he wound on through being shot" when it failed. He did wind on
+  // through being shot: e.wind was 0.35 before the bullet and 0.35 after it,
+  // and he fired on the same tick either way. The check was reading the
+  // drawing and reporting it as the simulation, which is the exact fault
+  // phase 2 spent its last round removing from the other suite. It is the
+  // reason this shipped, so it is measured from the other end now: shoot him
+  // mid-tell with a real bullet and assert that NO bullet of his arrives.
+  const shootHimMidTell = interrupt => {
+    reset();
+    const t = enemies.find(x => x.kind === 't');
+    enemies.length = 0; enemies.push(t);
+    player.x = t.x - 90; player.y = t.y; player.vx = player.vy = 0; player.invuln = 999;
+    let windSeen = 0, hitAt = -1, windAtHit = -1;
+    for (let i = 0; i < 500; i++) {
+      const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
+      if (t.wind > 0) {
+        windSeen++;
+        if (interrupt && hitAt < 0 && windSeen === 4) {
+          windAtHit = t.wind;
+          bullets.push({ x: t.x + 1, y: t.y + t.h / 2 - 2, w: 4, h: 4,
+                         vx: 400, vy: 0, life: 1, dmg: 1 });
+          hitAt = i;
+        }
+      }
+      if (ebullets.length) return { fired: true, at: i, hitAt, windAtHit, wind: t.wind, hp: t.hp };
+    }
+    return { fired: false, at: -1, hitAt, windAtHit, hp: t.hp };
+  };
+  const clean = shootHimMidTell(false);
+  const shot = shootHimMidTell(true);
+  // He is allowed to wind up AGAIN once his cooldown has run - that is him
+  // being a threat, not the bug. What must not happen is the shot he was
+  // already winding arriving on schedule underneath the stagger. So the
+  // measure is frames from the hit to the next bullet of his: the wind had
+  // about 18 ticks left on it, and the cooldown a stagger costs him is a
+  // second or more.
+  const gap = shot.fired ? shot.at - shot.hitAt : 999;
+  rec('play', 'and shooting him mid-tell costs him the shot, not just the picture',
+      clean.fired && shot.hp < 2 && gap >= 55,
+      clean.fired
+        ? `the interrupted wind had ${Math.round(shot.windAtHit * 60)} ticks left; the next shot came ` +
+          `${gap === 999 ? 'not at all' : gap + ' frames'} after the hit, and he is down to ${shot.hp}hp`
+        : 'he never fired even when left alone - the probe is wrong, not the game');
+
+  // He has to face what he is shooting at. Twenty-one ticks is sixty-seven
+  // pixels and he is sixteen wide, so crossing him mid-tell is the obvious
+  // thing to do with a telegraph - and round 1 froze e.dir for the whole
+  // wind, so the flash appeared 8px off his BACK, the bullet crossed his own
+  // body, and he played a firing pose aimed the other way.
   reset();
-  const e2 = enemies.find(x => x.kind === 't');
-  enemies.length = 0; enemies.push(e2);
-  player.x = e2.x - 90; player.y = e2.y; player.invuln = 999;
-  let interrupted = false;
-  for (let i = 0; i < 400; i++) {
+  const e3 = enemies.find(x => x.kind === 't');
+  enemies.length = 0; enemies.push(e3);
+  player.x = e3.x - 90; player.y = e3.y; player.vx = player.vy = 0; player.invuln = 999;
+  let crossed = false, dirAtFire = 0, bulletVx = 0, muzzleDx = 0;
+  for (let i = 0; i < 500; i++) {
     const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
-    if (e2.wind > 0 && !interrupted) {
-      e2.hurt = 0.065; e2.hp--;            // a bullet lands mid-tell
-      const h2 = tick(1 / 60); draw(); afterDraw(1 / 60, h2);
-      interrupted = e2.anim.name === 'hurt';
+    if (e3.wind > 0 && !crossed) { player.x = e3.x + 90; crossed = true; }   // cross him mid-tell
+    if (ebullets.length) {
+      dirAtFire = e3.dir;
+      bulletVx = ebullets[0].vx;
+      muzzleDx = muzzleOf(e3).x - (e3.x + e3.w / 2);
       break;
     }
   }
-  rec('play', 'and a bullet mid-tell staggers him out of it', interrupted,
-      interrupted ? 'the hurt clip takes over from the wind-up' : 'he wound on through being shot');
+  rec('play', 'and he turns to face you if you cross him mid-tell',
+      crossed && dirAtFire > 0 && bulletVx > 0 && muzzleDx > 0,
+      `facing ${dirAtFire > 0 ? 'right' : 'left'}, bullet vx ${bulletVx.toFixed(0)}, ` +
+      `muzzle ${muzzleDx.toFixed(1)}px from his centre on the side he is shooting`);
+
+  // The picture must not change while the world is stopped. Round 1 chose
+  // the clip from a position delta measured inside draw(), and update() does
+  // not run during hit-stop - so e.x could not change, a marching soldier
+  // was classified as standing still, and his legs snapped shut for exactly
+  // the three frames the freeze exists to let you look at.
+  reset();
+  const walker = enemies.find(x => x.kind === 't');
+  player.x = walker.x - 150; player.y = walker.y; player.invuln = 999;
+  const posesWhileFrozen = [];
+  let before = null;
+  for (let i = 0; i < 300; i++) {
+    player.down = 1;                           // on camera, but he cannot see you
+    const held = tick(1 / 60);
+    draw();
+    if (!held && walker.anim.name === 'march' && before === null && i > 40) {
+      before = walker.anim.pose();
+      Fx.hold(0.05);                           // freeze the world, as a kill does
+    } else if (held) posesWhileFrozen.push(`${walker.anim.name}:${walker.anim.pose()}`);
+    afterDraw(1 / 60, held);
+    if (posesWhileFrozen.length >= 3) break;
+  }
+  player.down = 0;
+  const stillMarching = posesWhileFrozen.length === 3 &&
+                        posesWhileFrozen.every(p => p.startsWith('march'));
+  rec('play', 'and a freeze does not snap a marching soldier to standing',
+      stillMarching,
+      `was ${before}; across the frozen frames: ${posesWhileFrozen.join(' ') || 'never froze'}`);
 
   reset();
   state = wasState;
