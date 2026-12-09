@@ -891,6 +891,27 @@ function update(dt) {
   }
 
   // ---- bullets ----
+  // Where a bullet met a toy, and which way the sparks go. Both spark calls
+  // in this loop need this and the sealed one got it wrong twice over in
+  // round 5b: it passed `b.x, b.y` raw, so the spark landed in the air in
+  // front of the tin - measured at (1280, 234) against a hitbox starting at
+  // 1282 - and it passed three arguments to a four-argument function, so
+  // `ny` was undefined, `vy` was NaN, and `Fx.piece`'s `o.vy || 0` quietly
+  // turned every particle's vertical component into zero. It still DREW,
+  // which is why it looked right in a screenshot: a falsy default caught an
+  // undefined argument and the effect degraded instead of failing.
+  //
+  // `dir` is 1 when the bullet goes INTO the toy and -1 when it bounces off
+  // armour, which is the only difference between the two calls.
+  const impact = (b, e, dir) => {
+    const d = Math.hypot(b.vx, b.vy) || 1;
+    return {
+      x:  Math.max(e.x, Math.min(e.x + e.w, b.x + b.w / 2)),
+      y:  Math.max(e.y, Math.min(e.y + e.h, b.y + b.h / 2)),
+      nx: dir * b.vx / d,
+      ny: dir * b.vy / d,
+    };
+  };
   for (const b of bullets) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0) continue;
@@ -908,7 +929,7 @@ function update(dt) {
         // The bullet is NOT consumed, deliberately: being denied is the
         // message, and eating the shot as well would punish a reasonable
         // mistake twice.
-        if (hit(b, e)) Fx.spark(b.x, b.y, -Math.sign(b.vx) || 1);
+        if (hit(b, e)) { const s = impact(b, e, -1); Fx.spark(s.x, s.y, s.nx, s.ny); }
         continue;
       }
       if (hit(b, e)) {
@@ -946,10 +967,8 @@ function update(dt) {
         // On the tin, not in the air in front of it. b.x is the bullet's
         // LEFT EDGE and it steps 7.6px a frame, so the spark landed at
         // whatever sub-position the overlap test happened to catch.
-        const d = Math.hypot(b.vx, b.vy) || 1;
-        const hx = Math.max(e.x, Math.min(e.x + e.w, b.x + b.w / 2));
-        const hy = Math.max(e.y, Math.min(e.y + e.h, b.y + b.h / 2));
-        Fx.spark(hx, hy, b.vx / d, b.vy / d);
+        const s = impact(b, e, 1);
+        Fx.spark(s.x, s.y, s.nx, s.ny);
         // Three frames, graded: 2px, 1px, 1px. Six frames at a flat 2px
         // read as the toy having MOVED and then snapping back, which is two
         // events where there should be one. `ky` was a timer with a

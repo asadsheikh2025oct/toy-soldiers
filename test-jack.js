@@ -377,7 +377,14 @@ function runJackTests() {
   // trade, it is immunity.
   rec('armour', 'and it is killable once the head is out',
       hpAt.up !== undefined && hpAt.up < 3,
-      `hp fell to ${hpAt.up} while up, after ${arrivals.up || 0} bullets reached it`);
+      // `arrivals.up` is structurally 0 and saying so was confusing: the
+      // sample is taken BEFORE the tick, and an unsealed bullet is consumed
+      // inside it, so a bullet that lands is never seen in flight on the
+      // next pass. That is the same property that makes the sealed counts
+      // meaningful - a bullet still in the air the following tick is a
+      // bullet that bounced - so the asymmetry is the measurement working,
+      // not a gap. The damage is the evidence here.
+      `hp fell from 3 to ${hpAt.up} once the head was out`);
 
   // ------------------------------------------------------------ the muzzle --
   // Off the ART, recorded by the paint function as it paints the grin. The
@@ -499,6 +506,43 @@ function runJackTests() {
       `${corpseCols.size} colours across the fallen and tipping drawings, all of them in the ` +
       `living atlas` + (orphan.length ? `; orphans: ${orphan.slice(0, 8).join(' ')}` : '') +
       ` (before the repaint: 9 colours, 0 of them)`);
+
+  // --------------------------------------------------------------- the spark --
+  // The feedback added in round 5b, which shipped with two faults a
+  // screenshot could not show: it passed three arguments to a
+  // four-argument `Fx.spark`, so every particle left with a NaN vertical
+  // component that `o.vy || 0` silently flattened to zero, and it used the
+  // bullet's raw left edge, which put the spark in the air in front of the
+  // tin. Both were invisible because the effect still DREW.
+  //
+  // So this measures the two things a screenshot cannot: that the spark
+  // starts inside the toy's own box, and that its particles actually carry
+  // the vertical component of the bounce.
+  reset();
+  const j3 = enemies.find(e => e.kind === 's');
+  j3.state = 'judder'; j3.t = 0;
+  const seen = [];
+  const realSpark = Fx.spark;
+  Fx.spark = (x, y, nx, ny, ...rest) => { seen.push({ x, y, nx, ny }); return realSpark(x, y, nx, ny, ...rest); };
+  player.x = Math.max(j3.min, j3.x - 60);
+  player.y = j3.y + j3.h - player.h; player.vx = player.vy = 0;
+  player.invuln = 1e9; player.facing = 1;
+  for (let i = 0; i < 120 && !seen.length; i++) {
+    keys.fire = true; j3.state = 'judder'; j3.t = 0; j3.hp = 3;
+    const h = tick(1 / 60); draw(); afterDraw(1 / 60, h);
+  }
+  keys.fire = false;
+  Fx.spark = realSpark;
+  const s0 = seen[0];
+  const onTin = s0 && s0.x >= j3.x && s0.x <= j3.x + j3.w && s0.y >= j3.y && s0.y <= j3.y + j3.h;
+  const normOk = s0 && Number.isFinite(s0.nx) && Number.isFinite(s0.ny) &&
+                 Math.abs(Math.hypot(s0.nx, s0.ny) - 1) < 1e-6;
+  rec('spark', 'a shot stopped by the armour sparks ON the tin, with a real normal',
+      !!s0 && onTin && normOk,
+      s0 ? `spark at (${s0.x.toFixed(1)}, ${s0.y.toFixed(1)}) against a hitbox of ` +
+           `x ${j3.x}-${j3.x + j3.w}, y ${j3.y}-${j3.y + j3.h}; normal (${s0.nx}, ${s0.ny}), ` +
+           `length ${Math.hypot(s0.nx, s0.ny).toFixed(4)}`
+         : 'no spark was raised by a bullet hitting a sealed jack');
 
   // ---------------------------------------------------------------- the doc --
   // The parameter table in jack.js is MEASURED against Jack.poses, because

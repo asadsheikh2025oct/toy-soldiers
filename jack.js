@@ -142,9 +142,13 @@ const Jack = (() => {
   //   squash  0..2   the head flattened - launch, landing and being hit
   //   gape    0..2   the painted grin opening. The shot comes out of it.
   //   crank   0..1   the brass crank, ONE turn per unit - round(t*4)%4 of a
-  //                  four-entry table, which cannot alias. The soldier's
-  //                  key samples round(t*8)%4 and so turns twice per unit;
-  //                  this does not, and the two are easy to confuse.
+  //                  four-entry table, which cannot alias. The rusty
+  //                  soldier's key (rusty.js:256) and the mouse's
+  //                  (mouse.js:279) sample round(t*8)%4 and so turn TWICE
+  //                  per unit; this does not, and the two are easy to
+  //                  confuse. The hero has no such table at all - a round
+  //                  of this phase said "the soldier's key" about all three
+  //                  and meant none of them.
   //   hit    bool    the white frame of a bullet landing
   //
   // There is no PROFILE table here and that is on purpose. The mouse needed
