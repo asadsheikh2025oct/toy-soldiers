@@ -1830,9 +1830,17 @@ function drawFallen(kind, x, y, flash) {
     // the floor and is seen against the wall behind it; the bar had been
     // aimed at the surface it rests on.
     //
-    // `steel.body` is luma 95 - 31 clear of the wall and 38 clear of the
-    // floorboards, which is the point: it does not have to beat either
-    // background, only avoid vanishing into both.
+    // `steel.body` (#5c6578) is luma 100.5 - 36 clear of the wallpaper's
+    // 64.5 and 8 clear of the commonest floorboard tone at 103, which is
+    // the point: it does not have to beat either background, only avoid
+    // vanishing into both. The lamplit stretch of wall at luma 82-88 is
+    // the one it is thinnest against, and on the shelf at x 2362 only 5 of
+    // its 27 pixels separate. Designing that detail against the lamp
+    // rather than against the floor is phase 4's.
+    //
+    // (The 95 this comment carried for a round, and the 31 and 38 that
+    // followed from it, came from the round-6 review. I copied the number
+    // instead of measuring it, which is how it survived two rounds.)
     R2(12, 3, 5, 2, T.steel.body); R2(16, 2, 5, 2, T.steel.body);
     R2(20, 1, 5, 2, T.steel.body); R2(24, 1, 1, 1, T.steel.lit);
     R2(14, 5, 1, 9, T.rust.shade);                               // the shoulder

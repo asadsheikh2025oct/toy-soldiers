@@ -536,7 +536,9 @@ function runTests() {
   // #3c3c58, which leaves exactly the same 215 pixels on screen, takes
   // him to 29-36%. The jack is the thin one at 52% and that is worth
   // knowing - it is the character whose palette overlaps the wall on
-  // purpose, and it has four points of room.
+  // purpose, and at 51.85% against a 50% bar it has 1.85 points of room,
+  // not four. Whoever next touches `jack.js`s box tones should expect to
+  // hear from this check.
   const toLab = (r, g, b) => {
     const f = v => { v /= 255; v = v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; return v * 100; };
     const R = f(r), G = f(g), B = f(b);
@@ -643,10 +645,18 @@ function runTests() {
   }, 0);
   const posesOwned = Object.keys(CAST).reduce((n, who) =>
     n + Object.keys(CAST[who].poses).filter(p => !/Hit$/.test(p)).length, 0);
+  // AND THE POSE NUMBERS HAVE TO MATCH, which the first version printed
+  // and did not assert. A pose that belongs to no clip at all is reachable
+  // from nothing, so the clip-coverage clause above has nothing to say
+  // about it - the showcase would lay out 158 of 159 and every check would
+  // be green. Printing a number next to a claim it does not test is how
+  // the last two of these got through.
+  const orphanPoses = posesOwned - posesShown;
   rec('showcase', 'every clip a character owns is on the list the showcase draws',
-      listGaps.length === 0,
+      listGaps.length === 0 && posesShown === posesOwned,
       `${posesShown} poses reachable through clipList across ${Object.keys(CAST).length} characters, ` +
-      `${posesOwned} owned` + (listGaps.length ? ` — MISSING: ${listGaps.join(', ')}` : ''));
+      `${posesOwned} owned` + (listGaps.length ? ` — MISSING: ${listGaps.join(', ')}` : '') +
+      (orphanPoses ? ` — ${orphanPoses} pose(s) belong to no clip and the showcase cannot draw them` : ''));
 
   // ------------------------------------------------------------ the cheer --
   // It was built, passed everything, and could not be SEEN: the clear
@@ -696,6 +706,63 @@ function runTests() {
       `clip '${art.anim.name}'; ${his} pixels are his alone (the same frame with him moved ` +
       `140px differs there), and his brightest is luma ${brightest.toFixed(0)} — under the ` +
       `0.60 panel he could not exceed 92, under the 0.78 the round shipped, 51`);
+
+  // AND THERE IS ONLY ONE OF HIM. `draw()` translates the world by
+  // `Fx.offset()`; the blit above does not, so without the offset the
+  // panel's copy of him lands 3px from the world's and the clear screen
+  // shows two heroes. `state` never returns to 'play' and `Fx.update`
+  // stops with it, so the offset freezes there rather than settling - it
+  // is permanent, not a flicker.
+  //
+  // This was fixed in 6b and nothing checked it: `runTests()` was 74/74
+  // with the fix reverted, four lines from the check written to close the
+  // first half of the same bug. Which is the exact standard the comment
+  // above sets, missed in the act of setting it.
+  //
+  // His ROW SPAN is the statistic. One hero spans 35 rows wherever the
+  // shake puts him; two heroes 3px apart span 38.
+  //
+  // MEASURED BY MOVING HIM, not by brightness - and the first version of
+  // this check got that wrong and was vacuous because of it. It took rows
+  // whose luma cleared 120, and the duplicate is the DIM copy: the world's
+  // hero under a 0.60 panel cannot exceed 92, so the threshold saw only
+  // the bright blit and reported 35 rows whether or not the second copy
+  // was there. It passed with the fix reverted. That is the same mistake
+  // as the column band and the 40x40 patch, a third time in one round:
+  // an instrument pointed at a region rather than at the thing.
+  //
+  // The move-140 trick does not care how bright a copy is. Both copies are
+  // his, so both move, so both show up in the difference.
+  const spanOf = () => {
+    const bx3 = Math.max(0, Math.min(W - 72, Math.round(player.x - cam.x) - 16));
+    const here = ctx.getImageData(bx3, 0, 72, H).data;
+    const was = player.x;
+    player.x = was + 140;
+    draw(); afterDraw(0, true);
+    const gone = ctx.getImageData(bx3, 0, 72, H).data;
+    player.x = was;
+    draw(); afterDraw(0, true);
+    let top = -1, bot = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < 72; x++) {
+      const i = (y * 72 + x) * 4;
+      if (Math.abs(luma(here, i) - luma(gone, i)) < 12) continue;
+      if (top < 0) top = y;
+      bot = y;
+    }
+    return bot - top + 1;
+  };
+  draw(); afterDraw(0, true);
+  const calmRows = spanOf();
+  Fx.shake(2.5, 0.40, 0, 1);
+  if (Fx.update) Fx.update(1 / 60);
+  draw(); afterDraw(0, true);
+  const shookRows = spanOf();
+  const shookBy = Fx.offset();
+  rec('cheer', 'and a shake frozen at the goal does not leave two of him on the screen',
+      shookRows === calmRows,
+      `he spans ${calmRows} rows with no shake and ${shookRows} with one frozen at ` +
+      `(${shookBy.x}, ${shookBy.y}) — a second copy 3px off the first adds those 3 rows`);
+  reset();
 
   reset(); clear();
   Sfx.muted = wasMuted;

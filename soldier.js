@@ -1028,21 +1028,24 @@ const Soldier = (() => {
   // x 35, where every other pose in the file holds it - and at that angle
   // the barrel rose behind his shoulder and read as a flagpole strapped to
   // his back rather than as a rifle he was holding up. The grip comes IN
-  // to x 28-31 across the hop and the angle comes DOWN to roughly level,
-  // so the barrel clears the top of his shako and lies along the sky: a
+  // to x 25-33 across the hop and the angle comes DOWN to roughly level,
+  // so the barrel rides at the height of his shako rather than behind his
+  // shoulder: a horizontal bar above a small figure is the one shape that
+  // cannot be read as anything but a thing being held up.
   //
-  // The first build of this claimed that last part and did not do it: in
-  // all three lifted frames the barrel's top pixel was 2 to 5 rows BELOW
-  // the cap's crown, so it lay across his head rather than above it, and
-  // the receiver sat over his eyes. He showed 20, 34 and 45 face pixels
-  // against the 65 he shows idle - under a third in the worst frame, on
-  // the one screen where the player has nothing to do but look at him.
-  // He is the only character in the cast with a face. Five rows up buys
-  // it back (44, 47, 47) and costs the hop nothing, because the arm had
-  // the reach already; past six rows nothing further is recovered.
-  // horizontal bar above a small figure is the one shape that cannot be
-  // read as anything but a thing being held up. Probed against six
-  // candidates in the running build rather than reasoned about, because
+  // (Two rounds got the altitude claim wrong before this wording. "Clears
+  // the top of his shako" was false: in the lifted frames the barrel's top
+  // pixel is 1 to 2 rows below the crown and below the plume in all five.
+  // What it did cost was his FACE - the receiver sat over his eyes and he
+  // showed 20, 34 and 45 face pixels against the 65 he shows idle, on the
+  // one screen where the player has nothing to do but look at him. He is
+  // the only character in the cast with a face. The grips below are the
+  // reach-valid positions that give the most of it back: 48, 44, 46, 46,
+  // 34. Raising the barrel the further two rows that would make the
+  // original sentence true is phase 4's business.)
+  //
+  // Probed against six candidates in the running build rather than
+  // reasoned about, because
   // the gun's x, y and angle interact with the torso's lean and I had the
   // relationship backwards.
   //

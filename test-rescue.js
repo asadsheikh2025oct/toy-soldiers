@@ -112,8 +112,15 @@ function runRescueTests() {
   // down past the head across seven rows. So what is counted is how many
   // distinct ROWS the ear-only pixels occupy on each side - vertical
   // reach, which is what makes an ear an ear at sixteen pixels wide - and
-  // the bar is four, comfortably under the shipped seven and comfortably
-  // over the broken two.
+  // the bar is four: the thinnest shipped pose is FIVE rows a side
+  // (`wind5`, `wind6`, `rise1`), so there is one row of margin, not three.
+  // The broken drawing has two.
+  //
+  // "Rows of ear-only silhouette" is not "rows below the head" - no pose
+  // puts an ear pixel below the head's bottom row. The flopped ones reach
+  // it exactly and the half-raised ones stop short. What is counted is
+  // vertical extent beside the head, which is where an ear at this size
+  // actually lives.
   const earRows = [];
   for (const name of ['slump1', 'wind1', 'wind4', 'rise1', 'rise3', 'idle1']) {
     const spec = Rescue.poses[name];
@@ -146,18 +153,27 @@ function runRescueTests() {
   const armPx = addedBy(bakeOf(salSpec), bakeOf(Object.assign({}, salSpec, { arm: 0 })));
   const head = Rescue.headOf(salSpec);
   const refBake = bakeOf(Object.assign({}, salSpec, { arm: 0 }));
-  // (a) the gesture has to happen at the head, not merely somewhere
-  const high = armPx.filter(([, y]) => y <= head.cy + head.r);
+  // (a) AT THE BROW, not merely above the head's bottom row. The first
+  //     version of this clause asked for 8 arm pixels anywhere at or above
+  //     `cy + r`, and the RAISED ELBOW alone supplies 16 of those - so the
+  //     paw could be buried inside the head and the clause still passed.
+  //     It was written to ask about the paw and could not tell the two
+  //     apart. The brow band is the rows the paw is supposed to reach,
+  //     and it separates every wrong drawing from the right one: shipped
+  //     9, paw one column in 6, paw inside the head 3, the round-6
+  //     drawing 3.
+  const high = armPx.filter(([, y]) => y >= head.cy - head.r && y < head.cy);
   // (b) and it has to TOUCH: an arm pixel orthogonally against a head
   //     pixel of the reference, while not being one itself
   const touching = armPx.filter(([x, y]) =>
     y >= head.cy - head.r && y <= head.cy + head.r &&
     [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => solid(refBake, x + dx, y + dy)));
-  rec('salute', 'the raised paw is outside the head, at the head, and touching it',
-      high.length >= 8 && touching.length >= 1,
-      `${armPx.length} arm pixels the resting arm does not draw; ${high.length} of them at or ` +
-      `above the head's bottom row (${head.cy + head.r}), ${touching.length} touching the head's ` +
-      `own edge — a paw three pixels clear scores 0 touching, a paw inside the head scores 4 high`);
+  rec('salute', 'the raised paw is outside the head, at the brow, and touching it',
+      high.length >= 6 && touching.length >= 1,
+      `${armPx.length} arm pixels the resting arm does not draw; ${high.length} of them in the ` +
+      `brow band (rows ${head.cy - head.r}-${head.cy - 1}), ${touching.length} touching the head's ` +
+      `own edge — a paw three columns clear scores 0 touching, a paw inside the head scores 3 ` +
+      `at the brow against the 9 a shipped salute puts there`);
 
   // AND THE APEX HAS TO BE THE BIGGEST FRAME IN THE CLIP. This is what the
   // shipped version got backwards and it is the property that actually
@@ -171,8 +187,18 @@ function runRescueTests() {
   const held = Rescue.clips.salute.frames.reduce((a, f) => (f[1] > a[1] ? f : a));
   const heldSize = armSizes.find(r => r.n === held[0]).px;
   const biggest = armSizes.reduce((a, r) => (r.px > a.px ? r : a));
+  // The reviewer's objection to `===` here was that equality on a maximum
+  // passes on a TIE - a drawing whose salute frames are all 30 ties at the
+  // top while saying nothing. True, and I first answered it by demanding
+  // the held frame be the unique maximum, which promptly failed the
+  // SHIPPED build: `sal3` and `sal4` are the same arm with the key a
+  // quarter turn on, so they tie at 38 and should.
+  //
+  // The tie that mattered is covered by the brow-band clause above, which
+  // is what makes the all-30 drawing red. This one asks what it says:
+  // nothing in the clip is bigger than the frame the clip holds.
   rec('salute', 'and the frame it holds longest is the one with the most of it on screen',
-      heldSize === biggest.px,
+      heldSize >= biggest.px,
       armSizes.map(r => `${r.n} ${r.px}px`).join(', ') + `; held longest is ${held[0]} ` +
       `(${held[1]} ticks, ${heldSize}px), largest is ${biggest.n} (${biggest.px}px)`);
 
@@ -270,6 +296,15 @@ function runRescueTests() {
   // fires, and for four ticks the screen does not change. A chain that
   // hands over to a drawing identical to the one it was already showing has
   // not started.
+  //
+  // BOUNDARY-ONLY, by design, and worth saying so because the pair this
+  // does not look at is easy to mistake for the same fault. `slump1` and
+  // `wind4` ARE pixel-identical: the key runs 0.25, 0.5, 0.75, 0, so the
+  // fourth frame is a completed revolution and the toy is briefly back
+  // where it started, mid-clip, with the frames either side of it
+  // different. That is a turning key, not a frozen one. The fault this
+  // catches is an identical drawing at the instant the player expects an
+  // answer, which is a different thing in the same shape.
   const handovers = [];
   for (const from of Object.keys(Rescue.clips)) {
     const c = Rescue.clips[from];

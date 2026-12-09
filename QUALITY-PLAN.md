@@ -423,6 +423,36 @@ measures what the rifle takes rather than how much face is left, which
 promptly told me `land1` and `collapse1` lose as much inside one-shot clips.
 Those are printed, not silently exempted, and they are phase 4's business.
 
+**Round 6c: three one-line gaps, and a third vacuous check.** The sixth
+review verified 6b by writing the mutations itself and lifted the hold on
+all six items - then raised three new ones, each of which is the same
+failure in a different place: a check that prints a number it does not
+assert.
+
+The salute's "at the head" clause asked for 8 arm pixels at or above the
+head's bottom row, and the raised ELBOW supplies 16 of those on its own - so
+the paw could be buried inside the head and the clause still passed. The
+reviewer found it by running a mutation I had described imprecisely: I
+reverted the paw AND the elbow together and called it "the exact round-6
+drawing", which it was, but the paw alone with 6b's elbow left in survived
+everything. It counts arm pixels in the brow band now - shipped 9, paw one
+column in 6, paw inside the head 3 - and all four bad drawings die. The
+showcase check printed "159 of 159 owned" and asserted only the clip
+coverage, so a pose belonging to no clip at all would have been invisible to
+it; it asserts the number it prints.
+
+And the shake guard I wrote for the third item was vacuous on the first
+attempt, for the third time in two rounds: it took rows whose luma cleared
+120, and the duplicate hero is the DIM copy under the panel, which cannot
+exceed 92. It passed with the fix reverted. Measuring by moving him instead
+of by brightness - the trick the check four lines above it already used -
+makes it red at 41 rows against 38.
+
+Nine comment corrections, two of them numbers I copied from a review instead
+of measuring: `steel.body` is luma 100.5, not 95, and the separations that
+followed from it were wrong in both directions. The jack has 1.85 points of
+room on the legibility check, not four.
+
 **Still owed by phase 3**: nothing. Five characters are on the pose system,
 all three corpses are on their own palettes, and a corpse that vanishes into
 the wall is now a red check rather than a paragraph.
