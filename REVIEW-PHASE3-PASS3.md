@@ -637,3 +637,106 @@ has no pose system. It stops holding on the first commit of round 4 that gives
 the jack a clip named `shoot`, and it will fail the way phase 2's muzzle bugs
 failed: silently, in the drawing, with every check green. Item 2 of §7 should be
 the first thing round 4 reads.
+
+---
+
+## 9. Verification of `ca4c01b` — round 3b
+
+Appended 9 December 2026. This verifies only the one item §8 held round 3 on,
+plus R3 and R4, which 3b took as well. Nothing else was re-reviewed.
+
+### The comment block (§2.2, R1, R2) — **CLOSED**
+
+The superseded paragraph is gone, and gone properly: `grep` over `game.js` finds
+"between you and him", "drop off the ledge" and "every distance inside his range"
+**nowhere in the file**, and "67 pixels of running room" exactly once — inside
+the sentence that names all three wrong versions as history. Opening the block
+with its own errata is a better answer than the one §8 asked for, because it
+makes the three phrases unquotable as current claims rather than merely absent.
+The diff also shows why round 3 failed here: the patch *inserted* the correction
+after the false claim instead of replacing it. That is worth keeping on the
+record — it was an editing fault, not a judgement fault.
+
+3b also caught a fourth wrong number in the same block that neither PASS2 nor I
+flagged: it said the wind clip was "3 poses, 7 ticks each". `Rusty.clips.wind` is
+seven frames at three ticks. Same 21, stated backwards, through three rounds and
+three reviews.
+
+### R3, the parameter table — **CLOSED**, all nine lines
+
+Measured from `Rusty.poses` over the 21 living poses, independently:
+
+```
+  documented      measured        documented      measured
+  step   -3..3    -3..3           key     0..1     0..1
+  bob    -1..1    -1..1           kick    1..2     1..2  (set on 2 poses)
+  lean   -1..3    -1..3           tilt   -2..1    -2..1  (set on 2 poses)
+  lift    0..3     0..3           aim     0..1     0..1
+  flift   0..3     0..3
+```
+
+Every line agrees, including the three the commit says it got wrong from memory
+before measuring. That the hand-written correction to a stale-numbers finding was
+itself wrong in three further places is the strongest argument in this phase for
+deriving documentation from the data, and the comment says so.
+
+### R4 — **CLOSED**
+
+`marchKeys.size >= 4` restored. The measured value is 4, so the check now has no
+slack: losing one bow drawing fails it. **20 + 37 + 69 + 36 = 162/162, three
+times on a cold page.**
+
+### The two measurements we disagreed on
+
+**The 195 px held-fire case: the file's number is right and mine was the
+artefact.** The whole difference is `e.cool` at the start of the trial. I forced
+it to 0, so the player arrives on the exact tick his cooldown expires:
+
+```
+  e.cool at the start of the trial      his shots away at 195px
+    0     (he winds on tick 3)                  1
+    0.1   (6 ticks of head start)               0
+    0.2 / 0.3 / 0.4 / 0.5                       0
+    1.0 / 2.0  (his spawn value is 1+rand)      0
+```
+
+At 60, 100 and 150 px it is zero either way. So "he dies without getting a single
+shot away in all four cases" is true of every encounter the game can actually
+produce — an enemy spawns with `cool: 1 + Math.random()` and that timer only
+reaches zero while the player can already see and shoot him. My 195 px figure
+described a one-tenth-of-a-second coincidence at maximum range and should not be
+in the file. Carry yours.
+
+**The reaction table: keep the approximations.** Re-swept at 1 px granularity I
+get 177 / 130 / 83 against your ~175 / ~135 / ~80, so we agree on two rows and
+sit 5 px apart on the six-tick one. The file's own reason for writing them loosely
+is the correct one, and there is a mechanism behind it: the bullet moves 7.83 px
+a tick, so the denial boundary is quantised in ~8 px steps before the muzzle
+offset is taken into account, and 5 px is less than one step of flight. A precise
+number there would be precision the measurement does not have. If you ever want a
+single centre for that row, mine came out at 130 twice — but I would not spend an
+edit on it.
+
+### What you left alone
+
+Both right. The 21-tick `WIND` should not be re-tuned before the mechanic is
+settled — that is the commit's own argument from round 3 and it still holds — and
+shoot-through-cover is a difficulty change with three defensible answers already
+written into `QUALITY-PLAN`. Neither belongs to phase 3.
+
+### Is the rusty soldier closed?
+
+**Yes. Round 3 signs off, and round 4 should be the mouse and the jack.**
+
+The single must-change item in §8 is closed, and closed better than the one line
+it asked for. Nothing in §7 above item 3 is open: item 1 is this section, item 4
+is R3, item 5 is R4. What remains on him is items 6–14 — a check that measures
+mean luma, a cull that does not reset one flag, a one-frame flash residue, a
+stale pose list, a blit convention and a phase-7 cull — none of which is visible
+to a player and none of which is worth a round when the mouse, the jack and the
+rescue toy still have no palette, no pose table, no clips and no checks.
+
+Item 2 of §7 is the one thing to carry forward rather than file: `fireAt` mutates
+`e.anim` behind `e.anim && e.anim.clips.shoot`, and that guard stops holding on
+the first commit of round 4 that gives the jack a clip named `shoot`. It should be
+the first thing that round reads.
