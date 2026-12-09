@@ -448,6 +448,98 @@ function runTests() {
       (stuck.length ? 'STUCK - ' + stuck.join(' | ') + ' ;; ' : '') +
       `${kinds.length} animated kinds - ${fine.join(' | ')}`);
 
+  // --------------------------------------------------------------- the seam --
+  // THE CORPSE IS PART OF THE CHARACTER. Round 4 put the mouse's dead
+  // drawing onto its living palette and round 5 did the jack's, and both
+  // times the fault was found by opening a screenshot rather than by a
+  // check - because every palette check in this project reads a baked atlas
+  // and the fallen and tipping drawings are `fillRect` in game.js.
+  //
+  // So it lives here, over every kind at once, rather than three times in
+  // three character suites. A character added later is covered the day it
+  // gets a corpse, which is the point: the mouse and the jack each had to
+  // be caught by eye first, and the rusty soldier is still waiting.
+  //
+  // Read off the real canvas, because the question is what the player sees.
+  // `ctx` is a const in game.js, so this borrows the real one under an
+  // identity transform; the live frame repaints over it on the next tick.
+  const SHEETS = { t: Rusty, r: Mouse, s: Jack };
+  const NAMES = { t: 'rusty soldier', r: 'wind-up mouse', s: 'jack-in-the-box' };
+  const hex = (px, i) =>
+    '#' + [px[i], px[i + 1], px[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+  const seamRows = [];
+  for (const kind of ['t', 'r', 's']) {
+    const sh = SHEETS[kind].sheet;
+    const fw = sh.frame.w, fh = sh.frame.h;
+    const scratch = Pose.canvas(fw, fh), sx = scratch.getContext('2d');
+    const living = new Set();
+    for (const name of sh.names) {
+      // The hit twins are the same drawing flashed white; their extra tones
+      // are not part of the character's palette and would let a corpse pass
+      // on a colour the living toy only ever wears for four frames.
+      if (/Hit$/.test(name)) continue;
+      sx.clearRect(0, 0, fw, fh);
+      sx.drawImage(sh.canvas, sh.index[name] * fw, 0, fw, fh, 0, 0, fw, fh);
+      const px = sx.getImageData(0, 0, fw, fh).data;
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] >= 250) living.add(hex(px, i));
+    }
+    const dead = new Set();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, 90, 48);
+    drawFallen(kind, 4, 24, false);
+    drawTipping(kind, 48, 20, false);
+    const dpx = ctx.getImageData(0, 0, 90, 48).data;
+    ctx.restore();
+    for (let i = 0; i < dpx.length; i += 4) if (dpx[i + 3] >= 250) dead.add(hex(dpx, i));
+    const orphan = [...dead].filter(c => !living.has(c));
+    seamRows.push({ kind, dead: dead.size, orphan });
+  }
+  // ---- and whether you can SEE it once it is down --------------------
+  // NOT CHECKED, DELIBERATELY, and this is the record of why - the whole
+  // attempt is in the round 6 commit message if anyone wants it back.
+  //
+  // The question is real: `drawFallen`s own comment says a toy that dies
+  // by becoming invisible is the fault this phase exists to fix. I built
+  // the instrument for it three times and it disagreed with a screenshot
+  // every time, differently.
+  //
+  // 1. By LUMA, because this project separates by value not hue. It
+  //    called the mouse the worst corpse in the game - 6 luma off the
+  //    commonest floor tone - and the mouse is the most legible of the
+  //    three, a cool lavender mass on warm wood. Value-not-hue is a rule
+  //    about which separations SURVIVE, not a claim that hue counts for
+  //    nothing when it is really there.
+  // 2. By CIE76 in Lab, which fixed that, against "the floor" sampled as
+  //    the bottom rows of the opening frame. It reported the rusty
+  //    soldier’s FACE as camouflage. He does not die on the floor: at his
+  //    spawn he goes down against the blue-grey wall, where a cream face
+  //    is the loudest thing on screen.
+  // 3. Against the real pixels ringing each corpse where it actually
+  //    falls, which is the right model. All three failed - and all three
+  //    failed on the same fact, that every toy in this level dies against
+  //    the same blue-grey wallpaper and every toy has a cool grey in it.
+  //    The jack’s worst tone is `box.light`, which `jack.js:83-86`
+  //    documents as overlapping the wallpaper ON PURPOSE.
+  //
+  // Three instruments, three verdicts, and the screenshots say all three
+  // corpses read. What the third version is missing is a model of why
+  // they read: mass, the dark eye, the cap, the face - shape, not tone.
+  // A check that needs its bar tuned until the art passes is not
+  // measuring the art, and shipping it red would cost the suite the one
+  // thing it is for. The honest state is a known gap with its evidence
+  // written down, and whoever next finds a corpse that vanishes has this
+  // to start from.
+
+  const broken = seamRows.filter(r => r.orphan.length);
+  rec('seam', 'every toy keeps its own colours when it dies',
+      seamRows.every(r => r.dead > 0) && !broken.length,
+      seamRows.map(r => `${NAMES[r.kind]} ${r.dead - r.orphan.length}/${r.dead}`).join(', ') +
+      (broken.length
+        ? ` — ${NAMES[broken[0].kind]} dies into colours its living atlas does not contain: ` +
+          broken[0].orphan.slice(0, 8).join(' ')
+        : ''));
+
   reset(); clear();
   Sfx.muted = wasMuted;
   const pass = out.filter(o => o.pass).length;

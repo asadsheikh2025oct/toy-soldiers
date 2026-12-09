@@ -1009,6 +1009,58 @@ const Soldier = (() => {
   // One tick a frame over sixteen frames: the same sixteen-tick cycle the
   // eight-frame run had, sampled twice as finely.
   const cycle = a => Array.from({ length: RUN_N }, (_, i) => [a + (i + 1), 1]);
+  // --- the cheer --------------------------------------------------------
+  // The last thing phase 3 owed, and the only clip in the game the player
+  // does not drive. The level used to end with a dark panel and three lines
+  // of statistics dropped over a hero standing in his idle, breathing - so
+  // the toy you had steered for two minutes had no opinion about having
+  // finished.
+  //
+  // It is a HOP, repeated, not a one-shot pose. A single raised rifle held
+  // still is a victory screen; a toy bouncing on the spot is a wind-up toy
+  // that is pleased. The rifle goes up because that is the one long line on
+  // the character and it is the only gesture that reads at this size from
+  // across the room - the plume and the cap follow it a frame late, which
+  // is what keeps the whole thing from moving as one rigid block.
+  //
+  // It is lifted OVER HIS HEAD and held across, not thrust up vertically.
+  // The first version pointed it at 78 to 88 degrees from a grip out at
+  // x 35, where every other pose in the file holds it - and at that angle
+  // the barrel rose behind his shoulder and read as a flagpole strapped to
+  // his back rather than as a rifle he was holding up. The grip comes IN
+  // to x 24-31 across the hop and the angle comes DOWN to roughly level,
+  // so the barrel clears the top of his shako and lies along the sky: a
+  // horizontal bar above a small figure is the one shape that cannot be
+  // read as anything but a thing being held up. Probed against six
+  // candidates in the running build rather than reasoned about, because
+  // the gun's x, y and angle interact with the torso's lean and I had the
+  // relationship backwards.
+  //
+  // The key turns through a full revolution across the five frames. He is
+  // the only character in the cast whose key is normally driven by the
+  // player's own winding, so letting it run on its own here is the clearest
+  // way of saying the running is over.
+  poses.cheer1 = rig({ squash: 5, tors: 10, lean: -2, key: 0, plumeX: -3, capY: 1,
+                       gun: { x: 31, y: 25, ang: 38 },
+                       legF: { fx: 1, lift: 0 }, legB: { fx: -1, lift: 0 },
+                       front: { hx: -2, hy: -3 }, back: { hx: -4, hy: -1 } });
+  poses.cheer2 = rig({ squash: -4, tors: 14, lean: 1, key: 0.25, plumeX: 5, capY: 0,
+                       gun: { x: 28, y: 16, ang: 16 },
+                       legF: { fx: 2, lift: 5 }, legB: { fx: -2, lift: 4 },
+                       front: { hx: -1, hy: -7 }, back: { hx: -3, hy: -5 } });
+  poses.cheer3 = rig({ squash: -6, tors: 15, lean: 0, key: 0.5, plumeX: 7, capY: 0,
+                       gun: { x: 28, y: 11, ang: 2 },
+                       legF: { fx: 3, lift: 7 }, legB: { fx: -3, lift: 7 },
+                       front: { hx: -1, hy: -9 }, back: { hx: -3, hy: -7 } });
+  poses.cheer4 = rig({ squash: -3, tors: 14, lean: 0, key: 0.75, plumeX: 4, capY: 0,
+                       gun: { x: 28, y: 13, ang: 6 },
+                       legF: { fx: 2, lift: 4 }, legB: { fx: -2, lift: 5 },
+                       front: { hx: -1, hy: -8 }, back: { hx: -3, hy: -6 } });
+  poses.cheer5 = rig({ squash: 4, tors: 11, lean: -1, key: 0, plumeX: -4, capY: 2,
+                       gun: { x: 30, y: 21, ang: 24 },
+                       legF: { fx: 1, lift: 0 }, legB: { fx: -1, lift: 0 },
+                       front: { hx: -2, hy: -4 }, back: { hx: -4, hy: -2 } });
+
   const clips = {
     // Sixteen frames at six ticks each: 96 ticks, within a tick of the 97
     // the eight-frame idle took, so the breath is the same length and twice
@@ -1038,6 +1090,12 @@ const Soldier = (() => {
     rest:     { loop: false, next: 'idle', frames: [['lift2', 2], ['lift1', 2]] },
     shoot:    { loop: true,  frames: [['aim', 2], ['recoil1', 3], ['recoil2', 3], ['aim', 3]] },
     hurt:     { loop: false, next: 'rest', frames: [['hurt1', 5], ['hurt2', 6], ['hurt3', 6]] },
+    // Loops, so he keeps hopping for as long as the clear screen is up. A
+    // cheer that plays once and settles back into the idle would put him
+    // back to breathing under the statistics, which is where he was before
+    // this clip existed.
+    cheer:    { loop: true,  frames: [['cheer1', 5], ['cheer2', 4], ['cheer3', 6],
+                                      ['cheer4', 5], ['cheer5', 7]] },
     collapse: { loop: false, frames: [['collapse1', 6], ['collapse2', 7], ['collapse3', 5],
                                       ['collapse4', 9], ['collapse5', 600]] },
   };

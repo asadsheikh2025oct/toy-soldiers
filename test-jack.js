@@ -129,15 +129,59 @@ function runJackTests() {
   player.x = Math.max(js.min, js.x - 70);
   player.y = js.y + js.h - player.h;
   player.vx = player.vy = 0; player.invuln = 1e9; player.facing = 1;
-  const sealedPoses = new Set(), seenByClip = {};
-  for (let i = 0; i < 1500; i++) {
-    keys.fire = true;
-    const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
-    (seenByClip[js.anim.name] = seenByClip[js.anim.name] || new Set()).add(js.anim.pose());
-    if (js.state === 'hide' || js.state === 'judder') sealedPoses.add(js.anim.pose());
+  const sealedPoses = new Set(), seenByClip = {}, sealedClips = new Set();
+  // PHASE COVERAGE RATHER THAN DURATION, which is the fifth review's answer
+  // to "is 1500 ticks adversarial enough". It is not, and more of it does
+  // not help: the player's cooldown is 9 ticks against a jack cycle near
+  // 300, so which hit phases a run visits is an accident of two periods
+  // beating against each other. Five runs with the player's cooldown
+  // pre-loaded to 0, 2, 4, 6 and 8 sample every relationship between the
+  // firing cadence and the state boundaries, deterministically, for a
+  // fraction of what one long run costs.
+  for (const offset of [0, 2, 4, 6, 8]) {
+    player.cool = offset / 60;
+    for (let i = 0; i < 300; i++) {
+      keys.fire = true;
+      const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
+      (seenByClip[js.anim.name] = seenByClip[js.anim.name] || new Set()).add(js.anim.pose());
+      if (js.state === 'hide' || js.state === 'judder') {
+        sealedPoses.add(js.anim.pose());
+        sealedClips.add(js.anim.name);
+      }
+    }
   }
   keys.fire = false;
   Sfx.muted = wasMuted0;
+
+  // AND THE INVARIANT IS LIFTED FROM FRAMES TO CLIPS, which is strictly
+  // stronger than any amount of running and three lines shorter.
+  //
+  // What produced round 5's bug was not a frame, it was a structural fact:
+  // `jackArt` could leave a clip running whose poses are not sealed poses.
+  // A trajectory can only ever report that THIS run did not provoke it. The
+  // set of clips a sealed state may have running is finite, small and
+  // enumerable, so it is asserted directly - and because it is about which
+  // strip is playing rather than which frame of it, no timing can escape
+  // it. The measured set below stays as the cross-check that this
+  // enumeration is complete.
+  const SEALED_CLIPS = ['shut', 'judder'];
+  const strayClips = [...sealedClips].filter(c => !SEALED_CLIPS.includes(c));
+  rec('shut', 'while it cannot be shot, only a sealed clip is ever playing',
+      sealedClips.size > 0 && strayClips.length === 0,
+      `clips seen while sealed(): ${[...sealedClips].join(', ')}` +
+      (strayClips.length ? ` — NOT SEALED: ${strayClips.join(', ')}` : '') +
+      ` (round 5 left 'hurt' running into 'hide' and this names it)`);
+
+  // The exhaustive half: every pose those two clips can reach, whether or
+  // not any run happened to draw it.
+  const enumerated = new Set();
+  for (const c of SEALED_CLIPS) for (const [pose] of Jack.clips[c].frames) enumerated.add(pose);
+  const unseen = [...enumerated].filter(p => !sealedPoses.has(p));
+  rec('shut', 'and the measured set covers every pose those clips declare',
+      unseen.length === 0,
+      `${sealedPoses.size} drawings seen while sealed against ${enumerated.size} the two clips ` +
+      `declare` + (unseen.length ? `; never observed: ${unseen.join(', ')}` : ''));
+  for (const p of enumerated) sealedPoses.add(p);
 
   // While that scenario is running, it is the only one in the project that
   // SHOOTS the jack - so it is the only one that can see the flinch. The
@@ -470,42 +514,12 @@ function runJackTests() {
       `crate ${crate.toFixed(1)} (dark, recedes), head ${head.toFixed(1)} (pale, pops), ` +
       `${(head - crate).toFixed(1)} luma apart`);
 
-  // ----------------------------------------------------------- the corpse ----
-  // THE CORPSE IS PART OF THE CHARACTER, and no palette check in this
-  // project could see it, because they all read a baked atlas and the
-  // fallen and tipping drawings are fillRect straight into game.js.
-  //
-  // Round 5 repainted the living jack and left the dead one behind. On
-  // screen it died by turning from a near-black navy crate with a cream
-  // head into a bright mid-blue box with a lavender head - crate luma 32 to
-  // 110, into the very colour `jack.js` names as the mistake it was
-  // correcting. A screenshot found it; 202 green checks did not.
-  //
-  // Read off the real canvas rather than the source, because the question
-  // is what the player sees. `ctx` is a const in game.js, so this borrows
-  // the real one under an identity transform and the live frame repaints
-  // over it on the next tick.
-  const livingCols = new Set();
-  for (const name of sheet.names) {
-    if (/Hit$/.test(name)) continue;
-    const px = pixelsOf(name);
-    for (let i = 0; i < px.length; i += 4) if (px[i+3] >= 250) livingCols.add(hexAt(px, i));
-  }
-  const corpseCols = new Set();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, 80, 44);
-  drawFallen('s', 4, 20, false);
-  drawTipping('s', 44, 16, false);
-  const cpx = ctx.getImageData(0, 0, 80, 44).data;
-  ctx.restore();
-  for (let i = 0; i < cpx.length; i += 4) if (cpx[i+3] >= 250) corpseCols.add(hexAt(cpx, i));
-  const orphan = [...corpseCols].filter(c => !livingCols.has(c));
-  rec('seam', 'the dead jack is painted in the living jack\u2019s own colours',
-      corpseCols.size > 0 && orphan.length === 0,
-      `${corpseCols.size} colours across the fallen and tipping drawings, all of them in the ` +
-      `living atlas` + (orphan.length ? `; orphans: ${orphan.slice(0, 8).join(' ')}` : '') +
-      ` (before the repaint: 9 colours, 0 of them)`);
+  // The corpse-seam check that used to live here is in test-game.js now,
+  // over all three kinds at once. It caught the jack by eye first and the
+  // mouse by eye before that; generalising it is what finally made the
+  // rusty soldier's own fourteen orphan colours a red check rather than a
+  // sentence in a comment. Three copies of one check is also three places
+  // for the next character to be forgotten.
 
   // --------------------------------------------------------------- the spark --
   // The feedback added in round 5b, which shipped with two faults a

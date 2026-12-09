@@ -342,7 +342,10 @@ function parseLevel() {
     else if (ch === 'G') goal = { x: x - 6, y: y - TILE * 3, w: TILE * 2 + 12, h: TILE * 4 };
     else if (ch === 'C') checks.push({ x: x - TILE / 2, y: y - TILE * 3, w: TILE * 2, h: TILE * 4, flagX: x });
     else if (ch === 'k') pickups.push({ x: x + 4, y: y + 4, w: 12, h: 14, taken: false });
-    else if (ch === 'R') rescues.push({ x: x + 2, y: y - 2, w: 16, h: 22, freed: false });
+    else if (ch === 'R') rescues.push({
+      x: x + 2, y: y - 2, w: Rescue.box.w, h: Rescue.box.h, freed: false,
+      anim: new Pose.Anim(Rescue.sheet, Rescue.clips, 'slump'),
+    });
     else if (ch === 't' || ch === 'r' || ch === 's') enemies.push(mkEnemy(ch, x, y));
   }
   // The map is read row by row, so a checkpoint on a shelf would land earlier
@@ -992,7 +995,17 @@ function update(dt) {
   if (player.down <= 0) {
     for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) unwind(25, cx(e));
     for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + 50); Sfx.key(); }
-    for (const t of rescues) if (!t.freed && hit(player, t)) { t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue(); }
+    // The gun arrives on the TOUCH, not at the end of the animation. The
+    // winding, the spring-up and the salute take 76 ticks between them -
+    // measured, by the check in test-rescue.js that was written to catch
+    // exactly this, and which caught me writing 96 here - and gating the
+    // reward on them would be over a second of the player standing still
+    // for a cutscene, which is a different game. The toy thanks you while
+    // you are already running.
+    for (const t of rescues) if (!t.freed && hit(player, t)) {
+      t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue();
+      t.anim.set('wind', true);
+    }
   }
 
   // ---- what is left of the toys ----
@@ -1434,6 +1447,15 @@ function playerArt(dt) {
   else { s.air += dt; s.fellAt = Math.max(s.fellAt, p.vy); }
 
   // Interruptions first, in the order they matter.
+  //
+  // THE CHEER OUTRANKS ALL OF THEM, because it is the only one that cannot
+  // be wrong. Once `state` is 'clear' the player's input is gone, nothing
+  // can hurt him and nothing he was in the middle of matters any more - so
+  // it is set with force and the rest of this function is skipped rather
+  // than left to argue with it. Putting it below the landing branch let a
+  // player who reached the goal mid-jump land out of his cheer and stand
+  // there breathing.
+  if (state === 'clear') { if (s.anim.name !== 'cheer') s.anim.set('cheer', true); s.lock = 0; s.anim.advance(dt); return; }
   if (p.down > 0) { if (!s.wasDown) { s.anim.set('collapse', true); s.lock = 9; } }
   else if (s.wasDown) { s.anim.set('idle', true); s.lock = 0; }
   else if (hurtNow) { s.anim.set('hurt', true); s.lock = 17 / 60; }
@@ -1668,21 +1690,33 @@ function drawTipping(kind, x, y, flash) {
   const lit = col => (flash ? '#ffffff' : col);
   const R2 = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + a, y + b, w, h); };
   if (kind === 't') {
-    R2(0, 0, 5, 2, '#4b3728');                                 // the cap, already off
-    R2(4, 3, 6, 6, '#c9a98f'); R2(4, 3, 6, 2, lit('#e2cab4'));
-    R2(7, 5, 2, 2, '#2b1f16');                                 // the eye
-    R2(1, 9, 8, 2, '#6b7280');                                 // the rifle, swinging out
+    const T = Rusty.palette;                                   // see drawFallen
+    R2(0, 0, 5, 2, T.rust.mid);                                // the cap, already off
+    R2(4, 3, 6, 6, T.face.light); R2(4, 3, 6, 2, lit(T.face.lit));
+    R2(7, 5, 2, 2, T.rust.dark);                               // the eye
+    R2(1, 9, 8, 2, T.steel.shade);                             // the rifle, swinging out
     // The torso is a staircase whose steps OVERLAP. Separated 6x5 and 5x3
     // blocks with a gap at every riser read as loose debris at 3x, not as a
     // body: he was 36% filled going over against 95% standing up. A
     // staircase is still how a pixel drawing tilts - the rifle above uses
     // one - but a staircase that is the body itself needs its risers in.
-    R2(7, 7, 7, 5, '#9a6b4f'); R2(10, 10, 7, 5, '#9a6b4f');
-    R2(13, 13, 6, 5, '#9a6b4f');
-    R2(7, 7, 7, 2, lit('#bb8a6a')); R2(10, 10, 7, 2, lit('#bb8a6a'));
-    R2(13, 13, 6, 2, lit('#bb8a6a'));
-    R2(12, 17, 5, 3, '#9a6b4f');                               // the legs, trailing
-    R2(15, 16, 5, 4, '#8a5f45'); R2(18, 16, 2, 4, '#4a3a2c');
+    R2(7, 7, 7, 5, T.rust.body); R2(10, 10, 7, 5, T.rust.body);
+    R2(13, 13, 6, 5, T.rust.body);
+    // ONE lit row per step, not two. `rust.lit` is luma 147 and the floor
+    // he lies on is 28% at 133 and 36% at 103, so that tone sits within 20
+    // luma of 37% of the boards. At two rows a step it was 26% of this
+    // drawing - a mass in the floor's own value range, not the sparse lit
+    // edge the rule allows. At one row it is 14%.
+    //
+    // Inherited, not introduced: the old `#bb8a6a` measured luma 149 and
+    // the identical 37%. What the repaint did fix is the body underneath
+    // it, and that was the serious one - the old torso at luma 118 was
+    // within 20 of SEVENTY-FIVE per cent of the floor, which is not a
+    // contrast problem but camouflage. `rust.body` is 7%.
+    R2(7, 7, 7, 1, lit(T.rust.lit)); R2(10, 10, 7, 1, lit(T.rust.lit));
+    R2(13, 13, 6, 1, lit(T.rust.lit));
+    R2(12, 17, 5, 3, T.rust.body);                             // the legs, trailing
+    R2(15, 16, 5, 4, T.rust.mid); R2(18, 16, 2, 4, T.steel.dark);
   } else if (kind === 'r') {
     R2(17, 1, 3, 1, '#6f6882'); R2(14, 2, 4, 1, '#6f6882');    // the tail, up
     R2(13, 3, 3, 3, '#6f6882'); R2(14, 4, 1, 1, '#241f2c');    // back wheel, off the boards
@@ -1764,15 +1798,34 @@ function drawFallen(kind, x, y, flash) {
     // stayed occupied from x2 to x25 with no notch anywhere along the top.
     // A tin soldier whose shako has come off is instantly a dead tin
     // soldier, and it is the trick the jack's hat was already pulling.
-    R2(0, 2, 5, 3, '#4b3728'); R2(0, 5, 6, 1, '#3a2b1e');        // the cap, knocked off
-    R2(7, 5, 7, 9, '#c9a98f'); R2(7, 5, 7, 2, lit('#e2cab4')); R2(7, 12, 7, 2, '#9b7d66');
-    R2(11, 7, 2, 2, '#2b1f16');                                  // the eye, sideways
+    // PAINTED FROM HIS OWN LIVING RAMPS, by reference. He was the last of
+    // the three still dying into a palette that shared not one colour with
+    // the toy the player had been shooting at - fourteen of them, caught by
+    // a check rather than by eye only because round 6 generalised the one
+    // that caught the jack.
+    //
+    // This was not the jack's find-and-replace. His old corpse tones were
+    // chosen against the ORANGE FLOOR he lies on, which is where he has the
+    // least contrast in the game, so the fear was that his own ramps would
+    // read worse. Measured, they read better: the floor's two commonest
+    // tones are luma 103 and 133, the old torso was 113 - between them - and
+    // `rust.body` is 66, which is 37 clear. The living palette was built for
+    // this floor in the first place. `rust.lit` at 147 stays as the top two
+    // rows only, the sparse lit edge of a dark mass, which is the same
+    // argument the jack's crate makes.
+    const T = Rusty.palette;
+    R2(0, 2, 5, 3, T.rust.mid); R2(0, 5, 6, 1, T.rust.shade);    // the cap, knocked off
+    R2(7, 5, 7, 9, T.face.light); R2(7, 5, 7, 2, lit(T.face.lit)); R2(7, 12, 7, 2, T.face.dark);
+    R2(11, 7, 2, 2, T.rust.dark);                                // the eye, sideways
     // The rifle, in three steps - a staircase is how a pixel drawing tilts -
     // with the muzzle above the body line instead of hidden along the boards.
-    R2(12, 3, 5, 2, '#6b7280'); R2(16, 2, 5, 2, '#6b7280');
-    R2(20, 1, 5, 2, '#6b7280'); R2(24, 1, 1, 1, '#4a5058');
-    R2(14, 5, 1, 9, '#6d4833');                                  // the shoulder
-    R2(15, 5, 6, 9, '#9a6b4f'); R2(15, 5, 6, 2, lit('#bb8a6a')); R2(15, 12, 6, 2, '#6d4833');
+    // Steel is "the one bright thing on him" in the living art, but a bright
+    // bar at luma 146 would sit 13 from the floor: the bar is `steel.shade`
+    // and the brightness is spent on the muzzle tip, where the outline is.
+    R2(12, 3, 5, 2, T.steel.shade); R2(16, 2, 5, 2, T.steel.shade);
+    R2(20, 1, 5, 2, T.steel.shade); R2(24, 1, 1, 1, T.steel.lit);
+    R2(14, 5, 1, 9, T.rust.shade);                               // the shoulder
+    R2(15, 5, 6, 9, T.rust.body); R2(15, 5, 6, 2, lit(T.rust.lit)); R2(15, 12, 6, 2, T.rust.shade);
     // The legs continue the body line below the spine, and the lower boot
     // reaches the boards - two stubs ABOVE the torso read as fins, and left
     // the far end of him two pixels up in the air.
@@ -1781,9 +1834,13 @@ function drawFallen(kind, x, y, flash) {
     // The near leg takes the torso's own tone and the far leg a shade back,
     // which is the only thing that makes the gap read as a gap rather than as
     // a chip out of his hip. Drawn dark, they were a shadow on the end of him.
-    R2(20, 5, 5, 4, '#8a5f45'); R2(24, 5, 2, 4, '#4a3a2c');     // the far leg
-    R2(20, 10, 5, 4, '#9a6b4f'); R2(24, 10, 2, 4, '#4a3a2c');   // the near one
-    R2(16, 8, 3, 2, 'rgba(190,120,70,0.55)');                    // rust
+    R2(20, 5, 5, 4, T.rust.mid); R2(24, 5, 2, 4, T.steel.dark); // the far leg
+    R2(20, 10, 5, 4, T.rust.body); R2(24, 10, 2, 4, T.steel.dark); // the near one, boot caps
+    // A rust patch, and it used to be `rgba(190,120,70,0.55)`. A translucent
+    // fill over an opaque one makes a NEW opaque colour that belongs to no
+    // ramp at all - invisible to any check reading source, and the reason
+    // the orphan count here was fourteen rather than thirteen.
+    R2(16, 8, 3, 2, T.rust.shade);                               // rust
   } else if (kind === 'r') {
     // A wind-up mouse on its back, 24x11: wheels up, key up, tail trailing.
     // It had four one-pixel LEGS, which the living mouse does not have - a
@@ -1852,27 +1909,30 @@ function drawKey(p) {
 // A little toy whose spring has run down. Wind its key and it gets back up and
 // hands over the spread gun. (Deliberately a clockwork idea rather than a
 // tied-up prisoner, which is someone else's.)
+// One drawImage, like every other character. What was here before was
+// `arc` for the ears and `rotate` for the key, in a game whose corpse
+// drawings carry a comment boasting there is no rotation anywhere in them -
+// because a rotated pixel lands between pixels and tin does not blur at the
+// edges. It also had exactly two states, slumped and up, with nothing in
+// between: the one moment of kindness in the level happened between two
+// frames.
 function drawRescue(t) {
-  const x = Math.round(t.x), y = Math.round(t.y);
-  const up = t.freed;
-  const bodyY = up ? y + 4 : y + 12;
-  const h = up ? 16 : 8;
-
-  ctx.fillStyle = up ? '#c8a05e' : '#9c7c48';
-  ctx.fillRect(x, bodyY, 16, h);
-  ctx.beginPath();
-  ctx.arc(x + 4, bodyY, 3, 0, 7); ctx.arc(x + 12, bodyY, 3, 0, 7); ctx.fill();   // ears
-  ctx.fillStyle = '#2b2733';
-  if (up) { ctx.fillRect(x + 4, y + 9, 2, 2); ctx.fillRect(x + 10, y + 9, 2, 2); }
-  else { ctx.fillRect(x + 4, bodyY + 3, 3, 1); ctx.fillRect(x + 10, bodyY + 3, 3, 1); }  // eyes shut
-
-  // its key, turning once it is wound
-  ctx.save();
-  ctx.translate(x + 18, bodyY + 4);
-  if (up) ctx.rotate(stats.time * 5);
-  ctx.strokeStyle = up ? '#e3c04a' : '#8d7a46'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.moveTo(0, -3); ctx.lineTo(0, 3); ctx.stroke();
-  ctx.restore();
+  // The camera is already in the transform at this point - draw() has
+  // translated by -cam.x - so this takes world coordinates like every
+  // other blit in the frame.
+  // `artDt`, not dt, and for the reason every other character uses it: it
+  // is zero on a frozen frame, so the toy holds still through hit-stop
+  // along with everything else rather than being the one thing on screen
+  // that keeps moving while the game has stopped.
+  //
+  // THE SIMULATION DOES NOT DRIVE THIS ONE PAST THE FIRST TICK, which is
+  // different from every character before it and is the point. `wind` is
+  // set once, when the player touches it; after that `next` carries it
+  // through rise, salute and idle on its own. There is no state machine
+  // here to disagree with the drawing, because there is no state here
+  // besides `freed`.
+  t.anim.advance(artDt);
+  Rescue.sheet.blit(ctx, t.anim.pose(), 1, Math.round(t.x), Math.round(t.y));
 }
 
 function drawToyBox(g) {
@@ -1894,7 +1954,22 @@ function drawFlag(c, on) {
 
 function drawHud() {
   if (state === 'clear') {
-    ctx.fillStyle = 'rgba(16,18,28,0.78)'; ctx.fillRect(0, 0, W, H);
+    // 0.60 rather than 0.78, and THE HERO IS DRAWN AGAIN ON TOP OF IT.
+    //
+    // Round 6 built him a cheer and then played it underneath a panel that
+    // took three quarters of the light out of the screen - so the clip was
+    // in the build, passed its checks, and could not be seen. That is the
+    // same fault as a wheel that turns in the atlas and sits buried on the
+    // floor; it just happened to be committed by the dimming rather than by
+    // the drawing.
+    //
+    // The dim still has to be here: the statistics are white 13px text over
+    // a lit wooden floor and they are unreadable without it. So the panel
+    // goes down, and then he goes down again over it, at full brightness,
+    // the one thing on the clear screen that is not dimmed.
+    ctx.fillStyle = 'rgba(16,18,28,0.60)'; ctx.fillRect(0, 0, W, H);
+    Soldier.sheet.blit(ctx, art.anim.pose(), player.facing,
+                       Math.round(player.x) - Math.round(cam.x), Math.round(player.y));
     ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('LEVEL CLEAR', W / 2, H / 2 - 24);
     ctx.fillStyle = '#fff'; ctx.font = '13px system-ui';

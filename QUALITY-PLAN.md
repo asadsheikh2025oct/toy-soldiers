@@ -332,16 +332,49 @@ The wheel check's typed floor became a ratio against the wheel as drawn,
 baked a second time with the body omitted: 100% correct, 77% with the draw
 order reversed, and the old floor of 18 pixels passed that second input.
 
-**Still owed by phase 3**: the wound-down toy's slump and salute, and the
-hero's cheer at the level end. The jack's juddering lid is delivered - round
-5 above - and the rusty soldier's thirteen hand-typed corpse colours are
-still his own rather than his living palette's, which is the last of that
-seam.
+**Round 6: the wound-down toy, the hero's cheer, and a check that was wrong
+three times.** Both owed items are built. The rescue toy is on the pose
+system as `rescue.js` - a wind-up tin rabbit, deliberately not a third
+soldier - and its chain is `slump → wind → rise → salute → idle`, three
+handovers carried by `next`, which had been written, documented and noted by
+three reviews without a single character using it. The simulation calls
+`set()` exactly once, on the touch; everything after that is the clip table.
+`slump` is one frame on purpose, because a toy whose spring has run down is
+the only motionless thing in the level and that stillness is the signal.
+Its old drawing used `arc` and `rotate`, in a game whose corpse code boasts
+there is no rotation anywhere in it.
 
-The rescue toy is the one character left that would exercise the parts of
-`pose.js` nothing has touched - clip chaining in particular, since slump →
-wound → salute → idle is three handovers and `then`/`next` have been
-documented for a whole phase without a character using them.
+The hero's cheer is a repeated hop with the rifle lifted over his head. It
+was built, passed its checks, and **could not be seen**: the clear screen
+painted a 78% dark panel over the whole frame, so the clip existed and the
+player could not watch it. The panel is 60% now and he is drawn again on top
+of it, the one undimmed thing on the screen. A clip nobody can look at is
+not a delivered animation, and that is the same class of fault as the
+mouse's wheels turning in the atlas while buried in the floor.
+
+The rusty soldier's corpse is repainted onto his own living ramps, which
+closes the seam for all three. It was the last one and it was the worst:
+measured against the real boards, his old torso was within perceptual reach
+of **86% of the floor**, which is not poor contrast but camouflage. It is 7%
+now. The seam check that found it is in `test-game.js` over every kind at
+once rather than copied into three character suites.
+
+**What is NOT shipped, deliberately, and the full record is in the commit.**
+A check for whether a corpse can still be SEEN where it falls. The question
+is real - `drawFallen`'s own comment says a toy that dies by becoming
+invisible is the fault this phase exists to fix - but three versions of the
+instrument disagreed with a screenshot three different ways: by luma it
+condemned the mouse, which is the most legible corpse in the game; in Lab
+against a sampled floor strip it condemned the rusty soldier's face, which
+dies against a wall; and against the real pixels ringing each corpse it
+condemned all three, on the one fact that every toy here dies against the
+same blue-grey wallpaper. What it is missing is a model of why they read -
+mass, the eye, the cap - which is shape, not tone. A check whose bar has to
+be tuned until the art passes is not measuring the art, so it is a known gap
+with its evidence written down rather than a green number.
+
+**Still owed by phase 3**: nothing. Five characters are on the pose system
+and all three corpses are on their own palettes.
 
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer

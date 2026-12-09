@@ -309,43 +309,8 @@ function runMouseTests() {
       `floor ${floorLuma.toFixed(1)}, rusty soldier ${rustBody.toFixed(1)} (${(rustBody-floorLuma).toFixed(1)}), ` +
       `mouse ${mouseBody.toFixed(1)} (+${(mouseBody-floorLuma).toFixed(1)})`);
 
-  // ------------------------------------------------------------ the seam ----
-  // The corpse has to be the same toy. QUALITY-PLAN has carried this as a
-  // known hole since phase 3 opened: the fallen drawings were done in an
-  // ad-hoc palette that shared NO colour with the living character, so a
-  // toy changed material at the instant it died. Rewriting the living mouse
-  // made that worse rather than better - the new ramp had nothing in common
-  // with the old corpse at all - so it is closed here and checked here.
-  //
-  // Measured off the real canvas rather than off the source, because the
-  // question is what the player sees, and the hit flash and the particles
-  // go through the same drawings.
-  const livingCols = new Set();
-  for (const name of sheet.names) {
-    if (/Hit$/.test(name)) continue;
-    const px = pixelsOf(name);
-    for (let i = 0; i < px.length; i += 4) if (px[i+3] >= 250) livingCols.add(hexAt(px, i));
-  }
-  // The fallen and tipping drawings are plain fillRect straight into the
-  // game's own canvas - there is no atlas to read - so they are drawn onto
-  // it under an identity transform and read straight back. `ctx` is a const
-  // in game.js, so this borrows the real one rather than substituting a
-  // scratch context, and the live frame repaints over it immediately.
-  const corpseCols = new Set();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, 70, 34);
-  drawFallen('r', 4, 10, false);
-  drawTipping('r', 36, 6, false);
-  const cpx = ctx.getImageData(0, 0, 70, 34).data;
-  ctx.restore();
-  for (let i = 0; i < cpx.length; i += 4) if (cpx[i+3] >= 250) corpseCols.add(hexAt(cpx, i));
-  const shared = [...corpseCols].filter(c => livingCols.has(c));
-  const orphan = [...corpseCols].filter(c => !livingCols.has(c));
-  rec('seam', 'the corpse is drawn in the living toy\u2019s own colours',
-      corpseCols.size > 0 && orphan.length === 0,
-      `${corpseCols.size} colours in the fallen and tipping drawings, ${shared.length} of them also in the ` +
-      `living atlas` + (orphan.length ? `; orphans: ${orphan.slice(0, 6).join(' ')}` : ''));
+  // The corpse-seam check moved to test-game.js in round 6, where it runs
+  // over every kind rather than only this one. See the note there.
 
   // --------------------------------------------------------------- play ----
   // Everything below drives the real tick/draw/afterDraw, and reads the

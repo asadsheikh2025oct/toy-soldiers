@@ -90,6 +90,7 @@
 <script src="rusty.js"></script>
 <script src="mouse.js"></script>
 <script src="jack.js"></script>
+<script src="rescue.js"></script>
 <script>
 (() => {
   'use strict';
@@ -112,10 +113,12 @@
   const CAST = { soldier: typeof Soldier !== 'undefined' ? Soldier : null,
                  rusty:   typeof Rusty   !== 'undefined' ? Rusty   : null,
                  mouse:   typeof Mouse   !== 'undefined' ? Mouse   : null,
-                 jack:    typeof Jack    !== 'undefined' ? Jack    : null };
+                 jack:    typeof Jack    !== 'undefined' ? Jack    : null,
+                 rescue:  typeof Rescue  !== 'undefined' ? Rescue  : null };
   const TITLES = { soldier: 'The wind-up tin soldier', rusty: 'The rusty tin soldier',
                    mouse:   'The wind-up tin mouse',
-                   jack:    'The jack-in-the-box' };
+                   jack:    'The jack-in-the-box',
+                   rescue:  'The wound-down toy' };
   // Either `?who=rusty` or `#rusty`, and the links below use the hash.
   //
   // The query alone does not survive every way this page gets opened: the
