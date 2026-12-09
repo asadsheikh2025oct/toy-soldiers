@@ -701,3 +701,242 @@ Three things to read before writing a line of it, all of them paid for here:
 And the sentence that should go in the round-6 commit before any of that: the
 round that proves a character is finished is the round where somebody opens a
 screenshot of it dying.
+
+---
+
+## 12. Verification of `e7ee238` — round 5b
+
+Only the four must-change items, as asked. Driven by hand in the running build
+on a cold page; every number below was taken independently of the suite's own
+detail lines, and three of the four were re-run with my original PASS5 harness
+rather than a new one.
+
+**205/205, three times cold, no console errors.** `test-jack.js` is 21 checks.
+
+### §9.1 The jack drawn open while sealed — **CLOSED, and closed better than asked**
+
+The fix is the ordering in `jackArt` (`game.js:1597-1618`): the sealed states
+take the clip back before the flinch is considered. Re-run of the exact
+reproduction from §5.1, real bullets, shipped 3 hp, nothing written:
+
+```
+  shots held across drop ticks 4-8    hide/shut1 only
+  shots held across drop ticks 6-10   hide/shut1 only
+  e.hurt forced at drop tick 10 / 14 / 17 / 18   shut1 in every case
+```
+
+And my own generalised measurement, 2000 ticks with a plinking player:
+
+```
+  drawn while sealed()   shut1(lid 0) judder1(2) judder2(0) judder3(4)
+                         judder4(1) judder5(6) judder6(3)   - all rise 0
+```
+
+Seven drawings, every one with the head inside. The matching vulnerable set no
+longer contains anything that looks shut.
+
+**The check is now a measurement and it is load-bearing.** I restored the
+pre-5b ordering by replacing `jackArt` at runtime and both new `[shut]` checks
+went red, naming the poses and the pixel counts:
+
+```
+  FAIL [shut] ... nothing out of the box to shoot at — head out while immune:
+                  hurt2 (rise 17), hurt1 (rise 13)
+  FAIL [shut] ... no head, cap or spring shows above the lid — hurt2: 96px; hurt1: 63px
+```
+
+Splitting it into a parameter check and a pixel check over the same observed
+set is better than what I asked for: the parameter form names the fault in the
+language of the pose table, and the pixel form catches a leak that does not use
+`lid` or `rise` to leak. The invariant was also re-cut correctly — "the box is
+still empty" rather than "the lid is down" — and the detail line says out loud
+that the lid opens, which is the honest version of §4.
+
+The `[play] the flinch reaches the screen too` check closes §10 item 2 in the
+same stroke: `hurt` was the one clip no suite had ever seen drawn.
+
+### §9.2 The armour check — **CLOSED**
+
+`Math.max(j2.min, j2.x - 60)` puts the player at x 1240 on a shelf spanning
+1240–1320, and the player's feet sit at y 260 against the jack's 260 for the
+whole run — same surface, verified every 60 ticks. The clamp generalises
+correctly: patrol bounds really are derived from the toy's own surface, so no
+check needs to know the level.
+
+Sampling before `tick()` rather than after is the right call and the reason
+given is correct — a landed bullet is removed inside the tick.
+
+Measured independently:
+
+```
+  bullets overlapping the jack while hiding     22
+  bullets overlapping the jack during judder     6
+  hp through both                                3
+  hp if 'judder' were NOT sealed (counterfactual, same run)   -3
+```
+
+Those six arrivals are three jack-lifetimes of damage. Removing `'judder'` from
+`sealed()` therefore takes `hpAt.judder === 3` red, which is exactly what §5.2
+said the old check could not do. The `arrivals > 0` conjuncts close the
+`undefined` escape hatch as well.
+
+One cosmetic oddity, not a fault: `arrivals.up` is structurally 0, because an
+unsealed bullet is consumed inside the tick and the sample is taken before it.
+The detail line therefore reads "hp fell to 0 while up, after 0 bullets reached
+it", which undercuts itself. The assertion (`hpAt.up < 3`) is sound; the
+sentence wants a word.
+
+### §9.3 The two sentences — **CLOSED**
+
+`grep` across every `.js` and `.md` in the repo: "distance, not damage",
+"distance rather than damage" and every form of "the lid is SHUT" survive only
+inside retractions that describe what was wrong. No file asserts either any
+more. The replacement — the jack is the only toy whose telegraph cannot be
+pre-empted — is in `jack.js`, `game.js`'s `sealed`, `test-jack.js` and the
+plan, and the lid motion was kept rather than shrunk to rescue a word, which is
+the right choice.
+
+Re-measured after the `down()` change, because the clock moved:
+
+```
+  judder 21   rise 21   cool 15 (was 16)   knock to shot 57 ticks
+```
+
+The grid is unchanged in shape. Holding fire still kills the jack in **32 of
+32** runs across seven distances and four reaction delays, so the retraction is
+still the true statement after the fix, not only before it.
+
+### §9.4 The corpse — **CLOSED, and better than the mouse's**
+
+Read off the real canvas rather than the source, independently of the suite:
+10 colours across `drawFallen('s')` and `drawTipping('s')`, **all 10 in the
+living atlas and all 10 in `Jack.palette`**, zero orphans. Writing them as
+`J.box.body` rather than hex is the right move and is one better than round 4's
+mouse — there is no second copy to drift.
+
+I opened a screenshot of it dying, which was the standard. The dead jack is now
+the same dark navy crate and warm cream head as the living one; the 78-luma
+material change is gone.
+
+### The §10 items taken — spot-checked
+
+`e.cool` through `down()` is 15 ticks, measured. The dead `< 220` is gone with
+a note saying why. `drop4` is lid 1 and now differs from `shut1` by **80
+pixels** — more than "one pixel ajar", and better for it; the only remaining
+pixel-identical poses are the benign `rise3 = up2 = shoot3`. `drawnFrames` is
+gone. `32.1` is `32.0` in both places.
+
+The spark on a sealed hit is genuinely visible at play scale — a spray of pale
+yellow off the lid, readable in a 6× crop of the real canvas — and not
+consuming the bullet is the right call. Two small things came with it, neither
+worth a round:
+
+- It passes three arguments to a four-argument `Fx.spark(x, y, nx, ny, …)`, so
+  `ny` is `undefined`, `vy` is `NaN`, and `Fx.piece`'s `o.vy || 0` silently
+  turns it into 0. Every particle leaves with no vertical component instead of
+  fanning off the impact normal. It still draws — I counted pixels per frame
+  against a correct call and they match — so this is an undefined argument
+  surviving on a falsy default, not a broken effect.
+- It uses raw `b.x, b.y` where the branch fifteen lines below deliberately
+  clamps to the hitbox, for the reason written there. Measured: the spark lands
+  at (1280, 234) against a hitbox at x 1282–1302, y 236–260 — just outside the
+  tin, which is the fault that comment exists to describe.
+
+**One §10 item was reported as taken and is still there.** Item 7 named
+`jack.js`'s crank table: it still reads "The soldier's key samples
+`round(t*8)%4` and so turns twice per unit" (`jack.js:145-146`). That
+expression is in `mouse.js:279` and `rusty.js:256`; `soldier.js` contains zero
+occurrences of it. Two other mis-attributions in the same file were fixed
+(`jack.js:67`, `:112`); this is the one the item was about.
+
+---
+
+## 13. The two questions
+
+### 13.1 Is "shoot it for 1500 ticks" as good as the sealed-set check gets?
+
+**No — and the better version is cheaper, not more expensive. Lift the
+invariant from frames to clips.**
+
+The scenario is a trajectory. What produced the bug was not a frame, it was a
+structural fact: `jackArt` could leave a clip running whose poses are not in
+the sealed set. A trajectory can only ever tell you that *this* run did not
+provoke it, and it is sampling a 9-tick player cooldown against a ~300-tick
+jack cycle, so which hit phases it visits is an accident of two periods.
+
+The set of clips a sealed state can have running is **finite, small and
+enumerable**. So assert that instead:
+
+> while `sealed(e)`, `anim.name` is one of `shut`, `judder`
+
+That cannot be escaped by any timing, because it is about which strip is
+playing rather than which frame of it. Then run the pixel and parameter checks
+over `Jack.clips.shut ∪ Jack.clips.judder` **by enumeration** — exhaustive, not
+observed — and keep the measured set purely as a cross-check that the
+enumeration is complete (if the game ever draws a clip outside the two, the
+clip assertion goes red and names it). That is strictly stronger than 1500
+ticks and it is three lines shorter.
+
+If you want the trajectory as well, the cheap way to make it adversarial is
+**phase coverage, not duration**: run it five times with `player.cool`
+pre-loaded to 0, 2, 4, 6, 8 ticks. Five runs of 300 ticks sample every
+relationship between the player's cadence and the state boundaries for a
+fraction of what 1500 ticks costs, and it is deterministic — a fuzzer's
+coverage without a fuzzer's flakiness.
+
+Two gaps worth knowing about in the current scenario, neither urgent. `js.hp =
+999` means the jack never dies in it, so nothing reachable at or after death is
+sampled. And holding `keys.fire` permanently means it never produces a *single*
+shot landing at a chosen tick, which is what my §5.1 reproduction needed — it
+works here because the trigger covers the drop window densely, but it is not a
+method you can rely on for the next character.
+
+### 13.2 Does the rusty soldier's corpse belong in round 6?
+
+**Split it: generalise the check now, do the repaint after the rescue toy and
+the cheer, not alongside them.**
+
+The repaint should not ride into round 6. That round already carries two
+characters — the rescue toy's slump→wind→salute, which is the first real
+exercise of `pose.js`'s clip chaining and the thing most likely to find
+something, plus the hero's cheer. Round 4 is the argument: the one thing that
+round broke was the character it was not convened for.
+
+It is also not the mechanical substitution the jack's was. The jack's corpse
+was the same drawing in the wrong colours, so `J.box.body` was a rename. The
+rusty soldier's thirteen are a genuinely different palette — `#c9a98f`,
+`#9a6b4f` — and they may have been picked to read against the floor he lies on,
+which §6.1 says is where he has the least contrast in the game. That is a
+drawing decision that needs its own screenshot, not a find-and-replace.
+
+**What should happen now, and it is five lines:** generalise `test-jack.js`'s
+seam check across all three kinds — loop `['t','r','s']`, compare each corpse's
+canvas colours against that character's own atlas. It goes red on the rusty
+soldier immediately, and the debt stops being a sentence in a comment and
+becomes a failing check with a name. Then do the repaint when the check is red
+and a round has room: at the tail of round 6 if the rescue toy and the cheer
+land early, otherwise as the small round that closes phase 3.
+
+---
+
+## 14. Does round 5 sign off?
+
+**Yes.**
+
+All four must-change items are closed, verified independently, and three of
+them are closed better than I asked. The sealed-set check became two checks and
+measures the game instead of a list. The armour check counts arrivals, which
+makes it the first version of it that could ever have gone red — and the
+counterfactual says those six judder arrivals would take the jack from 3 hp to
+−3. The corpse is written against `Jack.palette` by reference rather than
+copied, which removes the class of fault rather than this instance of it. And
+the two sentences are not merely deleted but replaced with the measured one,
+with the lid motion kept rather than shrunk to make a word true.
+
+What is left is a mis-attributed comment, a three-argument call to a
+four-argument function, a spark two pixels off the tin, and a detail line that
+reads oddly. None of it is a round.
+
+**Round 6 is the wound-down rescue toy and the hero's cheer**, in that order,
+with the generalised corpse-seam check (§13.2) written early so the rusty
+soldier's thirteen colours stop being a promise and start being red.
