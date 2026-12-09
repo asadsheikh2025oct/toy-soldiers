@@ -122,7 +122,15 @@ const TERMINAL_VY = 700;
 // a tack and standing on one. The ease is deliberately slower than the
 // player: a camera that keeps up exactly is a camera nobody notices moving,
 // and one that snaps is a camera everybody notices.
-const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 11;
+const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 11, LOOK_MAX = 10;
+
+// Both holds are three frames, and they are the same three frames on
+// purpose: a kill and a hit are the same size of event to the player's hand,
+// and two lengths that round to the same number of frames are one length
+// with two names. 0.05 and 0.045 both came out as 3 and nobody could say
+// which was meant. Phase 4 scores these frames, so the number is written
+// down once, here.
+const HOLD = 0.05;
 
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
@@ -237,6 +245,12 @@ function shoot() {
   // At the muzzle, not at the middle of him. soldier.js records where the
   // end of the barrel is while it paints each pose, so the flash sits on
   // the gun through the whole recoil rather than hovering at his chest.
+  // shoot() runs in the player block of update(), which is BEFORE
+  // moveBody(player, dt) - so player.x here is where he was, and draw()
+  // blits the rifle where he now is. Standing still that is nothing; at
+  // RUN = 190 it is 3.17px, one frame of running, every shot, for the whole
+  // time the player is doing the thing this game is about. Ten screen
+  // pixels of flash trailing the gun at 3x.
   const m = Soldier.sheet.mark(art.anim.pose(), 'muzzle', player.facing);
   if (m) Fx.flash(player.x + m.x, player.y + m.y, a.x, a.y);
   // No camera shake on the shot. One pixel for one frame is a dropped
@@ -254,7 +268,7 @@ function unwind(amount, fromX = null) {
   player.invuln = 0.9;
   const knock = fromX === null ? 0 : (cx(player) < fromX ? -1 : 1);
   Fx.shake(4, 0.2, knock, 0.35);
-  Fx.hold(0.045);
+  Fx.hold(HOLD);
   Fx.dust(cx(player), cy(player), 6, '#d6b8a2', 1.2);
   Sfx.hurt();
   if (fromX !== null) {
@@ -330,6 +344,7 @@ function update(dt) {
   if (state !== 'play') return;
   stats.time += dt;
   if (grace > 0) grace -= dt;
+  let firing = false;
 
   // ---- player ----
   if (player.down > 0) {
@@ -348,7 +363,7 @@ function update(dt) {
     if (!keys.jump && player.vy < -140) player.vy = -140;
 
     player.cool -= dt;
-    if (keys.fire && player.cool <= 0) shoot();
+    firing = keys.fire && player.cool <= 0;
     if (player.spread > 0) player.spread -= dt;
     if (player.invuln > 0) player.invuln -= dt;
   }
@@ -356,6 +371,13 @@ function update(dt) {
   player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
   const wasAir = !player.onGround;
   moveBody(player, dt);
+  // The shot leaves AFTER the move, from where the gun will actually be
+  // drawn. It used to leave before, so the flash was placed at the pre-move
+  // x while draw() blitted the rifle at the post-move one - one frame of
+  // running, 3.17px at RUN = 190, on every shot fired in motion. Predicting
+  // the move instead would be wrong against a wall, where vx stays at 190
+  // and x does not move at all.
+  if (firing) shoot();
   if (player.onGround) player.lastGroundX = player.x;
   // A puff where the boots land, decided here rather than in playerArt,
   // because playerArt runs in draw() and dust is part of the world.
@@ -469,14 +491,14 @@ function update(dt) {
       // Culled, not paused. A jack frozen mid-pop would still be standing up
       // when you came back, spending the surprise it exists for.
       if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
-      e.hurt = 0; e.kx = 0; e.ky = 0;
+      e.hurt = 0; e.kx = 0; e.knock = 0;
       continue;
     }
     if (e.hurt > 0) e.hurt -= dt;
     // Two frames of recoil ON THE TOY. A bullet that does not kill is the
     // commonest event in the game and it used to nudge the whole room by
     // one pixel for one frame.
-    if (e.ky > 0) { e.ky -= dt; if (e.ky <= 0) e.kx = 0; }
+    if (e.knock > 0) { e.knock -= dt; if (e.knock <= 0) e.kx = 0; }
     e.t += dt;
     const dx = cx(player) - cx(e), dy = cy(player) - cy(e);
     const sees = player.down <= 0 && grace <= 0 && Math.abs(dx) < FIRE_RANGE && Math.abs(dy) < 90 &&
@@ -532,7 +554,11 @@ function update(dt) {
         const hx = Math.max(e.x, Math.min(e.x + e.w, b.x + b.w / 2));
         const hy = Math.max(e.y, Math.min(e.y + e.h, b.y + b.h / 2));
         Fx.spark(hx, hy, b.vx / d, b.vy / d);
-        e.kx = (b.vx > 0 ? 1 : -1) * 2; e.ky = 0.09;
+        // Three frames, graded: 2px, 1px, 1px. Six frames at a flat 2px
+        // read as the toy having MOVED and then snapping back, which is two
+        // events where there should be one. `ky` was a timer with a
+        // velocity's name, which phase 3 would have tripped over.
+        e.kx = (b.vx > 0 ? 1 : -1) * 2; e.knock = 0.05;
         if (e.hp <= 0) kill(e, b.x);
       }
     }
@@ -576,6 +602,9 @@ function update(dt) {
   for (const c of corpses) {
     c.life -= dt;
     c.flash = Math.max(0, c.flash - dt);
+    // Three frames of going over, which is exactly the length of the hold,
+    // so the freeze and the tipping drawing are the same three frames.
+    c.tilt = Math.max(0, c.tilt - dt);
     if (c.down) continue;
     const f = FALLEN[c.kind];
     c.vy += GRAV * dt;
@@ -586,7 +615,7 @@ function update(dt) {
         // One bounce. A toy that stops dead on the frame it lands is a toy
         // that was never made of anything - and 85% of the body's life was
         // being spent absolutely motionless. This spends five frames of it.
-        c.bounce--; c.vy = -54; c.vx *= 0.45;
+        c.bounce--; c.vy = -110; c.vx *= 0.45;
         Fx.scuff(c.x + f.w / 2, c.y + f.h - 1, 4, '#cfc0a8', 0.8);
       } else {
         c.x = Math.round(c.x); c.vx = 0; c.vy = 0; c.down = true;
@@ -610,7 +639,13 @@ function update(dt) {
   // moved from everywhere to every direction change.
   const want = Math.sign(player.vx) * LOOK;
   const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
-  cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
+  const step = (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
+  // The retract is capped, the extension is not. Uncapped it moved 25 world
+  // pixels in a frame against a settled run of 3.17, and tapping left and
+  // right swung the room 65 pixels in seven frames: a third of the screen
+  // sliding past in a tenth of a second because the player touched a key.
+  // It still crosses zero in six frames, against round 1's seventeen.
+  cam.look += wrongWay ? Math.max(-LOOK_MAX, Math.min(LOOK_MAX, step)) : step;
   cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W / 2));
 }
 
@@ -634,9 +669,22 @@ function kill(e, fromX) {
   // Scaled to the toy. A mouse is 20x12 and a jack is 20x24; the same
   // nine shards read as a shower off one and a shrug off the other.
   const bulk = Math.sqrt(e.w * e.h) / 18;
-  Fx.dust(x, y, Math.round(9 * bulk), '#d9cbb8', 1.1);
-  Fx.shards(x, y, Math.round(12 * bulk), TIN[e.kind], 1.05);
+  // The cream puff was 45% of the burst's ink at the freeze and 57% by frame
+  // eight, and it is the highest-contrast thing in the picture against the
+  // wallpaper: the kill read as a small explosion with one good idea in it.
+  // Fewer pieces, no growth, and spawned ABOVE the body where a puff belongs
+  // rather than squarely on the toy's face.
+  Fx.dust(x, y - e.h * 0.3, Math.round(6 * bulk), '#d9cbb8', 1.1);
+  // Off the rim of the toy, outward. Spawned at the centre, two thirds of
+  // the fallen drawing was painted over by its own burst on exactly the
+  // three frames hit-stop exists to show.
+  Fx.shards(x, y, Math.round(16 * bulk), TIN[e.kind], 1.05, { w: e.w, h: e.h });
   Fx.cog(x - 1, y - 2, away, '#a89156');
+  // Every toy sheds its winder. The cog was the only mechanical thing in a
+  // death and the rusty soldier - five of the ten toys on this level - shed
+  // nothing but the cog, so half the deaths in the game contained nine
+  // pixels of clockwork. A key is the loudest thing available for the price.
+  Fx.key(x + 1, y - 3, -away, '#c8a85c');
   if (e.kind !== 't') Fx.spring(x - 2, y - 4, -away, '#9aa3b0');
   // Three frames where nothing moves. It is most of what makes shooting
   // feel good and it costs two lines - but it is taken in frame(), not
@@ -648,7 +696,7 @@ function kill(e, fromX) {
   // frozen frames are the most valuable in the phase; they were being
   // spent hiding the thing they exist to show.
   Fx.preroll(spawnedAt, 4);
-  Fx.hold(0.05);
+  Fx.hold(HOLD);
   Fx.shake(3, 0.18, away, 0.35);
   // A real throw: 70px/s out, 150 up, ordinary gravity - about a quarter
   // of a second in the air and a visible arc. The first version shoved it
@@ -660,7 +708,7 @@ function kill(e, fromX) {
   const f = FALLEN[e.kind];
   corpses.push({ kind: e.kind, x: e.x + (e.w - f.w) / 2, y: e.y + e.h - f.h,
                  dir: e.dir, vx: away * 70, vy: -150,
-                 down: false, bounce: 1, life: 1.35,
+                 down: false, bounce: 1, life: 1.35, tilt: 0.05,
                  // Four frames, and only on the HIGHLIGHTS. A flash says
                  // THIS WAS HIT; a white silhouette says THIS WAS REMOVED,
                  // and for the whole of hit-stop the thing in the middle
@@ -668,13 +716,35 @@ function kill(e, fromX) {
                  flash: 0.03 });
 }
 
+// Where each toy's shot actually comes out. The player's flash is anchored
+// to a mark the art system records while it paints each pose; the toys have
+// no pose system until phase 3 and do not need one for this. Anchored to the
+// centre of the box instead, the soldier's flash came out of his hip, ten
+// pixels short of the barrel - and the jack's came out of the BOX, twelve
+// pixels below the head that is shooting at you.
+function muzzleOf(e) {
+  if (e.kind === 't') return { x: e.x + (e.dir > 0 ? e.w + 6 : -6), y: e.y + 11 };
+  if (e.kind === 's') {
+    const rise = e.state === 'hide' ? 0 : e.state === 'rise' ? Math.min(1, e.t / 0.35) : 1;
+    return { x: e.x + 10, y: e.y + 6 - rise * 12 };
+  }
+  return { x: cx(e), y: cy(e) };
+}
+
 function fireAt(e, dx, dy, speed) {
   const d = Math.hypot(dx, dy) || 1;
   // A toy firing at you was the one event in this game with no visual tell
   // at all: a red dot simply appeared in mid-air. Warmer than the player's
   // own flash, so the two are told apart at a glance.
-  Fx.flash(cx(e) + dx / d * 6, cy(e) + dy / d * 6, dx / d, dy / d, '#ffd2b0', '#e3663f');
-  ebullets.push({ x: cx(e), y: cy(e), w: 5, h: 5, vx: dx / d * speed, vy: dy / d * speed, life: 2.4 });
+  const m = muzzleOf(e);
+  Fx.flash(m.x + dx / d * 3, m.y + dy / d * 3, dx / d, dy / d, '#ffd2b0', '#e3663f');
+  // Centred on the spot it is drawn at. The box was stored corner-first and
+  // drawn centre-first, so the thing that hurts you sat 2.2px right and
+  // 2.1px below the thing you can see - seven screen pixels at 3x, on the
+  // one object whose exact position decides whether you lose a quarter of
+  // your wind.
+  ebullets.push({ x: m.x - 2.5, y: m.y - 2.5, w: 5, h: 5,
+                  vx: dx / d * speed, vy: dy / d * speed, life: 2.4 });
 }
 
 // Move a box, resolving against solid tiles. Shelves only stop a downward fall.
@@ -732,7 +802,7 @@ function draw() {
   for (const b of bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), b.w, b.h);
   ctx.fillStyle = '#ff7a5e';
   for (const b of ebullets) {
-    const bx = Math.round(b.x), by = Math.round(b.y);
+    const bx = Math.round(b.x + b.w / 2), by = Math.round(b.y + b.h / 2);
     ctx.fillRect(bx - 2, by - 1, 5, 3); ctx.fillRect(bx - 1, by - 2, 3, 5);
   }
 
@@ -929,11 +999,16 @@ function drawPlayer() {
 
 function drawEnemy(e) {
   const flash = e.hurt > 0;
-  const kx = e.ky > 0 ? e.kx : 0;
+  const kx = e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
   if (e.kind === 't') {
     const x = Math.round(e.x + kx), y = Math.round(e.y);
-    tin(x, y + 5, e.w, 13, flash ? '#ffffff' : '#9a6b4f', '#6d4833', '#bb8a6a');
-    tin(x + 2, y, e.w - 4, 6, flash ? '#fff' : '#c9a98f', '#9b7d66', '#e2cab4');
+    // The flash takes the HIGHLIGHTS, not the body - the same rule the
+    // fallen drawings already follow. A white silhouette held for an eighth
+    // of a second says THIS WAS REMOVED, and most bullets that connect do
+    // not remove anything: the rusty soldier has 2hp and the jack has 3, so
+    // this is the commonest thing the player sees happen to a toy.
+    tin(x, y + 5, e.w, 13, '#9a6b4f', '#6d4833', flash ? '#ffffff' : '#bb8a6a');
+    tin(x + 2, y, e.w - 4, 6, '#c9a98f', '#9b7d66', flash ? '#ffffff' : '#e2cab4');
     ctx.fillStyle = '#4b3728'; ctx.fillRect(x + 1, y - 2, e.w - 2, 4);
     ctx.fillStyle = '#2b1f16';
     ctx.fillRect(e.dir > 0 ? x + e.w - 5 : x + 3, y + 2, 2, 2);
@@ -943,8 +1018,9 @@ function drawEnemy(e) {
     ctx.fillRect(x + 3, y + 9, 3, 3); ctx.fillRect(x + e.w - 6, y + 13, 3, 2);
   } else if (e.kind === 'r') {
     const x = Math.round(e.x + kx), y = Math.round(e.y);
-    ctx.fillStyle = flash ? '#fff' : '#b9b3c7';
+    ctx.fillStyle = '#b9b3c7';
     ctx.beginPath(); ctx.ellipse(x + e.w / 2, y + 6, e.w / 2, 6, 0, 0, 7); ctx.fill();
+    if (flash) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y + 1, e.w - 6, 2); }
     ctx.fillStyle = '#8c8599';
     ctx.beginPath(); ctx.arc(e.dir > 0 ? x + e.w - 2 : x + 2, y + 5, 4, 0, 7); ctx.fill();
     ctx.fillStyle = '#2b2733'; ctx.fillRect(e.dir > 0 ? x + e.w - 3 : x + 1, y + 3, 2, 2);
@@ -965,8 +1041,9 @@ function drawEnemy(e) {
       }
       ctx.stroke();
       const hy = y + 2 - rise * 12;
-      ctx.fillStyle = flash ? '#fff' : '#d8d2e4';
+      ctx.fillStyle = '#d8d2e4';
       ctx.beginPath(); ctx.arc(x + 10, hy + 4, 7, 0, 7); ctx.fill();
+      if (flash) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, hy - 1, 10, 2); }
       ctx.fillStyle = '#c0533f';                          // silly hat
       ctx.beginPath(); ctx.moveTo(x + 4, hy); ctx.lineTo(x + 16, hy); ctx.lineTo(x + 10, hy - 8); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2b2733';
@@ -984,6 +1061,46 @@ function drawEnemy(e) {
 // its legs in the air; the jack's lid simply shuts.
 const FALLEN = { t: { w: 26, h: 14 }, r: { w: 24, h: 11 }, s: { w: 24, h: 18 } };
 
+// And how big it is on the way down. Between the living toy and the flat one
+// there was no frame at all: the toy was standing, and then it was lying,
+// and hit-stop froze on the second of those. Hit-stop exists to let the eye
+// land on the moment of impact, and the moment of impact is the toy STARTING
+// to go over - which did not exist as a picture. Three frames of it now do.
+const TIPPING = { t: { w: 20, h: 20 }, r: { w: 20, h: 11 }, s: { w: 24, h: 20 } };
+
+// Mid-topple, head toward the way it is falling; drawCorpse mirrors them,
+// the same as the flat ones, and like those they are flat fillRect only.
+function drawTipping(kind, x, y, flash) {
+  const lit = col => (flash ? '#ffffff' : col);
+  const R2 = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + a, y + b, w, h); };
+  if (kind === 't') {
+    R2(0, 0, 5, 2, '#4b3728');                                 // the cap, already off
+    R2(4, 3, 6, 6, '#c9a98f'); R2(4, 3, 6, 2, lit('#e2cab4'));
+    R2(7, 5, 2, 2, '#2b1f16');                                 // the eye
+    R2(1, 9, 8, 2, '#6b7280');                                 // the rifle, swinging out
+    R2(8, 7, 6, 5, '#9a6b4f'); R2(8, 7, 6, 2, lit('#bb8a6a')); // the torso, a staircase
+    R2(11, 11, 6, 5, '#9a6b4f'); R2(11, 11, 6, 2, lit('#bb8a6a'));
+    R2(15, 15, 5, 3, '#8a5f45');                               // the legs, trailing
+    R2(13, 17, 5, 3, '#9a6b4f'); R2(18, 17, 2, 3, '#4a3a2c');
+  } else if (kind === 'r') {
+    R2(6, 1, 3, 3, '#8c8599'); R2(7, 2, 1, 1, '#2b2733');      // a wheel coming over
+    R2(12, 0, 2, 4, '#e3c04a'); R2(11, 0, 4, 1, '#e3c04a');    // the key, last seen here
+    R2(3, 4, 14, 6, '#b9b3c7'); R2(4, 4, 12, 2, lit('#d2cdda'));
+    R2(4, 9, 12, 2, '#8c8599');
+    R2(1, 6, 4, 4, '#b9b3c7'); R2(2, 7, 1, 1, '#2b2733');      // head and eye
+    R2(17, 7, 3, 1, '#8c8599');                                // the tail
+  } else {
+    R2(14, 2, 7, 2, '#44538a'); R2(19, 0, 5, 2, '#44538a');    // the lid, leaving
+    R2(5, 7, 2, 1, '#9aa3b0'); R2(3, 6, 2, 1, '#9aa3b0');      // the spring, stretched
+    R2(4, 5, 2, 1, '#9aa3b0'); R2(2, 4, 2, 1, '#9aa3b0');
+    R2(6, 8, 14, 4, '#5c6ea8'); R2(6, 8, 14, 2, lit('#8fa0d4'));
+    R2(8, 12, 14, 4, '#5c6ea8'); R2(10, 16, 12, 4, '#3c4a74'); // the box, on its corner
+    R2(0, 2, 5, 3, '#c0533f');                                 // the hat, going
+    R2(0, 6, 6, 6, '#d8d2e4'); R2(0, 6, 6, 2, lit('#efe9f6')); // the head, out over the lip
+    R2(2, 9, 2, 2, '#2b2733'); R2(5, 9, 1, 2, '#2b2733');
+  }
+}
+
 function drawCorpse(c) {
   const f = FALLEN[c.kind];
   ctx.globalAlpha = Math.min(1, c.life / 0.45);
@@ -991,7 +1108,15 @@ function drawCorpse(c) {
   // Mirroring only - an integer reflection matrix, so every pixel still
   // lands on a whole pixel. There is no rotation anywhere in here.
   if (c.dir > 0) { ctx.translate(Math.round(c.x) * 2 + f.w, 0); ctx.scale(-1, 1); }
-  drawFallen(c.kind, Math.round(c.x), Math.round(c.y), c.flash > 0);
+  if (c.tilt > 0) {
+    // Bottom-aligned on the flat footprint, so it does not hop when it
+    // settles. The tipping drawing is taller than the flat one because the
+    // toy is not down yet.
+    const g = TIPPING[c.kind];
+    drawTipping(c.kind, Math.round(c.x), Math.round(c.y) + f.h - g.h, c.flash > 0);
+  } else {
+    drawFallen(c.kind, Math.round(c.x), Math.round(c.y), c.flash > 0);
+  }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
@@ -1014,15 +1139,22 @@ function drawFallen(kind, x, y, flash) {
     // A rusty soldier on his side, 26x14. The rifle lies flat along the
     // bottom row pointing away from him; the cap and the pale face block with
     // the dark eye in it are what a player matches to the living toy.
-    R2(0, 12, 11, 2, '#6b7280'); R2(0, 12, 3, 1, '#4a5058');     // the rifle, down
-    R2(2, 4, 4, 8, '#4b3728');                                   // the cap
-    R2(6, 5, 7, 9, '#c9a98f'); R2(6, 5, 7, 2, lit('#e2cab4')); R2(6, 12, 7, 2, '#9b7d66');
-    R2(10, 7, 2, 2, '#2b1f16');                                  // the eye, sideways
-    // One dark column of shoulder between the face and the torso. Without it
-    // cap, face and body abut into a single 24-pixel bar and he reads as a
-    // loaf at anything under 3x.
-    R2(13, 5, 1, 9, '#6d4833');
-    R2(14, 4, 7, 10, '#9a6b4f'); R2(14, 4, 7, 2, lit('#bb8a6a')); R2(14, 12, 7, 2, '#6d4833');
+    // The cap is OFF, lying clear of his head, and the rifle is propped
+    // across him rising to the right. Both are in the outline, which is the
+    // only place detail survives at 3x: round 3 answered "he reads as a box
+    // with a face on it" with an interior colour break, and rows 4 to 13
+    // stayed occupied from x2 to x25 with no notch anywhere along the top.
+    // A tin soldier whose shako has come off is instantly a dead tin
+    // soldier, and it is the trick the jack's hat was already pulling.
+    R2(0, 2, 5, 3, '#4b3728'); R2(0, 5, 6, 1, '#3a2b1e');        // the cap, knocked off
+    R2(7, 5, 7, 9, '#c9a98f'); R2(7, 5, 7, 2, lit('#e2cab4')); R2(7, 12, 7, 2, '#9b7d66');
+    R2(11, 7, 2, 2, '#2b1f16');                                  // the eye, sideways
+    // The rifle, in three steps - a staircase is how a pixel drawing tilts -
+    // with the muzzle above the body line instead of hidden along the boards.
+    R2(12, 3, 5, 2, '#6b7280'); R2(16, 2, 5, 2, '#6b7280');
+    R2(20, 1, 5, 2, '#6b7280'); R2(24, 1, 1, 1, '#4a5058');
+    R2(14, 5, 1, 9, '#6d4833');                                  // the shoulder
+    R2(15, 5, 6, 9, '#9a6b4f'); R2(15, 5, 6, 2, lit('#bb8a6a')); R2(15, 12, 6, 2, '#6d4833');
     // The legs continue the body line below the spine, and the lower boot
     // reaches the boards - two stubs ABOVE the torso read as fins, and left
     // the far end of him two pixels up in the air.
@@ -1033,7 +1165,7 @@ function drawFallen(kind, x, y, flash) {
     // a chip out of his hip. Drawn dark, they were a shadow on the end of him.
     R2(20, 5, 5, 4, '#8a5f45'); R2(24, 5, 2, 4, '#4a3a2c');     // the far leg
     R2(20, 10, 5, 4, '#9a6b4f'); R2(24, 10, 2, 4, '#4a3a2c');   // the near one
-    R2(15, 7, 3, 2, 'rgba(190,120,70,0.55)');                    // rust
+    R2(16, 8, 3, 2, 'rgba(190,120,70,0.55)');                    // rust
   } else if (kind === 'r') {
     // A wind-up mouse on its back, 24x11: wheels up, key up, tail trailing.
     // It had four one-pixel LEGS, which the living mouse does not have - a
@@ -1041,11 +1173,27 @@ function drawFallen(kind, x, y, flash) {
     // pixel wide they would not survive the first scale change anyway. The
     // tail is the second-most identifiable thing about it after the key and
     // it was a 2-pixel stub.
-    R2(4, 1, 4, 3, '#8c8599'); R2(5, 2, 2, 1, '#2b2733');        // wheels, uppermost
-    R2(14, 1, 4, 3, '#8c8599'); R2(15, 2, 2, 1, '#2b2733');
-    R2(9, 0, 2, 4, '#e3c04a'); R2(8, 0, 4, 1, '#e3c04a');        // the key, still up
-    R2(2, 4, 16, 6, '#b9b3c7'); R2(3, 4, 14, 2, lit('#d2cdda')); R2(3, 9, 14, 2, '#8c8599');
-    R2(1, 5, 4, 4, '#8c8599'); R2(1, 6, 2, 2, '#2b2733');        // head and eye
+    // Wheels with their corners knocked off and a one-pixel hub, not
+    // rectangles with a letterbox slot in them: at 3x those read as two
+    // small crates. A wheel at this size needs a round corner or a hub and
+    // these had neither.
+    for (const wx of [4, 14]) {
+      R2(wx + 1, 1, 2, 1, '#8c8599');
+      R2(wx, 2, 4, 1, '#8c8599');
+      R2(wx + 1, 3, 2, 1, '#8c8599');
+      R2(wx + 1, 2, 1, 1, '#2b2733');                            // the hub
+    }
+    // No key. A toy lying on its BACK cannot be showing you its back, and
+    // the key was both the brightest thing on the corpse and the one element
+    // that should not have been visible at all. It is in the tipping drawing
+    // instead, which is the last frame you see it - and losing it here is
+    // what makes this picture the underside of a toy you are never otherwise
+    // allowed to see the underside of.
+    R2(3, 4, 14, 1, lit('#d2cdda'));                             // corners off, both ends
+    R2(2, 5, 16, 1, lit('#d2cdda'));
+    R2(2, 6, 16, 3, '#b9b3c7');
+    R2(3, 9, 14, 2, '#8c8599');
+    R2(1, 5, 4, 4, '#b9b3c7'); R2(2, 6, 1, 1, '#2b2733');        // head, with a small eye
     R2(18, 7, 3, 1, '#8c8599'); R2(21, 8, 3, 1, '#8c8599');      // the tail, limp
   } else {
     // A jack-in-the-box, 24x18: lid sprung open and bent, head slumped out

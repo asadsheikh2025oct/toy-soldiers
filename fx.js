@@ -97,14 +97,26 @@ const Fx = (() => {
   }
 
   // Tin shards: the body itself, in pieces. Heavy, spinning, and they land.
-  function shards(x, y, n, cols, power = 1) {
+  // `box` is the toy the pieces are coming off. Given one, each piece starts
+  // on its rim travelling outward instead of at its centre, which is what
+  // leaves the body visible during hit-stop: round 1 hid the debris behind
+  // the body and round 3 hid the body behind the debris, two thirds of it,
+  // on the three frames the freeze exists to show.
+  function shards(x, y, n, cols, power = 1, box = null) {
     for (let i = 0; i < n; i++) {
-      const a = rnd(-Math.PI * 0.92, -Math.PI * 0.08);
+      const a = rnd(-Math.PI * 0.95, -Math.PI * 0.05);
+      let sx = x + rnd(-2, 2), sy = y + rnd(-4, 4);
+      if (box) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const k = Math.min(box.w / 2 / (Math.abs(ca) || 1e-6),
+                           box.h / 2 / (Math.abs(sa) || 1e-6));
+        sx = x + ca * k; sy = y + sa * k;
+      }
       // 140-330 cleared the body and then kept going: the burst spread
       // over 325px and read as thin. Slower, with drag, lands it near its
       // own feet and doubles the apparent density for the same count.
       const sp = rnd(95, 210) * power;
-      piece({ x: x + rnd(-2, 2), y: y + rnd(-4, 4), drag: 0.9,
+      piece({ x: sx, y: sy, drag: 0.9,
               vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
               w: rnd(0, 1) < 0.4 ? 3 : 2, h: rnd(0, 1) < 0.45 ? 2 : 1,
               col: cols[(Math.random() * cols.length) | 0],
@@ -114,6 +126,17 @@ const Fx = (() => {
 
   // The one cog and the one spring. Deliberately singular: a toy that sheds
   // twelve cogs is a bag of cogs, and a toy that sheds one was a mechanism.
+  // A winder, tumbling. The hero wears one of these on his back, and until
+  // now no enemy had one anywhere - alive or dead. The only thing in a death
+  // that said CLOCKWORK was a nine-pixel cog, and five of the ten toys on
+  // this level shed nothing else at all: half the deaths in the game were a
+  // puff of dust, some tin, and nine pixels of mechanism.
+  function key(x, y, dir, col) {
+    piece({ x, y, vx: rnd(55, 125) * dir, vy: rnd(-215, -140),
+            w: 2, col, life: rnd(0.9, 1.4), spin: rnd(7, 13) * -dir,
+            shape: 'key', land: true, fade: 0.35 });
+  }
+
   function cog(x, y, dir, col) {
     piece({ x, y, vx: rnd(40, 110) * dir, vy: rnd(-200, -130),
             w: 3, col, life: rnd(0.9, 1.4), spin: rnd(9, 16) * dir,
@@ -127,14 +150,19 @@ const Fx = (() => {
 
   // A bullet biting into something: a few bright pixels thrown back along the
   // line it came in on, gone in a sixth of a second.
-  function spark(x, y, nx, ny, col = '#ffe9a8', n = 5) {
+  function spark(x, y, nx, ny, col = '#ffe9a8', n = 9) {
     for (let i = 0; i < n; i++) {
       const sp = rnd(60, 180);
-      // Jittered by a pixel. Spawned at one point, all five paint the same
-      // pixel on the frame that matters most - the first one.
+      // Jittered by a pixel. Spawned at one point, every one of them paints
+      // the same pixel on the frame that matters most - the first one.
+      //
+      // Five 1x1 pieces lasting a tenth of a second made the thing that
+      // happens most often in this game the faintest thing in it, and three
+      // reviews running said so. Nine, a third longer, and one of them twice
+      // the size, so the strike has a centre.
       piece({ x: x + rnd(-1, 1), y: y + rnd(-1, 1),
               vx: (-nx + rnd(-0.6, 0.6)) * sp, vy: (-ny + rnd(-0.6, 0.6)) * sp,
-              g: 300, w: 1, col, life: rnd(0.07, 0.17) });
+              g: 300, w: i === 0 ? 2 : 1, col, life: rnd(0.10, 0.22) });
     }
   }
 
@@ -142,10 +170,15 @@ const Fx = (() => {
   // inside it. One cross on its own is a dropped pixel wearing a hat - the
   // two together have an edge that moves, which is what a flash is.
   function flash(x, y, dx, dy, col = '#ffe9a8', dim = '#e09a4a') {
+    // The ring outlives the core and opens as it goes; the core has corners
+    // the ring does not cover. Before this they were both a fixed 9x7 for
+    // four frames, and the core's pixels were a strict subset of the ring's,
+    // so the only thing that changed on screen was the colour of a few
+    // interior pixels. A flash is an edge that moves.
     piece({ x, y, vx: dx * 20, vy: dy * 20, g: 0, w: 3, h: 3,
-            col: dim, life: 0.065, shape: 'glow', fade: 1 });
+            col: dim, life: 0.08, shape: 'glow', fade: 1 });
     piece({ x, y, vx: dx * 26, vy: dy * 26, g: 0, w: 3, h: 3,
-            col, life: 0.04, shape: 'flash', fade: 1 });
+            col, life: 0.035, shape: 'flash', fade: 1 });
   }
 
   // Run the pieces spawned since the mark forward a few frames, so a burst
@@ -203,6 +236,11 @@ const Fx = (() => {
         const t4 = [[1, -1], [3, 1], [1, 3], [-1, 1]];
         ctx.fillRect(x + t4[q][0], y + t4[q][1], 1, 1);
         ctx.fillRect(x + t4[(q + 2) % 4][0], y + t4[(q + 2) % 4][1], 1, 1);
+      } else if (p.shape === 'key') {
+        // A stem with a bow on the end, end over end.
+        const flat = Math.abs(Math.cos(p.ang)) < 0.5;
+        if (flat) { ctx.fillRect(x, y, 5, 1); ctx.fillRect(x, y - 1, 2, 3); }
+        else { ctx.fillRect(x, y, 1, 5); ctx.fillRect(x - 1, y, 3, 2); }
       } else if (p.shape === 'spring') {
         // Three coils, flattening as it tumbles.
         const flat = Math.abs(Math.cos(p.ang)) < 0.5;
@@ -211,13 +249,17 @@ const Fx = (() => {
           else ctx.fillRect(x, y + i * 2, 2, 1);
         }
       } else if (p.shape === 'flash') {
-        ctx.fillRect(x - 1, y, 5, 1);
+        // A tight core with four loose corners. The corners are the part the
+        // ring never covers, so the two shapes read as two things.
         ctx.fillRect(x, y - 1, 3, 3);
-        ctx.fillRect(x + 1, y - 2, 1, 5);
+        ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 4, y - 2, 1, 1);
+        ctx.fillRect(x - 2, y + 2, 1, 1); ctx.fillRect(x + 4, y + 2, 1, 1);
       } else if (p.shape === 'glow') {
-        ctx.fillRect(x - 3, y, 9, 1);
-        ctx.fillRect(x + 1, y - 3, 1, 7);
-        ctx.fillRect(x - 1, y - 1, 5, 3);
+        // Opens from a 3x3 to a 9x9 cross across its life.
+        const r = 1 + R((1 - t) * 3);
+        ctx.fillRect(x + 1 - r, y, r * 2 + 1, 1);
+        ctx.fillRect(x + 1, y - r, 1, r * 2 + 1);
+        ctx.fillRect(x, y - 1, 3, 3);
       } else {
         ctx.fillRect(x, y, gw, p.h);
       }
@@ -251,14 +293,21 @@ const Fx = (() => {
   // one, which is exactly what a phase 3 character tell is.
   function shake(amp, secs, dx = 0, dy = 1) {
     const d = Math.hypot(dx, dy) || 1;
-    const t = Math.max(sh.t, secs);
-    // The newest blow always sets the direction, even when a bigger one is
-    // still ringing: it is the thing that just happened. Only the
-    // amplitude is held at the larger of the two. And dur is set on BOTH
-    // paths, because t and dur drifting apart is what let a 2px shake
-    // come out at 11.
-    sh = { t, dur: t, amp: Math.max(amp, sh.t > 0 ? sh.amp : 0),
-           dx: dx / d, dy: dy / d };
+    // What the screen is doing at this instant, not what it was asked for.
+    // Round 3 kept the larger amplitude but reset dur, so every new call put
+    // the envelope back to 1: a landing arriving under a kill restarted the
+    // kill at full strength on the landing's axis. The axis was thrown away
+    // in the one case it exists for, which is the same fault round 2 had,
+    // inverted.
+    const live = sh.t > 0 ? sh.amp * (sh.t / sh.dur) : 0;
+    if (amp >= live) {
+      // A blow bigger than the ring it lands in takes over outright.
+      sh = { t: secs, dur: secs, amp, dx: dx / d, dy: dy / d };
+    } else {
+      // A smaller one cannot restart it. It turns it, and nothing else:
+      // a landing during a kill should not re-strike the kill.
+      sh = { t: sh.t, dur: sh.dur, amp: sh.amp, dx: dx / d, dy: dy / d };
+    }
   }
 
   // A DAMPED OSCILLATION ALONG ONE AXIS, in whole pixels.
@@ -277,17 +326,25 @@ const Fx = (() => {
   // at dead centre. 11Hz steps 66 degrees, so the samples walk round the
   // circle and the screen is somewhere other than home on nearly every
   // frame it is shaking.
-  const OMEGA = Math.PI * 2 * 11;
   function offset() {
     if (sh.t <= 0) return { x: 0, y: 0 };
-    const k = sh.amp * (sh.t / sh.dur) * Math.sin((sh.dur - sh.t) * OMEGA);
+    // A hit is a displacement that recovers, not a vibration. This used to
+    // be a decaying sine, and a sine starts at zero: the peak of the first
+    // half-cycle fell between two frames, so a 3px kill moved the screen 2
+    // and a 4px hurt moved it 3. Every shake in the game delivered a pixel
+    // less than it asked for, and the fix was never to ask for more.
+    //
+    // Now the first drawn frame IS the amplitude, and it eases back to rest
+    // without crossing over. At 3x on pixel art a shove reads as force where
+    // a three-cycle ring reads as a buzz.
+    const k = sh.amp * (sh.t / sh.dur);
     return { x: R(sh.dx * k), y: R(sh.dy * k) };
   }
 
   function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1 }; }
 
   return {
-    dust, scuff, shards, cog, spring, spark, flash, piece, preroll,
+    dust, scuff, shards, cog, key, spring, spark, flash, piece, preroll,
     update, draw, clear, held, offset, shake,
     hold: holdFor,
     get count() { return ps.length; },

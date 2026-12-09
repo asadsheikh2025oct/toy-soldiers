@@ -95,6 +95,23 @@ of phase 3 are drawn to this standard, in this system, at this resolution.
 reviewer independently called enemy death effects "the single highest-value hour
 of polish available".
 
+**On squash and stretch, after three independent reviews.** The squash is in and
+it works: `land1` is a real compression with graded dust and graded shake under
+it, and all three reviewers called the landing the best-felt moment in the game.
+The **stretch is not available at this resolution and the plan should stop
+asking for one.** `land1` is 36x35 against `run1` at 41x39, nothing in the game
+is ever taller than 41, and the plume is already on row 0 of a 64x56 frame:
+there is no room in the frame to grow upward. The honest version of "stretch"
+here is **narrower, not taller** - a `rise0` at the same 41 height and about 30
+wide, arms in and legs together, held two or three ticks off the ground.
+
+That drawing, and a second graded landing pose (`land0`), are **deferred to
+phase 3**, where the pose system gets a round of its own and nine more
+characters need the same treatment, so the cost is amortised across all of them.
+The third review put it plainly and this plan agrees: a second baked pose makes
+a good moment slightly better, and everything it would have displaced in round 4
+made a bad moment stop being bad.
+
 ### Phase 3 — The rest of the animation
 *The soldier's pose system from phase 1, applied to everything else. Right now
 every other sprite is drawn with ad-hoc canvas calls inside one function, which
