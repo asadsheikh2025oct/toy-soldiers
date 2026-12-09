@@ -254,10 +254,24 @@ Left on purpose, with the phase each belongs to:
 second.** It had no tell at all - the whole of its warning was a sound
 effect, and on one frame a head was out and a quarter of your wind was
 gone. It judders now: twenty-one ticks, three rising knocks, the crank
-turning, the crate shivering on the boards, and the lid SHUT throughout.
+turning, the crate shivering on the boards, and the BOX EMPTY throughout.
 `sealed()` keeps it safe from bullets, auto-aim and contact for the whole
-telegraph, which makes distance the answer to this character - the soldier
-you outshoot, the mouse you avoid, the jack you back away from.
+telegraph, so its warning always arrives before it can be touched.
+
+Two sentences in the first version of this entry were wrong and the fifth
+review killed both. The lid is **not** shut through the judder - it knocks to
+6 of its 7 and stands taller than the crate, which is most of why the tell
+reads at all; what holds is that nothing is out of the box yet. And
+"distance, not damage" was false at every distance measured: thirty-two runs
+across seven trigger distances and four reaction delays, and **holding the
+fire button killed the jack in all thirty-two**, denying it its shot more
+often than running away did, because the armour ends 37 ticks before the shot
+and three hits fit inside that. What the armour really buys is narrower and
+still worth having: **the jack is the only toy in the cast whose telegraph
+cannot be pre-empted** - the soldier can be shot while idle, the mouse
+mid-patrol, this one not until the lid has knocked. Whether backing off
+should also be the better answer is a question about `e.cool` and belongs to
+phase 5.
 
 Round 4's trap was disarmed first, as the review asked: `fireAt` no longer
 guesses the firing clip from `e.anim.clips.shoot`. The character names it in
@@ -318,12 +332,16 @@ The wheel check's typed floor became a ratio against the wheel as drawn,
 baked a second time with the body omitted: 100% correct, 77% with the draw
 order reversed, and the old floor of 18 pixels passed that second input.
 
-**Still owed by phase 3**, in the order the plan lists them: the jack's
-juddering lid, the wound-down toy's slump and salute, and the hero's cheer at
-the level end. The jack and the rescue toy are also the two characters that
-would finally exercise the parts of `pose.js` nothing has touched yet - the
-two-bone solver, clip chaining and `phase`/`carry` - which the first three
-reviews each noted and no round has yet had a reason to use.
+**Still owed by phase 3**: the wound-down toy's slump and salute, and the
+hero's cheer at the level end. The jack's juddering lid is delivered - round
+5 above - and the rusty soldier's thirteen hand-typed corpse colours are
+still his own rather than his living palette's, which is the last of that
+seam.
+
+The rescue toy is the one character left that would exercise the parts of
+`pose.js` nothing has touched - clip chaining in particular, since slump →
+wound → salute → idle is three handovers and `then`/`next` have been
+documented for a whole phase without a character using them.
 
 ### Phase 4 — Sound and music
 *GrassHopper's music engine is proven and directly reusable — a step sequencer

@@ -304,11 +304,18 @@ const DROP   = 18 / 60;
 // running game. The jack's suite counts ticks in the real loop.
 const over = (t, lim) => t >= lim - 1e-9;
 
-// A jack with its lid shut is armoured: bullets skip it, the player's
-// auto-aim does not pick it, and walking into it costs nothing. That now
-// covers the judder as well as the wait, which is the whole design of this
-// character - its telegraph happens from inside cover, so the answer to it
-// is distance rather than damage.
+// A jack that has not opened yet is armoured: bullets skip it, the player's
+// auto-aim does not pick it, and walking into it costs nothing. That covers
+// the judder as well as the wait, so its whole telegraph happens before it
+// can be touched.
+//
+// What that buys is a guaranteed warning, NOT "distance rather than
+// damage". The fifth review measured the latter across thirty-two runs and
+// holding the fire button won every one of them: the armour ends 37 ticks
+// before the shot (rise 21 + cool 16) and three hits fit inside that. What
+// is true is that this is the only toy you are not allowed to kill before
+// it has warned you - the soldier can be shot while idle, the mouse
+// mid-patrol, this one not until the lid has knocked.
 //
 // It was three separate `e.state === 'hide'` comparisons in three
 // unconnected places. Adding a fourth state in front of them would have
@@ -741,13 +748,20 @@ function update(dt) {
       //
       // Five states, all of them timers this simulation owns, so the
       // drawing never has to infer what the toy is doing. The judder is the
-      // tell and the lid is SHUT through all of it: `sealed()` keeps it
-      // safe from bullets, from the player's auto-aim and from contact for
-      // the whole telegraph, which is what makes backing off the answer to
-      // this character rather than shooting it.
+      // tell, and `sealed()` keeps it safe from bullets, from auto-aim and
+      // from contact for the whole of it - so the warning always arrives
+      // before the player can do anything about the thing giving it. The
+      // lid itself is NOT shut through the judder; it knocks to 6 of 7. See
+      // `sealed` for what that armour does and does not buy.
       if (e.state === 'hide') {
         // stay shut long enough for the player to see it is shut, and safe
-        if (e.t > 1.6 && sees && Math.abs(dx) < 220) { e.state = 'judder'; e.t = 0; Sfx.pop(); }
+        // `Math.abs(dx) < 220` used to be here as well and it was dead:
+        // `sees` already caps at FIRE_RANGE, which is 200. It read as a
+        // wake-up radius wider than the fire radius, and there is no such
+        // thing - a reader would take it for a design decision that the
+        // code does not implement. Making it real is a difficulty change
+        // and belongs to phase 5.
+        if (e.t > 1.6 && sees) { e.state = 'judder'; e.t = 0; Sfx.pop(); }
       } else if (e.state === 'judder') {
         // No `sees` term: once the lid starts knocking it is coming open.
         // A tell that can be called off by stepping behind a chair leg is
@@ -756,7 +770,12 @@ function update(dt) {
       } else if (e.state === 'rise') {
         if (over(e.t, RISE)) { e.state = 'up'; e.t = 0; e.cool = 0.25; }
       } else if (e.state === 'up') {
-        e.cool -= dt;
+        // `down()`, not `-= dt`. The 0.25s cool is meant to be 15 ticks and
+        // counted 16: fifteen subtractions of 1/60 leave a float residue
+        // just above zero, so it takes a sixteenth to go negative. It is the
+        // same tail as `over()` on the way up and the same tail that made
+        // the soldier's wind-up 22 ticks behind a 21-tick drawing.
+        e.cool = down(e.cool, dt);
         if (e.cool <= 0 && sees) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
         if (e.t > 2.4) { e.state = 'drop'; e.t = 0; }
       } else if (e.state === 'drop') {
@@ -877,7 +896,21 @@ function update(dt) {
     if (b.life <= 0) continue;
     for (const e of enemies) {
       if (!e.alive || b.life <= 0) continue;
-      if (sealed(e)) continue;                                 // the lid protects it
+      if (sealed(e)) {
+        // The lid protects it - and now SAYS SO. The character's whole
+        // mechanic was invisible: a bullet passing through a sealed jack
+        // drew nothing, made no sound and was not even consumed, so a
+        // player holding the trigger through the telegraph got no signal
+        // that they were wasting their shots on a closed box. A spark off
+        // the lid is the cheapest honest feedback available, and phase 4
+        // owns the sound that should go with it.
+        //
+        // The bullet is NOT consumed, deliberately: being denied is the
+        // message, and eating the shot as well would punish a reasonable
+        // mistake twice.
+        if (hit(b, e)) Fx.spark(b.x, b.y, -Math.sign(b.vx) || 1);
+        continue;
+      }
       if (hit(b, e)) {
         // Four frames. Eight was long enough that the eye stopped reading
         // the white bands as light and started reading them as markings -
@@ -1561,11 +1594,29 @@ function drawEnemy(e) {
 // frame and asserts every character advances the clip it is PLAYING.
 function jackArt(e) {
   const a = e.anim;
-  if (e.hurt > 0 && a.name !== 'hurt') a.set('hurt', true);
+  // THE SEALED STATES TAKE THE CLIP BACK, and they are first for that
+  // reason. A toy that cannot be shot must not be drawn as a toy you would
+  // shoot at.
+  //
+  // This read `if (e.hurt > 0 ...) else if (a.name === 'hurt' && !a.done)`
+  // FIRST, so a flinch could outlive the state that started it. A bullet
+  // landing in the last third of `drop` carried `hurt` into `hide`, and the
+  // game then drew `hurt2` - lid 7, head out at rise 17, cap and all - on a
+  // jack that `sealed()` makes immune to bullets, invisible to auto-aim and
+  // free to walk into. Measured: eight frames per hit, and twenty-seven
+  // across one run with the trigger held.
+  //
+  // It is the same fault this character already shipped once, which the
+  // round was pleased with itself for catching: the set of drawings a state
+  // can show is NOT the set its author listed, it is whatever outlives its
+  // clip. The check that was meant to carry that lesson could not see this
+  // one because it read a list of seven pose names typed by hand. It asks
+  // the running game now.
+  if (e.state === 'hide') a.set('shut');
+  else if (e.state === 'judder') a.set('judder');
+  else if (e.hurt > 0 && a.name !== 'hurt') a.set('hurt', true);
   else if (a.name === 'hurt' && !a.done) { /* the flinch finishes */ }
   else if (a.name === 'shoot' && !a.done && e.state === 'up') { /* the shot finishes */ }
-  else if (e.state === 'hide') a.set('shut');
-  else if (e.state === 'judder') a.set('judder');
   else if (e.state === 'rise') a.set('rise');
   else if (e.state === 'drop') a.set('drop');
   else a.set('up');
@@ -1623,14 +1674,15 @@ function drawTipping(kind, x, y, flash) {
     R2(5, 13, 3, 3, '#6f6882'); R2(6, 14, 1, 1, '#241f2c');    // front wheel, driven in
     R2(0, 11, 5, 5, '#b3abc4'); R2(1, 12, 1, 1, '#241f2c');    // the head, down
   } else {
-    R2(14, 2, 7, 2, '#44538a'); R2(19, 0, 5, 2, '#44538a');    // the lid, leaving
-    R2(5, 7, 2, 1, '#9aa3b0'); R2(3, 6, 2, 1, '#9aa3b0');      // the spring, stretched
-    R2(4, 5, 2, 1, '#9aa3b0'); R2(2, 4, 2, 1, '#9aa3b0');
-    R2(6, 8, 14, 4, '#5c6ea8'); R2(6, 8, 14, 2, lit('#8fa0d4'));
-    R2(8, 12, 14, 4, '#5c6ea8'); R2(10, 16, 12, 4, '#3c4a74'); // the box, on its corner
-    R2(0, 2, 5, 3, '#c0533f');                                 // the hat, going
-    R2(0, 6, 6, 6, '#d8d2e4'); R2(0, 6, 6, 2, lit('#efe9f6')); // the head, out over the lip
-    R2(2, 9, 2, 2, '#2b2733'); R2(5, 9, 1, 2, '#2b2733');
+    const J = Jack.palette;                                    // see drawFallen
+    R2(14, 2, 7, 2, J.box.mid); R2(19, 0, 5, 2, J.box.mid);    // the lid, leaving
+    R2(5, 7, 2, 1, J.steel.light); R2(3, 6, 2, 1, J.steel.light);  // the spring, stretched
+    R2(4, 5, 2, 1, J.steel.light); R2(2, 4, 2, 1, J.steel.light);
+    R2(6, 8, 14, 4, J.box.body); R2(6, 8, 14, 2, lit(J.box.light));
+    R2(8, 12, 14, 4, J.box.body); R2(10, 16, 12, 4, J.box.shade); // the box, on its corner
+    R2(0, 2, 5, 3, J.paint.body);                              // the hat, going
+    R2(0, 6, 6, 6, J.cream.body); R2(0, 6, 6, 2, lit(J.cream.lit)); // the head, over the lip
+    R2(2, 9, 2, 2, J.steel.dark); R2(5, 9, 1, 2, J.steel.dark);
   }
 }
 
@@ -1655,11 +1707,25 @@ function drawCorpse(c) {
 }
 
 // The three lying drawings, head to the left; drawCorpse mirrors them. These
-// are flat fillRect only - no arc, no ellipse, no stroke - which is why the
-// corpse is the one picture of each toy in this game that is drawn to the
-// palette the hero was settled on. The living toys still are not: that is
-// phase 3's job, and it is why these are drawn from the first frame of the
-// death rather than cutting to them halfway through.
+// are flat fillRect only - no arc, no ellipse, no stroke.
+//
+// THE CORPSE IS PART OF THE CHARACTER AND IT IS PAINTED LAST, WHICH IS HOW
+// IT GETS LEFT BEHIND. This comment used to claim the corpses were the one
+// set of drawings already on the hero's settled palette and the living toys
+// were not. Phase 3 has inverted that one character at a time, and twice
+// the inversion was noticed only when somebody opened a screenshot: round 4
+// put the mouse's corpse onto its living palette, and round 5 repainted the
+// living jack and left its corpse behind - so for a commit the jack died by
+// turning from a near-black navy crate with a cream head into a bright mid
+// blue box with a lavender head, crate luma 32 to 110, which is the exact
+// colour jack.js names as the mistake it was correcting.
+//
+// Nothing in any suite can see this. Every palette and contrast check in
+// the project reads a character's baked atlas, and these are fillRect in
+// game.js. So the jack's are written against `Jack.palette` directly rather
+// than copied as hex, which is one better than the mouse's - there is no
+// second copy to drift. The rusty soldier's thirteen colours are still
+// hand-typed and still his own; that is round 6's to finish.
 //
 // `lit` is the hit flash, and it takes the HIGHLIGHTS only. Swapping the base
 // colour made the toy a white block with a dark cap for the whole of hit-stop:
@@ -1737,16 +1803,20 @@ function drawFallen(kind, x, y, flash) {
     // you. For the 1.3 seconds the body lasts, a player who looked away could
     // not tell whether they had killed it or it had hidden. A toy that dies by
     // becoming invisible is the fault this whole phase exists to fix.
-    R2(8, 8, 16, 10, '#5c6ea8'); R2(9, 9, 14, 2, lit('#8fa0d4')); R2(8, 15, 16, 3, '#3c4a74');
+    //
+    // The colours come from Jack.palette, not from hex typed here, so the
+    // dead jack cannot be a different toy from the living one again.
+    const J = Jack.palette;
+    R2(8, 8, 16, 10, J.box.body); R2(9, 9, 14, 2, lit(J.box.light)); R2(8, 15, 16, 3, J.box.shade);
     // The lid, in three steps rather than a rotation - a staircase is how a
     // pixel drawing tilts.
-    R2(10, 5, 7, 2, '#44538a'); R2(15, 3, 6, 2, '#44538a'); R2(19, 2, 5, 2, '#44538a');
-    R2(10, 5, 7, 1, lit('#8fa0d4'));
-    R2(7, 9, 2, 1, '#9aa3b0'); R2(5, 8, 2, 1, '#9aa3b0');        // the spring, kinked
-    R2(6, 10, 2, 1, '#9aa3b0'); R2(4, 10, 2, 1, '#9aa3b0');
-    R2(0, 8, 5, 3, '#c0533f'); R2(1, 7, 3, 1, '#c0533f');        // the hat, come off
-    R2(0, 11, 7, 7, '#d8d2e4'); R2(0, 11, 7, 2, lit('#efe9f6'));  // the head, slumped
-    R2(2, 14, 2, 2, '#2b2733'); R2(5, 14, 1, 2, '#2b2733');
+    R2(10, 5, 7, 2, J.box.mid); R2(15, 3, 6, 2, J.box.mid); R2(19, 2, 5, 2, J.box.mid);
+    R2(10, 5, 7, 1, lit(J.box.light));
+    R2(7, 9, 2, 1, J.steel.light); R2(5, 8, 2, 1, J.steel.light);   // the spring, kinked
+    R2(6, 10, 2, 1, J.steel.light); R2(4, 10, 2, 1, J.steel.light);
+    R2(0, 8, 5, 3, J.paint.body); R2(1, 7, 3, 1, J.paint.shade);    // the hat, come off
+    R2(0, 11, 7, 7, J.cream.body); R2(0, 11, 7, 2, lit(J.cream.lit)); // the head, slumped
+    R2(2, 14, 2, 2, J.steel.dark); R2(5, 14, 1, 2, J.steel.dark);
   }
 }
 

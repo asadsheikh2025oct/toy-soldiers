@@ -418,7 +418,6 @@ function runTests() {
     const e = enemies.find(x => x.kind === kind && x.anim);
     player.x = e.x - 110; player.y = e.y; player.vx = player.vy = 0; player.invuln = 1e9;
     const seen = {};             // clip -> { frames, poses:Set }
-    let drawnFrames = 0;
     for (let i = 0; i < 240; i++) {
       const held = tick(1 / 60);
       draw();
@@ -430,7 +429,6 @@ function runTests() {
       // would report every healthy character as frozen - and the natural
       // "fix" for that is to loosen the check until it passes for ever.
       if (e.x + e.w >= cam.x - 40 && e.x <= cam.x + W + 40) {
-        drawnFrames++;
         const c = e.anim.name;
         (seen[c] = seen[c] || { frames: 0, poses: new Set() });
         seen[c].frames++; seen[c].poses.add(e.anim.pose());
@@ -444,7 +442,6 @@ function runTests() {
       `${c} ${v.poses.size}/${e.anim.clips[c].frames.length} drawings in ${v.frames}f`).join(', ');
     if (!judged.length || bad.length) stuck.push(report || `${kind}: no clip seen long enough`);
     else fine.push(report);
-    void drawnFrames;
   }
   rec('anim', 'every character advances the clip it is PLAYING, on screen',
       stuck.length === 0 && kinds.length > 0,

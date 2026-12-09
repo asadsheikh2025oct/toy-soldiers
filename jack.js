@@ -6,15 +6,32 @@
 //  and then on one frame a head was out and a quarter of your wind was
 //  gone. The whole of its tell was a sound effect.
 //
-//  So the lid judders. Twenty-one ticks of it, three rising knocks, with
-//  the crank turning and the crate shivering on the boards, and the lid
-//  still SHUT the whole time - which is the point. The soldier you answer
-//  by shooting first and the mouse you answer by not being there; this one
-//  you answer by backing off while it is still armoured. Three enemies and
-//  three answers, and this time that sentence is true: round 4 claimed it
-//  about the mouse and the fourth review took it apart, because the mouse
-//  and the soldier both re-aim on every tick of their tell and differ only
-//  in how long their attack takes to arrive.
+//  So the lid judders. Twenty-one ticks of it, three rising knocks, the
+//  crank turning and the crate shivering on the boards - and the BOX STAYS
+//  EMPTY throughout. Not shut: the lid knocks to 6 of its 7 and stands
+//  taller than the crate at the top of the third knock, which is most of
+//  why the tell is readable at all. What holds until the knocking stops is
+//  that there is nothing out of the box yet.
+//
+//  WHAT THE ARMOUR ACTUALLY BUYS, measured rather than asserted. It is not
+//  "distance rather than damage"; that sentence was in three files and the
+//  fifth review killed it with thirty-two runs across seven distances and
+//  four reaction delays. Holding the fire button killed the jack in all
+//  thirty-two and denied it its shot more often than running away did,
+//  because the armour ends 37 ticks before the shot does and three hits fit
+//  in that window at any range the thing can trigger from.
+//
+//  What it buys is this: THE JACK IS THE ONLY TOY IN THE CAST WHOSE
+//  TELEGRAPH CANNOT BE PRE-EMPTED. The rusty soldier can be killed while he
+//  is standing idle; the mouse can be killed mid-patrol, before it ever
+//  coils. This one cannot be touched until it has shown you the knock. That
+//  is a real and distinct contribution and it is not a claim about
+//  distance - whether backing off should ALSO be the better answer is a
+//  question about `e.cool`, and it belongs to phase 5.
+//
+//  Round 4 made the same kind of mistake about the mouse and the fourth
+//  review took it apart. Three rounds running now, a comment in this
+//  project has stated something measured-sounding that the build refutes.
 //
 //  WHAT IT IS. A lithographed tin crate with a brass crank, and a tin ball
 //  on a steel spring wearing a two-pointed jester cap with bobbles. A
@@ -33,7 +50,7 @@
 //  is the part that is furniture and the head is the part that shoots you,
 //  so the separation lands where the player's attention needs to be.
 //
-//  Measured on a real frame rather than asserted: crate body 32.1 luma,
+//  Measured on a real frame rather than asserted: crate body 32.0 luma,
 //  head 184.8, with the wallpaper between them at 55 to 88 and the floor at
 //  84 to 133. The first version of this character said all of the above and
 //  put the crate at 59.6, sitting on top of five of the room's ten
@@ -47,7 +64,7 @@
 //       colour, or they cannot fail.
 //    4. The palette is measured against a REAL FRAME of the level.
 //    5. Rotating parts sample consecutive steps of their own table, never
-//       the odd eighths of a longer one - that is how the soldier's key
+//       the odd eighths of a longer one - that is how the rusty soldier's
 //       aliased four drawings down to three.
 //    6. Nothing in a comment that has not been measured.
 //
@@ -79,7 +96,7 @@ const Jack = (() => {
     // screenshot I took, because that screenshot happened to be against a
     // lighter stripe of the wall.
     //
-    // Body sits at 32.1 now: 22.9 clear of the darkest wallpaper tone and
+    // Body sits at 32.0 now: 22.9 clear of the darkest wallpaper tone and
     // 70 clear of the floor. `light` and `lit` do overlap the wallpaper's
     // range, which is allowed and deliberate - they are the sparse lit edge
     // of a dark object, not its mass, and the check measures body for the
@@ -92,7 +109,8 @@ const Jack = (() => {
     // it hangs in the air above the crate against the wallpaper - so it is
     // dark for the same reason the mouse's wire tail is dark.
     steel: ramp('#1b1d24', '#2b2f3a', '#454b5c', '#636b80', '#868fa6'),
-    // The crank. The same dull brass as the soldier's key and the mouse's,
+    // The crank. The same dull brass as the tin soldier's key and the
+    // mouse's,
     // because one material across the cast reads as one manufacturer.
     brass: ramp('#4a3813', '#6b521c', '#937327', '#bd9a3c', '#e2c56a'),
     // The cap, and the painted grin. The mouse's printed-paint ramp
@@ -364,7 +382,13 @@ const Jack = (() => {
   add('drop1', { lid: 7, rise: 12, squash: 1 });
   add('drop2', { lid: 6, rise:  7, squash: 2 });
   add('drop3', { lid: 3, rise:  2, squash: 2 });
-  add('drop4', { lid: 0, rise:  0, squash: 0 });
+  // ONE PIXEL AJAR, and that pixel is a promise. `drop4` was lid 0 - which
+  // is pixel-identical to `shut1` - but `drop` is NOT sealed, so for the
+  // five frames it holds, a box that looks exactly like the safe one costs
+  // 25 wind to walk into. The corpse's own comment in game.js is about this
+  // same fault in a different place: a toy must not wear the picture that
+  // means "harmless" while it is not.
+  add('drop4', { lid: 1, rise:  0, squash: 0 });
 
   // -------------------------------------------------------------- clips ----
   const clips = {

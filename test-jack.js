@@ -97,28 +97,105 @@ function runJackTests() {
   // wearing its hat through a closed lid has no tell at all: there is
   // nothing for the judder to change FROM.
   //
-  // Measured by colour and not by eye, over every pose the simulation can
-  // show while the thing is still sealed.
+  // THE SET OF SEALED DRAWINGS IS MEASURED, NOT TYPED. This is the whole of
+  // what the round got wrong twice.
+  //
+  // The first version of this check ran over a hand-written list -
+  // `['shut1','drop4']` plus the judder frames - which is the author's
+  // belief about what the game can draw while it is immune, not a fact
+  // about the game. The game escaped it immediately: a bullet landing in
+  // the last third of `drop` carried the `hurt` clip into `hide`, and
+  // `hurt2` is lid 7 with the head out at rise 17. Eight frames of wide-open
+  // jack, per hit, that bullets skip and contact cannot touch. The list had
+  // no entry for it because no author would think to write one.
+  //
+  // So the set comes off the running game, with the jack actually being
+  // shot, and the pixel check runs over whatever that produces. If a future
+  // state, clip or interruption puts a new drawing on screen while sealed,
+  // this finds it without anyone remembering to add a name.
+  const wasMuted0 = Sfx.muted; Sfx.muted = true;
+  reset();
+  const js = enemies.find(e => e.kind === 's');
+  js.hp = 999;                                  // survive, so the flinch can be seen
+  // FEET ON THE JACK'S OWN SURFACE, AND ON THE SAME SHELF.
+  //
+  // The jack stands on a five-tile shelf two tiles above the floor.
+  // `player.y = js.y` alone puts the player in mid-air beside it, and
+  // standing 70px away puts them off the end of the shelf - either way they
+  // fall, and from then on every bullet leaves 40px below the hitbox. The
+  // patrol bounds are derived from the shelf the toy is standing on, so
+  // clamping to them is how a check gets onto the same surface as its
+  // subject without hard-coding the level.
+  player.x = Math.max(js.min, js.x - 70);
+  player.y = js.y + js.h - player.h;
+  player.vx = player.vy = 0; player.invuln = 1e9; player.facing = 1;
+  const sealedPoses = new Set(), seenByClip = {};
+  for (let i = 0; i < 1500; i++) {
+    keys.fire = true;
+    const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
+    (seenByClip[js.anim.name] = seenByClip[js.anim.name] || new Set()).add(js.anim.pose());
+    if (js.state === 'hide' || js.state === 'judder') sealedPoses.add(js.anim.pose());
+  }
+  keys.fire = false;
+  Sfx.muted = wasMuted0;
+
+  // While that scenario is running, it is the only one in the project that
+  // SHOOTS the jack - so it is the only one that can see the flinch. The
+  // other live-game check never fires a bullet, and the generic one in
+  // test-game.js skips `hurt` because it only sees clips that play long
+  // enough. Two drawings nobody was looking at, in the clip that caused
+  // this round's one real behaviour bug.
+  const hurtSeen = (seenByClip.hurt || new Set()).size;
+  rec('play', 'the flinch reaches the screen too, both drawings of it',
+      hurtSeen === Jack.clips.hurt.frames.length,
+      `${hurtSeen} of ${Jack.clips.hurt.frames.length} hurt drawings seen while the jack was ` +
+      `actually being shot at`);
+
+  // First, by PARAMETER: a sealed jack is a shut jack, so nothing it draws
+  // may have the lid up or the head out.
+  // The invariant is THE BOX IS STILL EMPTY, not "the lid is down".
+  //
+  // The lid is emphatically not down during the judder - it knocks to 6 of
+  // its 7 and stands taller than the crate - and the round shipped three
+  // comments saying it was. The lid banging open IS the tell and it should
+  // not be made smaller to rescue a sentence. What the armour actually
+  // promises is narrower and still worth checking: while the jack cannot be
+  // shot, there is nothing out of the box to shoot at. The head, the cap
+  // and the spring stay inside until `sealed()` stops being true.
+  const outWhileSealed = [...sealedPoses].filter(n => (Jack.poses[n] || {}).rise > 0)
+    .map(n => `${n} (rise ${Jack.poses[n].rise})`);
+  const lids = [...sealedPoses].map(n => (Jack.poses[n] || {}).lid || 0);
+  rec('shut', 'while the jack cannot be shot, there is nothing out of the box to shoot at',
+      outWhileSealed.length === 0 && sealedPoses.size > 0,
+      outWhileSealed.length
+        ? `head out while immune: ${outWhileSealed.join(', ')}`
+        : `${sealedPoses.size} drawings observed while sealed, every one with the head in ` +
+          `(lids ${Math.min(...lids)}..${Math.max(...lids)} of 7 - the lid does open, that is the tell)`);
+
+  // Then by PIXEL, over that same measured set: no cream, cap red or spring
+  // steel above the crate's top row. The parameter check above would miss a
+  // drawing that leaks without using `lid` or `rise` to do it.
   const CRATE_T = Jack.anchor.y + Jack.box.h - Jack.crateH;
   const headCols = new Set([...Object.values(Jack.palette.cream),
                             ...Object.values(Jack.palette.paint),
                             ...Object.values(Jack.palette.steel)]);
   const leaks = [];
-  for (const name of ['shut1', 'drop4'].concat(Jack.clips.judder.frames.map(f => f[0]))) {
+  for (const name of sealedPoses) {
+    if (!sheet.has(name)) continue;
     const px = pixelsOf(name);
-    const bad = [];
+    let bad = 0;
     for (let y = 0; y < CRATE_T; y++)
       for (let x = 0; x < F.w; x++) {
         const i = (y * F.w + x) * 4;
-        if (px[i+3] >= 250 && headCols.has(hexAt(px, i))) bad.push(`${x},${y}`);
+        if (px[i+3] >= 250 && headCols.has(hexAt(px, i))) bad++;
       }
-    if (bad.length) leaks.push(`${name}: ${bad.length}px`);
+    if (bad) leaks.push(`${name}: ${bad}px`);
   }
-  rec('shut', 'NOTHING of the head, cap or spring shows above a shut lid',
-      leaks.length === 0,
+  rec('shut', 'and no head, cap or spring shows above the lid in any of them',
+      leaks.length === 0 && sealedPoses.size > 0,
       leaks.join('; ') ||
-      `clean across shut1, drop4 and all ${Jack.clips.judder.frames.length} judder frames ` +
-      `(verified by restoring the bug: 8 to 24 px of cap leaked through every one of them)`);
+      `clean across all ${sealedPoses.size} drawings the game showed while sealed ` +
+      `(verified by restoring the cap bug: 8 to 24 px leaked through every one)`);
 
   // And the lid being shut has to be the LOW silhouette, so that the judder
   // is a change the eye can find. If a shut jack were as tall as an open
@@ -235,39 +312,72 @@ function runJackTests() {
       stuck.join('; ') || Object.entries(posesIn).map(([c, s]) => `${c} ${s.size}`).join(', '));
 
   // ------------------------------------------------------- the lid armours --
-  // The judder happens from INSIDE COVER, and that is the whole design: the
-  // answer to this character is distance, not damage. If a bullet could
-  // land during the tell then the tell would be an invitation to shoot
-  // rather than a warning to back off, and the three enemies would have two
-  // answers between them instead of three.
+  // The whole telegraph happens before the jack can be touched, which is
+  // what makes its warning unskippable - the one thing this character has
+  // that the other two do not.
+  //
+  // NOT "distance, not damage", which is what this comment said and what
+  // the fifth review disproved in thirty-two runs: holding fire beats
+  // backing off at every distance and every reaction delay, because the
+  // armour ends 37 ticks before the shot. Whether that should change is a
+  // phase 5 question about `e.cool`. What phase 3 owes is a check that
+  // measures the armour that does exist.
   //
   // Measured by firing at it, not by reading the branch. `sealed()` was
   // three separate `state === 'hide'` comparisons in three unconnected
   // places before this round, and adding a state in front of them would
   // have left it shootable through a shut lid in all three.
+  // COUNT THE BULLETS THAT ACTUALLY ARRIVE. Without that this check is a
+  // formality, and the first version of it was exactly that.
+  //
+  // It set `player.y = j2.y`. The jack stands on a shelf two tiles above
+  // the floor, so the player was placed in mid-air beside it, fell, and
+  // from about tick 24 onward fired along a line below the hitbox
+  // altogether. ZERO bullets reached the jack during the judder - and the
+  // check reported `hp 3 through the judder` as a pass, because 3 is what
+  // an unshot jack has. Delete `'judder'` from `sealed()` and it stayed
+  // green. The one mechanic this character is built on had a check that
+  // could not fail.
+  //
+  // So: feet on the jack's own surface, and the overlaps are counted
+  // directly - a bullet whose box crosses the hitbox is an arrival whether
+  // or not `sealed()` let it through.
   reset();
   const j2 = enemies.find(e => e.kind === 's');
-  player.x = j2.x - 60; player.y = j2.y; player.vx = player.vy = 0; player.invuln = 1e9;
-  player.facing = 1;
-  const hpAt = {}; let shotsFired = 0;
-  for (let i = 0; i < 260; i++) {
+  player.x = Math.max(j2.min, j2.x - 60);
+  player.y = j2.y + j2.h - player.h;
+  player.vx = player.vy = 0; player.invuln = 1e9; player.facing = 1;
+  const hpAt = {}, arrivals = {};
+  let shotsFired = 0;
+  for (let i = 0; i < 400; i++) {
     keys.fire = true;
+    // Sampled BEFORE the tick, because a bullet that lands is removed
+    // inside it. Sampling after counts only the ones that passed through,
+    // which reads as zero arrivals in exactly the states where the bullets
+    // are being stopped - the opposite of what this is measuring.
+    for (const b of bullets) {
+      if (b.x < j2.x + j2.w && b.x + b.w > j2.x && b.y < j2.y + j2.h && b.y + b.h > j2.y)
+        arrivals[j2.state] = (arrivals[j2.state] || 0) + 1;
+    }
     const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
     hpAt[j2.state] = Math.min(hpAt[j2.state] === undefined ? 9 : hpAt[j2.state], j2.hp);
     shotsFired = stats.shots;
+    if (!j2.alive) break;
   }
   keys.fire = false;
-  rec('armour', 'a shut lid stops bullets, and the judder is still a shut lid',
-      hpAt.hide === 3 && (hpAt.judder === undefined || hpAt.judder === 3),
-      `after ${shotsFired} shots at point-blank range: hp ${hpAt.hide} while hiding, ` +
-      `${hpAt.judder === undefined ? 'n/a' : hpAt.judder} through the judder, ` +
-      `${hpAt.up === undefined ? 'n/a' : hpAt.up} once it is out`);
+  rec('armour', 'bullets really do reach a sealed jack, through the judder as well as the wait',
+      (arrivals.hide || 0) > 0 && (arrivals.judder || 0) > 0 &&
+      hpAt.hide === 3 && hpAt.judder === 3,
+      `${shotsFired} shots from the same shelf: ${arrivals.hide || 0} bullets overlapped it while ` +
+      `hiding and ${arrivals.judder || 0} during the judder, and its hp was ${hpAt.hide}/${hpAt.judder} ` +
+      `through both. The first version of this stood the player in mid-air beside a shelf, ` +
+      `delivered 0 bullets during the judder, and passed.`);
 
   // And it HAS to become killable once it is out, or the armour is not a
   // trade, it is immunity.
   rec('armour', 'and it is killable once the head is out',
       hpAt.up !== undefined && hpAt.up < 3,
-      `hp fell to ${hpAt.up} while up`);
+      `hp fell to ${hpAt.up} while up, after ${arrivals.up || 0} bullets reached it`);
 
   // ------------------------------------------------------------ the muzzle --
   // Off the ART, recorded by the paint function as it paints the grin. The
@@ -352,6 +462,43 @@ function runJackTests() {
       crate < 90 && head > 150 && head - crate >= 90,
       `crate ${crate.toFixed(1)} (dark, recedes), head ${head.toFixed(1)} (pale, pops), ` +
       `${(head - crate).toFixed(1)} luma apart`);
+
+  // ----------------------------------------------------------- the corpse ----
+  // THE CORPSE IS PART OF THE CHARACTER, and no palette check in this
+  // project could see it, because they all read a baked atlas and the
+  // fallen and tipping drawings are fillRect straight into game.js.
+  //
+  // Round 5 repainted the living jack and left the dead one behind. On
+  // screen it died by turning from a near-black navy crate with a cream
+  // head into a bright mid-blue box with a lavender head - crate luma 32 to
+  // 110, into the very colour `jack.js` names as the mistake it was
+  // correcting. A screenshot found it; 202 green checks did not.
+  //
+  // Read off the real canvas rather than the source, because the question
+  // is what the player sees. `ctx` is a const in game.js, so this borrows
+  // the real one under an identity transform and the live frame repaints
+  // over it on the next tick.
+  const livingCols = new Set();
+  for (const name of sheet.names) {
+    if (/Hit$/.test(name)) continue;
+    const px = pixelsOf(name);
+    for (let i = 0; i < px.length; i += 4) if (px[i+3] >= 250) livingCols.add(hexAt(px, i));
+  }
+  const corpseCols = new Set();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, 80, 44);
+  drawFallen('s', 4, 20, false);
+  drawTipping('s', 44, 16, false);
+  const cpx = ctx.getImageData(0, 0, 80, 44).data;
+  ctx.restore();
+  for (let i = 0; i < cpx.length; i += 4) if (cpx[i+3] >= 250) corpseCols.add(hexAt(cpx, i));
+  const orphan = [...corpseCols].filter(c => !livingCols.has(c));
+  rec('seam', 'the dead jack is painted in the living jack\u2019s own colours',
+      corpseCols.size > 0 && orphan.length === 0,
+      `${corpseCols.size} colours across the fallen and tipping drawings, all of them in the ` +
+      `living atlas` + (orphan.length ? `; orphans: ${orphan.slice(0, 8).join(' ')}` : '') +
+      ` (before the repaint: 9 colours, 0 of them)`);
 
   // ---------------------------------------------------------------- the doc --
   // The parameter table in jack.js is MEASURED against Jack.poses, because
