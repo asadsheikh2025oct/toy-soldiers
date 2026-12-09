@@ -154,6 +154,19 @@ const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 6;
 // down once, here.
 const HOLD = 0.05;
 
+// How long a rusty soldier winds himself before he fires: 21 ticks, and the
+// number is the whole fairness argument. At 60fps the player needs about
+// 12 frames to see a thing and act on it, and he runs 190px a second, so
+// 21 frames is 66 pixels of room to get out of the way - two body widths,
+// and a hair over a third of a second. Shorter and the tell is decoration;
+// much longer and he stops being a threat at all.
+//
+// It is also exactly the length of the wind clip in rusty.js (3 poses, 7
+// ticks each). That is on purpose and the suite asserts it: a tell whose
+// drawing and whose timer disagree is worse than no tell, because the
+// player learns the picture and the picture lies.
+const WIND = 21 / 60;
+
 function parseLevel() {
   enemies = []; pickups = []; rescues = [];
   let start = { x: 60, y: 200 }, goal = null;
@@ -190,7 +203,15 @@ function patrolBounds(x, y, w, h) {
 
 function mkEnemy(kind, x, yTop) {
   const base = { kind, x: x + 2, vx: 0, vy: 0, dir: -1, hurt: 0, cool: 1 + Math.random(), alive: true, state: 'hide', t: 0 };
-  if (kind === 't') Object.assign(base, { w: 16, h: 24, hp: 2, speed: 26, chase: 42 });
+  if (kind === 't') Object.assign(base, {
+    w: 16, h: 24, hp: 2, speed: 26, chase: 42,
+    // The art rides on the enemy, the way the player's does on `art`. One
+    // Anim each rather than one shared: two rusty soldiers on screen
+    // marching in lockstep is the cheapest possible way to tell the player
+    // they are looking at copies of a thing instead of at two things.
+    anim: new Pose.Anim(Rusty.sheet, Rusty.clips, 'idle'),
+    wind: 0, fired: 0,
+  });
   if (kind === 'r') Object.assign(base, { w: 20, h: 12, hp: 1, speed: 55, chase: 150 });
   if (kind === 's') Object.assign(base, { w: 20, h: 24, hp: 3, speed: 0, chase: 0 });
   base.y = yTop + TILE - base.h;              // feet exactly on the surface, not sunk into it
@@ -523,7 +544,8 @@ function update(dt) {
       // Culled, not paused. A jack frozen mid-pop would still be standing up
       // when you came back, spending the surprise it exists for.
       if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
-      e.hurt = 0; e.kx = 0; e.knock = 0;
+      e.hurt = 0; e.kx = 0; e.knock = 0; e.wind = 0; e.fired = 0;
+      if (e.anim) e.anim.set('idle', true);
       continue;
     }
     if (e.hurt > 0) e.hurt -= dt;
@@ -556,17 +578,35 @@ function update(dt) {
       if (e.x < e.min) { e.x = e.min; e.dir = 1; }
       if (e.x > e.max) { e.x = e.max; e.dir = -1; }
     } else {
-      // rusty soldier: patrols, closes in and shoots
-      if (sees) {
+      // rusty soldier: patrols, closes in, WINDS HIMSELF, and shoots.
+      //
+      // He used to fire on the frame he saw you. A ranged attack with no
+      // telegraph is not difficulty, it is a dice roll the player is not
+      // invited to: there was no information in the world that a shot was
+      // coming, so there was nothing to react to and nothing to learn. The
+      // wind-up is 21 ticks of warning, and it is the key on his back doing
+      // it, so the warning is the toy being a toy rather than a marker
+      // bolted to one.
+      if (e.wind > 0) {
+        // Planted. A toy that walks at you while it winds is a toy whose
+        // tell you cannot stand still and read.
+        e.wind -= dt;
+        if (e.wind <= 0) {
+          fireAt(e, dx, dy, 165);
+          e.cool = 1.5 + Math.random() * 0.7;
+          e.fired = 0.25;
+        }
+      } else if (sees) {
         e.dir = Math.sign(dx) || e.dir;
         e.x = Math.max(e.min, Math.min(e.max, e.x + e.dir * e.chase * dt));
         e.cool -= dt;
-        if (e.cool <= 0) { fireAt(e, dx, dy, 165); e.cool = 1.5 + Math.random() * 0.7; }
+        if (e.cool <= 0) e.wind = WIND;
       } else {
         e.x += e.dir * e.speed * dt;
         if (e.x < e.min) { e.x = e.min; e.dir = 1; }
         if (e.x > e.max) { e.x = e.max; e.dir = -1; }
       }
+      if (e.fired > 0) e.fired -= dt;
     }
   }
 
@@ -768,6 +808,13 @@ function kill(e, fromX) {
 // pixels short of the barrel - and the jack's came out of the BOX, twelve
 // pixels below the head that is shooting at you.
 function muzzleOf(e) {
+  // Off the art, not off a number typed next to it. The hand-written
+  // anchors here were 2px out the moment the barrel moved, which is the
+  // mistake phase 2 spent three rounds finding on the player's own flash.
+  if (e.kind === 't' && e.anim) {
+    const m = Rusty.sheet.mark(e.anim.pose(), 'muzzle', e.dir);
+    if (m) return { x: e.x + m.x, y: e.y + m.y };
+  }
   if (e.kind === 't') return { x: e.x + (e.dir > 0 ? e.w + 6 : -6), y: e.y + 11 };
   if (e.kind === 's') {
     const rise = e.state === 'hide' ? 0 : e.state === 'rise' ? Math.min(1, e.t / 0.35) : 1;
@@ -1072,25 +1119,39 @@ function drawPlayer() {
   Soldier.sheet.blit(ctx, pose, p.facing, p.x, p.y, shove, 0);
 }
 
+// Which clip a rusty soldier is playing. The same split the player's art
+// uses: the simulation owns the state, draw() owns the picture, and the
+// picture is chosen from the state rather than set by whatever changed it.
+// That is what lets hit-stop freeze the animation without the simulation
+// ever hearing about it - artDt is zero on a frozen frame, and this gets
+// artDt.
+function rustyArt(e) {
+  const a = e.anim;
+  // Priority, highest first. Being shot interrupts winding: the stagger IS
+  // the counterplay, and a tell you cannot interrupt is a tell with nothing
+  // on the other end of it.
+  if (e.hurt > 0 && a.name !== 'hurt') a.set('hurt', true);
+  else if (a.name === 'hurt' && !a.done) { /* let it finish */ }
+  else if (e.wind > 0) a.set('wind');
+  else if (e.fired > 0) a.set('shoot');
+  else if (Math.abs(e.x - (e.wasX === undefined ? e.x : e.wasX)) > 0.01) a.set('march');
+  else a.set('idle');
+  e.wasX = e.x;
+  a.advance(artDt);
+}
+
 function drawEnemy(e) {
   const flash = e.hurt > 0;
   const kx = e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
   if (e.kind === 't') {
-    const x = Math.round(e.x + kx), y = Math.round(e.y);
-    // The flash takes the HIGHLIGHTS, not the body - the same rule the
-    // fallen drawings already follow. A white silhouette held for an eighth
-    // of a second says THIS WAS REMOVED, and most bullets that connect do
-    // not remove anything: the rusty soldier has 2hp and the jack has 3, so
-    // this is the commonest thing the player sees happen to a toy.
-    tin(x, y + 5, e.w, 13, '#9a6b4f', '#6d4833', flash ? '#ffffff' : '#bb8a6a');
-    tin(x + 2, y, e.w - 4, 6, '#c9a98f', '#9b7d66', flash ? '#ffffff' : '#e2cab4');
-    ctx.fillStyle = '#4b3728'; ctx.fillRect(x + 1, y - 2, e.w - 2, 4);
-    ctx.fillStyle = '#2b1f16';
-    ctx.fillRect(e.dir > 0 ? x + e.w - 5 : x + 3, y + 2, 2, 2);
-    ctx.fillStyle = '#5f4a39'; ctx.fillRect(x + 2, y + 18, 4, 6); ctx.fillRect(x + e.w - 6, y + 18, 4, 6);
-    ctx.fillStyle = '#6b7280'; ctx.fillRect(e.dir > 0 ? x + e.w - 2 : x - 7, y + 10, 9, 3);
-    ctx.fillStyle = 'rgba(190,120,70,0.55)';            // rust patches
-    ctx.fillRect(x + 3, y + 9, 3, 3); ctx.fillRect(x + e.w - 6, y + 13, 3, 2);
+    rustyArt(e);
+    // The hit flash is a BAKED pose, not a composite: every pose has a
+    // white-highlighted twin in the atlas, so a toy being shot still costs
+    // one drawImage. Highlights only, which is the rule phase 2 measured -
+    // a white silhouette says THIS WAS REMOVED, and a rusty soldier has 2hp,
+    // so most of the bullets that land on one do not remove it.
+    const pose = e.anim.pose() + (flash ? 'Hit' : '');
+    Rusty.sheet.blit(ctx, Rusty.sheet.has(pose) ? pose : e.anim.pose(), e.dir, Math.round(e.x) + kx, Math.round(e.y));
   } else if (e.kind === 'r') {
     const x = Math.round(e.x + kx), y = Math.round(e.y);
     ctx.fillStyle = '#b9b3c7';
