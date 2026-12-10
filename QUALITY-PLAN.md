@@ -710,6 +710,32 @@ happens at start times shaped the way the game makes them. The fix it guards
 is real: every `hiss` could let one sample through at full gain, 7x to 22x
 its volume, depending on how its start time rounded.
 
+**Decided 2026-12-10: the challenge first.** Fahad accepted all seven
+recommendations in `CHALLENGE-PLAN.md` §5. The first
+independent design review (`REVIEW-GAME-DESIGN-1.md`) cleared the level in
+14 s without firing a shot or collapsing, and every number behind that checks
+out in the code. `CHALLENGE-PLAN.md` pulls phase 5 forward in four gated
+stages: make it losable, give the gun one decision, rebuild the level as a
+curve, then teach and grade it. It also lists seven decisions that are
+Fahad's, chief among them pausing phase 4 after round 1's test fixes and
+reopening level 1's layout. The sound review (`REVIEW-PHASE4-PASS1.md`) found
+four test faults in round 1 and a too-quiet footstep. None of that blocks
+listening.
+
+**Round 1's suite fixes, done 2026-12-10** (review §9, suite and wiring; the
+voices themselves wait for Fahad's listening pass). Envelopes are counted
+from each sound's onset, and the precondition now demands that `key` 5ms
+and 20ms late reads as `key`. The voice set is pinned to its 14 names. The
+seven voices proven only by a regex (shoot, jump, hurt, pop, key, checkpoint,
+rescue) each have a check that does the thing in the game and counts the
+call. The stray-sample check measures a burst's first samples against that
+burst's own median, at 44.1k and 48k: correct code reads 6.3× and 7.5×,
+`hiss` without its zeroing 56× and 48×, bar 15× (one seed). The footstep
+frames are derived from the STRIDE table in `soldier.js` (`runContacts`)
+and read by both `game.js` and the test. Two spread pellets on one frame
+now voice one sound, not the hit-and-kill chord. Suite 38 checks, 264 in
+all, every new check red against its own deliberate break (16 breaks).
+
 What no check here can say is whether any of it sounds GOOD. Nothing in this
 round has been heard by a person. That is the review's job and Fahad's.
 Round 2 is the music (music box, pizzicato, marching snare) and the splash

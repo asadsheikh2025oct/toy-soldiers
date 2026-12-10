@@ -815,6 +815,18 @@ const Soldier = (() => {
       legB: s.legB,
     });
   }
+  // THE FRAMES A FOOT LANDS ON, read off the table rather than typed: the
+  // footstep in game.js hangs on these. The contact row is the one whose
+  // leading foot is on the floor (lift 0) and furthest out in front - the
+  // heel strike. Each leg leads for four of CYCLE's eight rows, and only the
+  // even run frames are a row rather than a blend, so the run frames that
+  // ARE that row, once per leg, are the two contacts. Re-time the clip or
+  // reorder the table and the steps follow; typing 0 and 8 in game.js and
+  // again in the test meant a check comparing a number with itself.
+  const onFloor = STRIDE.map((s, k) => k).filter(k => STRIDE[k].lead.lift === 0);
+  const CONTACT = onFloor.reduce((b, k) => (STRIDE[k].lead.fx > STRIDE[b].lead.fx ? k : b));
+  const runContacts = Array.from({ length: RUN_N }, (_, i) => i)
+    .filter(i => !(i & 1) && (i / 2) % STRIDE.length === CONTACT);
 
   // --- off the ground ---------------------------------------------------
   // Two frames each way, because one is a statue. Going up he is still
@@ -1168,7 +1180,7 @@ const Soldier = (() => {
   // how the tests ask what a single rig channel is worth in pixels.
   def.bake = extra => new Pose.Sheet(Object.assign({}, def, { poses: extra }));
 
-  return { sheet, def, clips, clipList, poses, palette: C,
+  return { sheet, def, clips, clipList, poses, palette: C, runContacts,
            frame: FRAME, box: BOX, anchor: ANCHOR };
 })();
 

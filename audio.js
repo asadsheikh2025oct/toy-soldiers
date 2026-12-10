@@ -86,9 +86,11 @@ const Audio2 = (() => {
       // gain, 0.219 from a burst asked for at 0.01, and the game starts
       // every sound at an arbitrary currentTime, so that was a random click
       // on any noise voice. NOT reproduced here in tone(): test-audio.js
-      // sweeps 300 square tones at game-shaped start times and the unfixed
-      // version peaked at 1.3x either way. Zeroed anyway, because the node
-      // has the same shape, and the check would catch it if it ever showed.
+      // sweeps 300 square tones at game-shaped start times, at 44.1k and
+      // 48k, and in Chromium an OscillatorNode emits nothing before its
+      // start, so there is nothing for the gain to let through. Zeroed
+      // anyway, because the node has the same shape; the same check would
+      // fail on an engine where it did show.
       g.gain.value = 0;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(vol, t + 0.008);
@@ -162,11 +164,10 @@ const Audio2 = (() => {
 // object is made of, and the comment says which, because "shoot" is not a
 // design decision and "a spring-loaded tin pop gun" is.
 const Sfx = {
-  ctx: null,                            // kept for the old call sites and the tests
   get muted() { return Audio2.muted; },
   set muted(m) { Audio2.setMuted(m); },
 
-  init() { Audio2.init(); this.ctx = Audio2.ctx; Audio2.resume(); },
+  init() { Audio2.init(); Audio2.resume(); },
 
   // --- the hero ---------------------------------------------------------
   // A TIN POP GUN, not a rifle. Spring, cork, a little tin resonance after.

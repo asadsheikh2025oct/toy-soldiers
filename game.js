@@ -927,8 +927,11 @@ function update(dt) {
         // a third of the visible life of a dying toy was spent striped.
         b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++;
         // The lethal hit is kill()'s to voice. Both on the same frame was two
-        // struck tins a fifth apart, which is a chord, not an impact.
-        if (e.hp > 0) Sfx.hitToy();
+        // struck tins a fifth apart, which is a chord, not an impact. So the
+        // hit is NOT voiced per bullet: two spread pellets on one frame took
+        // a 2hp toy to 1hp (hitToy) and then to 0 (killToy), and the chord
+        // was back. It is marked here and voiced once after the loop.
+        e.struck = true;
         // The wind-up dies with the hit. Round 1 claimed "being shot
         // interrupts it" and only ever changed the CLIP: e.wind read 0.35
         // before the bullet and 0.35 after it, so he fired on the same tick
@@ -969,6 +972,9 @@ function update(dt) {
     }
     if (blocksShot(b.x, b.y)) b.life = 0;
   }
+  // One sound per toy per frame: a kill if it died (kill() played that), a
+  // hit if it is still standing, however many bullets got it.
+  for (const e of enemies) if (e.struck) { e.struck = false; if (e.alive) Sfx.hitToy(); }
   bullets = bullets.filter(b => b.life > 0);
 
   for (const b of ebullets) {
@@ -1485,13 +1491,19 @@ function playerArt(dt) {
   }
   s.anim.advance(dt);
 
-  // FOOTSTEPS, hung on the run's two contact frames - run1 and run9, frame
-  // index 0 and 8, where the STRIDE table puts the heel ON the board, once
-  // per leg. Read from the clip rather than from a timer so the sound cannot
+  // FOOTSTEPS, hung on the run's two contact frames, where the STRIDE table
+  // puts the heel ON the board, once per leg. soldier.js derives which
+  // frames those are from the table, so a re-timed clip moves the steps with
+  // it. Read from the clip rather than from a timer so the sound cannot
   // drift off the foot it belongs to; runShoot shares the leg table, so it
-  // shares the steps. `which` alternates them so left and right differ.
+  // shares the steps. `which` is the leg, so left and right differ.
+  //
+  // `grounded` here holds by construction rather than by this test: in the
+  // air the clip is rise or fall (above), never a run clip. It stays as the
+  // statement of intent; test-audio.js checks the construction.
   const a = s.anim, onRun = a.name === 'run' || a.name === 'runShoot';
-  if (onRun && grounded && a.i !== s.stepI && (a.i === 0 || a.i === 8)) Sfx.step(a.i === 0 ? 0 : 1);
+  const foot = Soldier.runContacts.indexOf(a.i);
+  if (onRun && grounded && a.i !== s.stepI && foot >= 0) Sfx.step(foot);
   s.stepI = onRun ? a.i : -1;
 }
 

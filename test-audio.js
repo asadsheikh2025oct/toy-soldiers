@@ -59,7 +59,8 @@ async function runAudioTests() {
   update = () => {};
 
   const render = async (fn, secs = 3, opts = {}) => {
-    const oc = new OfflineAudioContext(1, Math.ceil(SR * secs), SR);
+    const rate = opts.sr || SR;
+    const oc = new OfflineAudioContext(1, Math.ceil(rate * secs), rate);
     const keep = { ctx: Audio2.ctx, bus: Audio2.bus, musicGain: Audio2.musicGain,
                    noise: Audio2.noise, muted: Audio2.muted };
     const rnd = Math.random;
@@ -114,21 +115,27 @@ async function runAudioTests() {
       if (v > peak) { peak = v; peakAt = i; }
       if (onset < 0 && v > 1e-3) onset = i;
     }
-    // Envelope: RMS in 5ms windows. "End" is the last window within 40dB of
-    // the loudest one - the point after which the sound is not heard over
-    // anything else in a room.
+    // Envelope: RMS in 5ms windows, COUNTED FROM THE ONSET. The first
+    // version counted from sample 0, so the same sound started 5ms later
+    // moved all its energy one slot along and the envelope cosine fell to
+    // 0.88: an exact copy of `key`, a quarter of a frame late, passed as a
+    // different voice. Aligned, a delay is not a difference.
+    // "End" is the last window within 40dB of the loudest one - the point
+    // after which the sound is not heard over anything else in a room - and
+    // is reported on the render's clock, onset included.
+    const from = Math.max(0, onset);
     const env = [];
-    for (let i = 0; i + WIN <= x.length; i += WIN) {
+    for (let i = from; i + WIN <= x.length; i += WIN) {
       let s = 0; for (let k = i; k < i + WIN; k++) s += x[k] * x[k];
       env.push(Math.sqrt(s / WIN));
     }
     const top = Math.max(...env);
     let last = 0; env.forEach((v, i) => { if (v > top * 0.01) last = i; });
-    const end = (last + 1) * WIN / SR;
+    const end = (from + (last + 1) * WIN) / SR;
     // Spectrum over the audible part, in log bands.
     const bands = new Float64Array(BANDS);
     let cNum = 0, cDen = 0;
-    const from = Math.max(0, onset), to = Math.min(x.length, (last + 1) * WIN);
+    const to = Math.min(x.length, from + (last + 1) * WIN);
     for (let s = from; s < to; s += HOP) {
       const re = new Float64Array(N), im = new Float64Array(N);
       for (let k = 0; k < N && s + k < x.length; k++)
@@ -152,26 +159,41 @@ async function runAudioTests() {
     return ab / (Math.sqrt(aa * bb) || 1);
   };
 
+  // The game's source, read once: the coverage checks read its calls and the
+  // slot checks read numbers out of it rather than retyping them.
+  const src = slurp('game.js');
+  const FORCE = +(src.match(/player\.fellVy \/ (\d+)/) || [])[1];
+
   try {
     // ------------------------------------------------------ the voice set --
     // Every function on Sfx is a voice except init. Two are deliberately
     // not called from game.js, and each is named here with the reason so
     // the coverage check below can hold the rest to "every one is wired".
+    //
+    // The set is PINNED BY NAME. It was `>= 13`, and with Sfx.pop and its
+    // one call deleted the suite stayed 30/30 - the jack's lid, which is
+    // the warning that it is about to fire, opening in silence. A voice
+    // added or removed now fails here until this list is changed on purpose.
     const VOICES = Object.keys(Sfx).filter(k => k !== 'init' && k !== 'muted' && typeof Sfx[k] === 'function');
+    const PINNED = ['shoot', 'jump', 'land', 'step', 'hitToy', 'killToy', 'hurt', 'pop',
+                    'key', 'checkpoint', 'wind', 'rescue', 'levelClear', 'jingle'];
     const NOT_CALLED = {
       wind: 'the body of rescue(), which is what game.js calls',
       jingle: 'the splash screen, which is phase 4 round 2',
     };
-    rec('set', 'the voice set is the one this suite was written against',
-        VOICES.length >= 13 && Object.keys(NOT_CALLED).every(k => VOICES.includes(k)),
-        `${VOICES.length} voices: ${VOICES.join(', ')}`);
+    {
+      const missing = PINNED.filter(k => !VOICES.includes(k)), extra = VOICES.filter(k => !PINNED.includes(k));
+      rec('set', 'the voice set is exactly the 14 this suite was written against',
+          missing.length === 0 && extra.length === 0,
+          `${VOICES.length} voices: ${VOICES.join(', ')}` +
+          (missing.length ? ` — MISSING: ${missing.join(', ')}` : '') + (extra.length ? ` — NEW: ${extra.join(', ')}` : ''));
+    }
 
     // ------------------------------------------------------------ coverage --
     // The audio equivalent of a clip that is named and never advances: a
     // voice with no call site is a sound the player never hears, and a call
     // to a name that does not exist throws inside update() and stops the
     // game. Read from the source, the way phase 3's showcase check was.
-    const src = slurp('game.js');
     const called = new Set([...src.matchAll(/\bSfx\.(\w+)\s*\(/g)].map(m => m[1]));
     const unknown = [...called].filter(k => typeof Sfx[k] !== 'function');
     const unwired = VOICES.filter(k => !called.has(k) && !NOT_CALLED[k]);
@@ -234,30 +256,56 @@ async function runAudioTests() {
     // event round to different samples one sample goes through at full gain
     // - a hiss asked for at 0.01 rendered a 0.219 spike at 0.14s, and the
     // first version of this suite passed it because it only rendered at 0.
-    // So: 300 hisses and 300 square tones, and the loudest against its volume.
     //
-    // The start times are built THE WAY THE GAME BUILDS THEM, which the
-    // first version of this check did not do and so passed the bug: it
-    // swept fractions of a sample, and the spike needs a time that lands a
-    // floating-point hair off a whole sample. That is what the game makes:
-    // currentTime advances in 128-sample quanta, and the voices' own delays
-    // (0.01, 0.04, 0.07, 0.14...) are whole samples at 44.1kHz. So each start
-    // is a quantum boundary plus one of those delays, added in floats.
+    // The start times are built THE WAY THE GAME BUILDS THEM: currentTime
+    // advances in 128-sample quanta and the voices add their own delays, so
+    // each start is a quantum boundary plus one of those delays, added in
+    // floats. Sweeping fractions of a sample did not reproduce the bug.
+    //
+    // MEASURED AS WHAT IT IS: one sample far above its neighbours. The
+    // second version compared the loudest sample anywhere with the volume
+    // asked for, and band-filtered noise has a crest factor of its own -
+    // correct code read up to 2.19x against a 2x bar at 48kHz, so the bar
+    // sat inside the noise. Now each burst's first few samples are held
+    // against the median of the next 10ms of the same burst. And it is
+    // rendered at 48kHz as well as 44.1kHz, because 48k is what a fresh
+    // AudioContext reported in this browser, and the delays are whole
+    // samples at one rate and not the other.
+    //
+    // The tone half has never reproduced the spike in Chromium (an
+    // OscillatorNode emits nothing before its start); it is measured the
+    // same way so that an engine where it does would fail here.
     {
       const DELAYS = [0, 0.01, 0.03, 0.04, 0.05, 0.07, 0.1, 0.14, 0.42, 0.5];
-      const sweep = async make => {
+      const sweep = async (make, sr) => {
+        const starts = [];
         const x = await render(() => {
-          for (let k = 0; k < 300; k++) make((k * 17 * 128) / SR + DELAYS[k % DELAYS.length]);
-        }, 16);
-        let p = 0; for (let i = 0; i < x.length; i++) p = Math.max(p, Math.abs(x[i]));
-        return p;
+          for (let k = 0; k < 300; k++) {
+            const t = (k * 17 * 128) / sr + DELAYS[k % DELAYS.length];
+            starts.push(t); make(t);
+          }
+        }, 16, { sr });
+        const ref = Math.round(0.01 * sr);
+        let worst = 0;
+        for (const t of starts) {
+          const s = Math.floor(t * sr);
+          let head = 0; for (let i = s - 2; i <= s + 3; i++) head = Math.max(head, Math.abs(x[i] || 0));
+          const body = Array.from(x.subarray(s + 4, s + 4 + ref), Math.abs).sort((a, b) => a - b);
+          const med = body[body.length >> 1] || 1e-9;
+          worst = Math.max(worst, head / med);
+        }
+        return worst;
       };
-      const h = await sweep(d => Audio2.hiss(0.03, 0.01, 2500, 11000, d));
-      const t = await sweep(d => Audio2.tone(760, 266, 0.04, 'square', 0.035, d));
-      rec('level', 'no primitive lets a full-gain sample through at any start time',
-          h < 0.01 * 2 && t < 0.035 * 2,
-          `300 starts each: hiss vol 0.01 peaked ${f3(h)} (${(h / 0.01).toFixed(1)}×), ` +
-          `square tone vol 0.035 peaked ${f3(t)} (${(t / 0.035).toFixed(1)}×); bar 2×`);
+      const SPIKE = 15;
+      const got = [];
+      for (const sr of [44100, 48000]) {
+        got.push({ sr, h: await sweep(d => Audio2.hiss(0.03, 0.01, 2500, 11000, d), sr),
+                       t: await sweep(d => Audio2.tone(760, 266, 0.04, 'square', 0.035, d), sr) });
+      }
+      rec('level', 'no primitive lets a stray full-gain sample through, at 44.1k or 48k',
+          got.every(g => g.h < SPIKE && g.t < SPIKE),
+          got.map(g => `${g.sr / 1000}k: hiss ${g.h.toFixed(1)}×, tone ${g.t.toFixed(1)}×`).join('; ') +
+          ` (burst onset over its own median, 300 starts each; bar ${SPIKE}×)`);
     }
 
     // ------------------------------------------------------------- slots --
@@ -265,7 +313,11 @@ async function runAudioTests() {
     // says the sound there is an impact, not a sustain: its peak lands
     // inside the first of them. Precondition: HOLD is the three-frame hold
     // this is about, read from the game and not retyped here.
-    rec('slot', 'killToy peaks inside the first hit-stop frame',
+    // On the SOUND'S clock: relative to when it is scheduled. The real
+    // context here reported 10ms base and 40ms output latency, so what
+    // reaches the speaker is later by about the whole hold; the screen is
+    // late too, and nothing here measures whether the two land together.
+    rec('slot', 'killToy peaks inside the first hit-stop frame, counted from when it is scheduled',
         Math.abs(HOLD - 3 / 60) < 1e-9 && M.killToy.peakT < 1 / 60,
         `HOLD ${HOLD}s (${(HOLD * 60).toFixed(1)} frames); peak at ${(M.killToy.peakT * 1000).toFixed(1)}ms, ` +
         `first frame ends at ${(1000 / 60).toFixed(1)}ms`);
@@ -289,18 +341,28 @@ async function runAudioTests() {
     rec('slot', 'a footstep is quieter than a shot and than a landing',
         M.step.peak < M.shoot.peak && M.step.peak < M.land.peak,
         `step ${db(M.step.peak)}, shoot ${db(M.shoot.peak)}, land ${db(M.land.peak)}`);
-    // Run steps come two per 16-tick stride, 133ms apart. One that rang
-    // longer than that would smear into a hum.
-    rec('slot', 'a footstep is over before the other foot lands', M.step.end < 8 / 60,
-        `step audible ${(M.step.end * 1000).toFixed(0)}ms; steps ${(8000 / 60).toFixed(0)}ms apart`);
+    // Run steps come two per stride. One that rang longer than the gap
+    // between them would smear into a hum. The gap is read from the clip:
+    // the contact frames soldier.js derives, times the ticks each frame
+    // holds - not typed here, where a re-timed clip would leave it behind.
+    {
+      const C = Soldier.runContacts, ticks = Soldier.clips.run.frames.slice(C[0], C[1]).reduce((s, f) => s + f[1], 0);
+      const gap = ticks / 60;
+      rec('slot', 'a footstep is over before the other foot lands',
+          C.length === 2 && gap > 0 && M.step.end < gap,
+          `step audible ${(M.step.end * 1000).toFixed(0)}ms; contacts on run frames ${C.join(' and ')}, ` +
+          `${(gap * 1000).toFixed(0)}ms apart`);
+    }
 
     // Landing is graded: the softest landing that sounds at all (fellVy just
-    // over LAND_VY, force 0.5) against the hardest (1.6).
+    // over LAND_VY) against the hardest (1.6). The divisor is read out of
+    // the landing in game.js, not retyped.
     {
-      const soft = measure(await render(() => Sfx.land(LAND_VY / 380), 2));
+      const soft = measure(await render(() => Sfx.land(LAND_VY / FORCE), 2));
       const hard = measure(await render(() => Sfx.land(1.6), 2));
-      rec('slot', 'a hard landing is louder than a soft one', hard.peak > soft.peak * 2,
-          `force ${f3(LAND_VY / 380)} → ${db(soft.peak)}, force 1.6 → ${db(hard.peak)}`);
+      rec('slot', 'a hard landing is louder than a soft one', !!FORCE && hard.peak > soft.peak * 2,
+          FORCE ? `force ${f3(LAND_VY / FORCE)} → ${db(soft.peak)}, force 1.6 → ${db(hard.peak)}`
+                : 'COULD NOT READ the force divisor from game.js');
     }
 
     // "The only sound here that takes its time" - the wind's comment. Held
@@ -338,13 +400,25 @@ async function runAudioTests() {
         closest.map(p => `${p.a}/${p.b} spec ${f3(p.s)} env ${f3(p.e)}`).join('; ') +
         (alike.length ? ` — ALIKE: ${alike.map(p => p.a + '/' + p.b).join(', ')}` : ''));
     // Precondition for the line above: the measure can tell a sound from
-    // itself. The same voice, seed 1 and seed 2, has to come out ALIKE -
-    // otherwise "nothing is alike" would be the instrument, not the sounds.
+    // itself. The same voice on another seed, and the same voice heard 5ms
+    // and 20ms later, have to come out ALIKE - otherwise "nothing is alike"
+    // would be the instrument, not the sounds. The late copies are the ones
+    // that matter: every voice that schedules part of itself with a delay
+    // is one nudge away from a copy of another.
     {
       const again = measure(await render(() => Sfx.hitToy(), 3, { seed: 2 }));
-      const s = cos(M.hitToy.bands, again.bands), e = cos(M.hitToy.env, again.env);
-      rec('distinct', 'precondition: a voice IS alike to itself on another seed', s > SPEC && e > ENV,
-          `hitToy seed 1 vs 2: spec ${f3(s)} env ${f3(e)}`);
+      const raw = await render(() => Sfx.key(), 3);
+      const late = ms => {
+        const n = Math.round(ms / 1000 * SR), y = new Float32Array(raw.length);
+        y.set(raw.subarray(0, raw.length - n), n); return measure(y);
+      };
+      const K = measure(raw);
+      const rows = [['hitToy seed 1 vs 2', M.hitToy, again], ['key vs key 5ms late', K, late(5)],
+                    ['key vs key 20ms late', K, late(20)]]
+        .map(([name, a, b]) => ({ name, s: cos(a.bands, b.bands), e: cos(a.env, b.env) }));
+      rec('distinct', 'precondition: a voice IS alike to itself on another seed and heard later',
+          rows.every(r => r.s > SPEC && r.e > ENV),
+          rows.map(r => `${r.name}: spec ${f3(r.s)} env ${f3(r.e)}`).join('; '));
     }
     // The pairs the plan names, held to a margin on the single feature that
     // most separates them, so a slow drift shows up before the AND above
@@ -396,7 +470,9 @@ async function runAudioTests() {
       let during = null; try { during = localStorage.getItem('ts-muted'); } catch (e) { /* blocked */ }
       const flips = Sfx.muted === !was && Audio2.muted === !was;
       Sfx.muted = was;
-      rec('mute', 'Sfx.muted drives the bus and does not write storage', flips && during === before,
+      // It reads the flag, not the bus - the check above is the one that
+      // proves the bus is what goes quiet - so the name says only this.
+      rec('mute', 'Sfx.muted toggles the flag and does not write storage', flips && during === before,
           `toggled ${was} → ${!was}; storage ${JSON.stringify(before)} → ${JSON.stringify(during)}`);
     }
   } finally {
@@ -429,7 +505,7 @@ async function runAudioTests() {
       step(3); s.done();
       const f = s.log[0] && s.log[0].a[0];
       rec('game', 'a real landing plays land(), once, graded by the fall',
-          fell > LAND_VY && s.count('land') === 1 && Math.abs(f - Math.min(1.6, fell / 380)) < 0.05,
+          fell > LAND_VY && s.count('land') === 1 && Math.abs(f - Math.min(1.6, fell / FORCE)) < 0.05,
           `fell at ${fell.toFixed(0)}px/s (bar ${LAND_VY}); land ×${s.count('land')} force ${f == null ? '—' : f3(f)}`);
     }
     {
@@ -457,14 +533,22 @@ async function runAudioTests() {
       let onRun = 0;
       for (let i = 0; i < 120; i++) { real(1); if (art.anim.name === 'run') onRun++; }
       clear(); s.done();
-      const wrongFrame = at.filter(x => x.i !== 0 && x.i !== 8).length;
+      // The contact frames are soldier.js's, derived from its STRIDE table;
+      // game.js reads the same list, so this asserts what the list must BE
+      // as well - one per leg, half a stride apart - or "0 off the contact
+      // frames" would hold for any list at all.
+      const C = Soldier.runContacts, RUN_N = Soldier.clips.run.frames.length;
+      const ticksTo = (from, to) => Soldier.clips.run.frames.slice(from, to).reduce((n, fr) => n + fr[1], 0);
+      const half = C.length === 2 && ticksTo(C[0], C[1]) === ticksTo(C[1], RUN_N) + ticksTo(0, C[0]);
+      const wrongFrame = at.filter(x => !C.includes(x.i)).length;
       const alternates = at.every((x, i) => i === 0 || x.w !== at[i - 1].w);
-      // A 16-tick stride at one tick a frame is a step every 8 frames, plus
-      // the one on entry: the clip starts on run1, which is a contact.
-      const expect = onRun / 8 + 1;
+      // One step per half stride (in ticks, one tick a frame here), plus the
+      // one on entry: the clip starts on its first frame, which is a contact.
+      const gapFrames = ticksTo(C[0], C[1]);
+      const expect = onRun / gapFrames + 1;
       rec('game', 'running plays a step on each contact frame, alternating feet',
-          onRun > 60 && at.length > 0 && wrongFrame === 0 && alternates && Math.abs(at.length - expect) <= 1,
-          `${onRun} of 120 frames on the run clip → expect ~${expect.toFixed(1)} steps; heard ${at.length}, ` +
+          half && C[0] === 0 && onRun > 60 && at.length > 0 && wrongFrame === 0 && alternates && Math.abs(at.length - expect) <= 1,
+          `contacts [${C.join(', ')}] of ${RUN_N}${half ? ', half a stride apart' : ' NOT HALF A STRIDE APART'}; ${onRun} of 120 frames on the run clip → expect ~${expect.toFixed(1)} steps; heard ${at.length}, ` +
           `${wrongFrame} off the contact frames, ${alternates ? 'alternating' : 'NOT alternating'}`);
     }
     {
@@ -472,11 +556,21 @@ async function runAudioTests() {
       const s = spy(['step']); real(60); const still = s.count('step'); s.done();
       calm(); player.y = floorY - player.h - 150; player.vy = 0; real(1);
       const s2 = spy(['step']); keys.right = true;
-      let airFrames = 0; for (let i = 0; i < 40 && !player.onGround; i++) { real(1); airFrames++; }
+      // In the air the clip is rise or fall, so the run clip - which is the
+      // only thing that can step - is never on. That is what keeps the air
+      // silent, and the `grounded` in game.js's step line only restates it:
+      // deleting that clause changed nothing here. So this measures the
+      // construction itself: frames in the air ON A RUN CLIP, which must be
+      // none, rather than "no steps", which could not fail.
+      let airFrames = 0, airRun = 0;
+      for (let i = 0; i < 40 && !player.onGround; i++) {
+        real(1); airFrames++;
+        if (!player.onGround && (art.anim.name === 'run' || art.anim.name === 'runShoot')) airRun++;
+      }
       clear(); const air = s2.count('step'); s2.done();
-      rec('game', 'no steps standing still, and none in the air',
-          still === 0 && air === 0 && airFrames > 10,
-          `standing 60 frames: ${still}; ${airFrames} frames airborne holding right: ${air}`);
+      rec('game', 'no steps standing still; in the air the run clip never plays, so nothing can step',
+          still === 0 && airRun === 0 && air === 0 && airFrames > 10,
+          `standing 60 frames: ${still} steps; ${airFrames} frames airborne holding right: ${airRun} on a run clip, ${air} steps`);
     }
 
     // KILL: a rusty soldier, two bullets. The first is a hit, the second a
@@ -493,6 +587,109 @@ async function runAudioTests() {
       rec('game', 'a hit plays hitToy; the lethal hit plays killToy and not hitToy as well',
           hp1 === 1 && !e.alive && h1 === 1 && k1 === 0 && h2 === 1 && k2 === 1,
           `after shot 1: hp ${hp1}, hitToy ${h1}, killToy ${k1}; after shot 2: alive ${e.alive}, hitToy ${h2}, killToy ${k2}`);
+    }
+
+    // THE SPREAD GUN'S TWO PELLETS. The per-bullet rule above let two
+    // bullets on ONE frame bring the chord back: 2hp → 1hp voiced a hit,
+    // 1hp → 0 voiced the kill, both in the same frame. Two bullets, one
+    // update, and only the kill may sound. And the other way round: two
+    // pellets into a toy that survives them is ONE hit, not a doubled one.
+    {
+      calm();
+      const e = enemies.find(x => x.kind === 't');
+      e.alive = true; e.hp = 2; e.hurt = 0;
+      const s = spy(['hitToy', 'killToy']);
+      const pellet = dy => ({ x: cx(e) - 4, y: cy(e) - 1 + dy, w: 5, h: 3, vx: 470, vy: 0, life: 1.1 });
+      bullets.push(pellet(0), pellet(2)); step(1);
+      const kill2 = { alive: e.alive, h: s.count('hitToy'), k: s.count('killToy') };
+      s.log.length = 0;
+      e.alive = true; e.hp = 3; e.hurt = 0;
+      bullets.push(pellet(0), pellet(2)); step(1);
+      const hit2 = { hp: e.hp, h: s.count('hitToy'), k: s.count('killToy') };
+      s.done();
+      rec('game', 'two pellets on one frame make one sound: the kill alone, or one hit',
+          !kill2.alive && kill2.h === 0 && kill2.k === 1 && hit2.hp === 1 && hit2.h === 1 && hit2.k === 0,
+          `2hp, two pellets: alive ${kill2.alive}, hitToy ${kill2.h}, killToy ${kill2.k}; ` +
+          `3hp, two pellets: hp ${hit2.hp}, hitToy ${hit2.h}, killToy ${hit2.k}`);
+    }
+
+    // THE SEVEN PROVEN ONLY BY THEIR TEXT. Until now shoot, jump, hurt,
+    // pop, key, checkpoint and rescue were "wired" because a regex found
+    // their names in game.js; a call left in a dead branch would have
+    // counted. Each is now played by doing the thing, and counted - and
+    // each check asserts the thing happened (the bullet left, the hero
+    // rose, the wind dropped, the lid knocked, the key went, the flag
+    // moved, the toy was freed), so a silent count of 1 cannot pass on a
+    // game that did nothing.
+    {
+      calm(); player.y = floorY - player.h; step(10);
+      const s = spy(['shoot']); const n0 = bullets.length;
+      keys.fire = true; step(1); clear();
+      const left = bullets.length - n0, shots = s.count('shoot'); s.done();
+      rec('game', 'pulling the trigger plays shoot(), once per shot',
+          left > 0 && shots === 1, `bullets out ${left}; shoot ×${shots}`);
+    }
+    {
+      calm(); player.y = floorY - player.h; step(10);
+      const s = spy(['jump']); const ground = player.onGround;
+      keys.jump = true; step(1); const rising = player.vy < 0; step(5); clear();
+      const n = s.count('jump'); s.done();
+      rec('game', 'jumping plays jump(), once', ground && rising && n === 1,
+          `on the ground ${ground}; rising after the press ${rising}; jump ×${n}`);
+    }
+    {
+      calm(); player.y = floorY - player.h; step(10);
+      const s = spy(['hurt']); const w0 = player.wind;
+      ebullets.push({ x: cx(player) - 2, y: cy(player) - 2, w: 4, h: 4, vx: 0, vy: 0, life: 1 }); step(1);
+      const w1 = player.wind, n = s.count('hurt'); s.done();
+      rec('game', 'being shot plays hurt(), once', w1 < w0 && n === 1, `wind ${w0} → ${w1}; hurt ×${n}`);
+    }
+    {
+      // The jack's lid: it must stay quiet while it waits its 1.6s with the
+      // hero in sight, and knock as the judder starts - the sound IS the
+      // warning, so a pop late or early is a warning that lies.
+      calm();
+      const e = enemies.find(x => x.kind === 's');
+      e.alive = true; e.state = 'hide'; e.t = 0;
+      player.x = e.x - 90; player.y = e.y + e.h - player.h; player.vy = 0;
+      const s = spy(['pop']);
+      let early = 0, at = -1;
+      for (let i = 0; i < 150 && at < 0; i++) {
+        step(1);
+        if (e.state === 'judder') at = i; else if (s.count('pop')) early++;
+      }
+      const n = s.count('pop'); s.done();
+      rec('game', 'the jack\'s lid plays pop() as it starts to knock, and not before',
+          at > 0 && early === 0 && n === 1,
+          at > 0 ? `judder on frame ${at + 1} (${((at + 1) / 60).toFixed(2)}s); pop ×${n}, ${early} before it`
+                 : `THE JACK NEVER STARTED TO KNOCK (state ${e.state}); pop ×${n}`);
+    }
+    {
+      calm();
+      const p = pickups[0];
+      player.x = p.x - 2; player.y = p.y - 2; player.vy = 0; player.wind = 40;
+      const s = spy(['key']); step(1);
+      const n = s.count('key'); step(5); const n2 = s.count('key'); s.done();
+      rec('game', 'picking up a key plays key(), once', p.taken && n === 1 && n2 === 1,
+          `taken ${p.taken}; key ×${n}, ×${n2} five frames later`);
+    }
+    {
+      calm();
+      const c = spawn.checks[0];
+      player.x = c.x + 4; player.y = c.y + c.h - player.h - 2; player.vy = 0;
+      const s = spy(['checkpoint']); step(1);
+      const n = s.count('checkpoint'), at = spawn.at; step(5); const n2 = s.count('checkpoint'); s.done();
+      rec('game', 'reaching a checkpoint plays checkpoint(), once', at === 0 && n === 1 && n2 === 1,
+          `spawn.at ${at}; checkpoint ×${n}, ×${n2} five frames later`);
+    }
+    {
+      calm();
+      const t = rescues[0];
+      player.x = t.x; player.y = t.y + t.h - player.h; player.vy = 0;
+      const s = spy(['rescue']); step(1);
+      const n = s.count('rescue'); step(5); const n2 = s.count('rescue'); s.done();
+      rec('game', 'freeing the rescue toy plays rescue(), once', t.freed && player.spread > 0 && n === 1 && n2 === 1,
+          `freed ${t.freed}, spread ${player.spread > 0 ? 'on' : 'off'}; rescue ×${n}, ×${n2} five frames later`);
     }
 
     // LEVEL END: levelClear, not rescue. This line called rescue() until
