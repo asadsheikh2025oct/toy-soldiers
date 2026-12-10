@@ -704,6 +704,10 @@ function runArtTests() {
   // the sprite shove, fired on the shot every time. Two cues for one event,
   // pulling apart, in the action the player performs most.
   keysOff(); park();
+  // A full spring (stage B): earlier checks in this suite fire without a
+  // reset, and a part-empty gun gave five shots in 90 ticks where this asks
+  // for six. A full one gives eight of the ten that 90 ticks would hold.
+  player.spring = SPRING;
   let shotAt = [], recoilAt = [], was = null, lastShots = stats.shots;
   Object.assign(keys, { fire: true });
   for (let t = 0; t < 90; t++) {

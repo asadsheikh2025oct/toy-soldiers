@@ -1,0 +1,407 @@
+// ============================================================================
+//  test-challenge.js - can the game be lost? (CHALLENGE-PLAN.md, stages A, B)
+//
+//  Three bots, and none of them is the verdict. A bot is a region standing
+//  in for a player - phase 3's first rule - so they only set a floor and a
+//  ceiling: the walker who never fires must be stopped, the sprayer who
+//  holds fire and runs must be hurt, and the careful bot who stops and
+//  shoots must always get through, or the level is unfair rather than hard.
+//  Whether any of it is FUN is Fahad's hands at the gate.
+//
+//  Every bot reports its own preconditions - the second rule - because a
+//  walker that "fails" by getting stuck on a shelf proves nothing about the
+//  enemies: how far it got, how many toys saw it, how many shots were fired
+//  at it, and whether it stalled.
+//
+//  THERE IS NO GAME OVER. A collapse sends you back to the last checkpoint
+//  and you go again, so with unlimited time every bot finishes eventually.
+//  "Lost" here means what it can mean in this game: COLLAPSED before the
+//  exit. "Cleared" for the careful bot means reached the exit inside the
+//  time budget, without stalling.
+//
+//  Every run is seeded (Math.random is replaced for the run and put back),
+//  so a failure is the same failure on the next run.
+// ============================================================================
+
+function runChallengeTests() {
+  const out = [];
+  const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
+  const SEEDS = [1, 2, 3, 4, 5, 6];
+  const wasMuted = Sfx.muted; Sfx.muted = true;
+  const clear = () => { keys.left = keys.right = keys.jump = keys.fire = false; };
+
+  const seeded = seed => () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+
+  // The jump rule playBot in test-game.js uses: walls, gaps, tacks and a toy
+  // in the way. Copied rather than shared because that function also drives
+  // the inputs, and these bots drive them differently.
+  const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
+  const solidAhead = () => tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
+  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return ch !== '#' && ch !== '='; };
+  const tackAhead = () => tileAhead(player.x + player.w + 12, -4) === '^' || tileAhead(player.x + player.w + 12, 1) === '^';
+  const toyAhead = () => enemies.some(e => e.alive && e.x > player.x && e.x - player.x < 70 && Math.abs(e.y - player.y) < 40);
+  const wantsJump = () => solidAhead() || gapAhead() || tackAhead() || toyAhead();
+
+  // THE CAREFUL BOT'S EYES. A toy it should stop for: alive, not behind a
+  // shut lid, inside the hero's aim and with a clear line. It reads the same
+  // aimAt() the gun does, so "the bot thinks it can hit it" and "the gun
+  // will point at it" cannot disagree.
+  const target = () => {
+    const e = aimTarget();
+    return e ? { x: cx(e) - cx(player), e } : null;
+  };
+  // A shut jack ahead and level with him: walk in until it can see him, then
+  // wait for the lid rather than walking under it.
+  const shutJackAhead = () => enemies.find(e => e.alive && e.kind === 's' && sealed(e) &&
+    cx(e) > cx(player) && cx(e) - cx(player) < FIRE_RANGE * 0.85 && Math.abs(cy(e) - cy(player)) < 60);
+
+  // One run. `kind` is 'walker' (never fires), 'sprayer' (holds fire and
+  // right) or 'careful' (stops for every toy it can shoot).
+  function run(kind, seed, maxSecs = 120) {
+    const rnd = Math.random;
+    Math.random = seeded(seed);
+    const firedAt = { n: 0, offScreen: 0 };
+    const seen = new Set();
+    let pushes = 0;
+    const realFire = fireAt, realUnwind = unwind;
+    try {
+      reset(); clear(); state = 'play';
+      // Every enemy shot, counted as it is fired, with the toy firing it
+      // checked against the screen the player is looking at on that frame.
+      // A toy wholly outside the camera is a shot from off screen.
+      // eslint-disable-next-line no-global-assign
+      fireAt = function (e, ...rest) {
+        firedAt.n++;
+        if (e.x + e.w < cam.x || e.x > cam.x + W) firedAt.offScreen++;
+        return realFire.call(this, e, ...rest);
+      };
+      let t = 0, far = 0, lastProgress = 0, deathsSeen = 0, wait = 0, firstDeathX = null;
+      // THE SPRING (stage B). Both firing bots let go when the gun clicks
+      // empty and hold off until it is full again - the sprayer because a
+      // bot that held an empty trigger for ever would be the walker with
+      // extra steps, not a player; the careful bot because that is the
+      // decision the spring asks for.
+      let reload = false, empties = 0, wasEmpty = false;
+      // Wind lost to hits, read at the one place it is taken: unwind().
+      // Split by source: a tack calls unwind with no fromX, a toy (its
+      // bullet or its body) with one. "Hurt by the toys" is the measure;
+      // a tack is the level, not the enemies.
+      let hurt = 0, byToys = 0;
+      // eslint-disable-next-line no-global-assign
+      unwind = function (...a) {
+        const w = player.wind; const r = realUnwind.apply(this, a);
+        const lost = Math.max(0, w - player.wind); hurt += lost; if (a[1] != null) byToys += lost;
+        return r;
+      };
+      while (t < maxSecs && state === 'play') {
+        clear();
+        // It only stops ON THE GROUND. Letting go of right in mid-jump to
+        // shoot dropped the first version into the same gap 185 times.
+        const careful = kind === 'careful' && player.onGround;
+        if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
+        if (player.spring <= 0 && !wasEmpty) empties++;
+        wasEmpty = player.spring <= 0;
+        const tg = careful ? target() : null;
+        const jack = careful ? shutJackAhead() : null;
+        if (tg && wait < 6) {
+          keys.fire = !reload; wait += 1 / 60;
+          if (Math.sign(tg.x) !== player.facing && tg.x !== 0) keys[tg.x > 0 ? 'right' : 'left'] = true;
+        } else if (jack && wait < 6 && cx(jack) - cx(player) < FIRE_RANGE * 0.85) {
+          wait += 1 / 60;                                     // stand and let it open
+        } else {
+          keys.right = true;
+          keys.fire = kind === 'sprayer' && !reload;
+          keys.jump = wantsJump();
+          if (!tg && !jack) wait = 0;
+        }
+        update(1 / 60); t += 1 / 60;
+        trouble.assist = false;                               // the level, not the safety net
+        for (const e of enemies) if (e.alive && (e.wind > 0 || e.gather > 0 || e.state === 'judder')) seen.add(e);
+        if (player.x > far) { far = player.x; lastProgress = t; }
+        if (stats.deaths > deathsSeen) {
+          if (firstDeathX === null) firstDeathX = player.x;
+          deathsSeen = stats.deaths; lastProgress = t;
+        }
+        if (t - lastProgress > 15) break;
+      }
+      return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys,
+               far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
+               firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties };
+    } finally {
+      Math.random = rnd;
+      // eslint-disable-next-line no-global-assign
+      fireAt = realFire;
+      // eslint-disable-next-line no-global-assign
+      unwind = realUnwind;
+      clear();
+    }
+  }
+
+  const fmt = r => `seed ${r.seed}: ${r.cleared ? 'cleared' : 'NOT cleared'} in ${r.secs.toFixed(1)}s, ` +
+    `collapses ${r.deaths}, wind lost ${Math.round(r.hurt)} (${Math.round(r.byToys)} to toys), ${r.kills} toys stopped, ` +
+    `${r.toysSaw} toys telegraphed at it, ${r.firedAt} shots at it` + (r.stalled ? ', STALLED' : '') +
+    `, reached x ${Math.round(r.far)}/${spawn.goal.x}`;
+
+  // ------------------------------------------------ the rules, directly --
+  // Each stage A rule on its own, before the bots play them all at once.
+  const floorY = 15 * TILE;
+  const calm = () => { reset(); clear(); enemies.forEach(e => e.alive = false); grace = 0; Fx.clear(); };
+  const steps = n => { for (let i = 0; i < n; i++) update(1 / 60); };
+  const shotAt = () => ebullets.push({ x: cx(player) - 2, y: cy(player) - 2, w: 4, h: 4, vx: 0, vy: 0, life: 1 });
+  try {
+    // A collapse costs: back at the checkpoint with the wind you had when
+    // you touched it, not 100.
+    {
+      calm();
+      const c = spawn.checks[0];
+      player.x = c.x + 4; player.y = c.y + c.h - player.h - 2; player.vy = 0; player.wind = 50;
+      steps(1);
+      const at = spawn.at, kept = spawn.wind;
+      player.invuln = 0; player.wind = 25; shotAt(); steps(2);
+      const down = player.down > 0;
+      steps(120);
+      rec('rules', 'a collapse brings you back with the wind you had at the checkpoint, not 100',
+          at === 0 && kept === 50 && down && player.down <= 0 && player.wind === 50,
+          `touched checkpoint 0 (at ${at}) on ${kept}; collapsed ${down}; came back on ${player.wind}`);
+    }
+    // Grace ends on the first shot.
+    {
+      reset(); clear(); const g0 = grace; const n0 = bullets.length;
+      keys.fire = true; steps(1); clear();
+      rec('rules', 'the spawn grace ends when you fire', g0 > 0.5 && bullets.length > n0 && grace <= 0,
+          `grace ${g0.toFixed(2)}s at the start; after one shot ${grace.toFixed(2)}s`);
+    }
+    // Hit-stagger: half a second with no running, jumping or firing - and
+    // with the toggle off, none at all.
+    {
+      const keep = settings.stagger;
+      const probe = on => {
+        settings.stagger = on;
+        calm(); player.y = floorY - player.h; steps(10);
+        shotAt(); steps(1);
+        const x0 = player.x, n0 = bullets.length;
+        keys.right = true; keys.fire = true; keys.jump = true; steps(Math.round(STAGGER_SECS * 60) - 3);
+        const held = { dx: player.x - x0, shots: bullets.length - n0, rose: player.vy < 0 && !player.onGround };
+        steps(10); const after = player.x - x0; clear();
+        return { held, after, hurt: player.wind < 100 };
+      };
+      let on, off;
+      try { on = probe(true); off = probe(false); } finally { settings.stagger = keep; clear(); }
+      rec('rules', `hit-stagger takes control for ${STAGGER_SECS}s after a hit, and the toggle removes it`,
+          on.hurt && off.hurt && Math.abs(on.held.dx) < 1 && on.held.shots === 0 && !on.held.rose && on.after > 10 &&
+          off.held.dx > 30 && off.held.shots > 0,
+          `stagger on: moved ${on.held.dx.toFixed(0)}px, fired ${on.held.shots}, jumped ${on.held.rose} while held; ` +
+          `${on.after.toFixed(0)}px once it ends — off: moved ${off.held.dx.toFixed(0)}px, fired ${off.held.shots}`);
+    }
+    // THE RANGE GAP, measured in the game rather than read off two
+    // constants: a rusty soldier, and the hero walked back from him a step
+    // at a time, asking at each distance whether the gun would point at
+    // him and whether he starts to wind. No bot can be relied on for this -
+    // putting the old 340/200 back left every bot check green, because the
+    // walker's collapses all come from stagger.
+    {
+      calm();
+      const e = enemies.find(x => x.kind === 't');
+      let reach = 0, sight = 0;
+      for (let d = 60; d <= 420; d += 5) {
+        Object.assign(e, { alive: true, hp: 2, wind: 0, cool: 0, aim: null, gather: 0 });
+        player.x = cx(e) - d - player.w / 2; player.y = e.y + e.h - player.h; player.vx = player.vy = 0;
+        player.facing = 1; player.down = 0; grace = 0;
+        if (aimTarget() === e) reach = d;
+        const ex = e.x; update(1 / 60); e.x = ex; ebullets.length = 0;
+        if (e.wind > 0) sight = d;
+      }
+      rec('rules', 'the hero\'s gun reaches no more than 40px past a soldier\'s sight',
+          reach > 0 && sight > 0 && reach - sight <= 40,
+          `gun reaches ${reach}px, he starts winding at ${sight}px: ${reach - sight}px between (was 140)`);
+    }
+    // NOT FROM OFF SCREEN, built directly: a soldier whose wind runs out
+    // while he is just outside the left edge, awake (inside the 40px the
+    // game keeps toys awake for) - and the same soldier on screen, as the
+    // control that shows the probe can see a shot at all.
+    {
+      const probe = offBy => {
+        calm();
+        const e = enemies.find(x => x.kind === 't');
+        Object.assign(e, { alive: true, hp: 2, cool: 9, aim: null });
+        player.y = floorY - player.h; player.invuln = 99;
+        // walk the camera until its left edge sits offBy px right of his back
+        for (let i = 0; i < 90; i++) { player.x += (e.x + e.w + offBy) - cam.x; player.vx = 0; update(1 / 60); }
+        const edge = cam.x - (e.x + e.w);
+        Object.assign(e, { wind: 3 / 60, aim: { dx: 100, dy: 0 } });
+        ebullets.length = 0;
+        let fired = 0; for (let i = 0; i < 6; i++) { update(1 / 60); fired += ebullets.length; ebullets.length = 0; }
+        return { edge, fired, wound: e.wind <= 0 };
+      };
+      const off = probe(20), on = probe(-200);
+      rec('rules', 'a soldier whose wind runs out off screen does not fire (and on screen does)',
+          off.edge > 0 && off.wound && off.fired === 0 && on.edge < 0 && on.wound && on.fired > 0,
+          `${off.edge.toFixed(0)}px off the left edge: wound down ${off.wound}, fired ${off.fired}; ` +
+          `${(-on.edge).toFixed(0)}px inside it: fired ${on.fired}`);
+    }
+    // ------------------------------------------------ stage B: the spring --
+    // Every voice and glint counted at its call, through wrappers, so "it
+    // clicked" means Sfx.dry ran, not that a flag was set.
+    {
+      const realDry = Sfx.dry, realRewind = Sfx.rewind;
+      const n = { dry: 0, rewind: 0, glints: 0 };
+      Sfx.dry = function () { n.dry++; return realDry.apply(this, arguments); };
+      Sfx.rewind = function () { n.rewind++; if (player.glint > 0) n.glints++; return realRewind.apply(this, arguments); };
+      try {
+        // Hold fire from full: SPRING shots and then nothing, and ONE dry
+        // click however long the empty trigger is held.
+        calm(); player.y = floorY - player.h; player.invuln = 1e9; steps(5);
+        const s0 = stats.shots; keys.fire = true; steps(180);
+        const held = stats.shots - s0, dry1 = n.dry, emptyAfter = player.spring, rw0 = n.rewind;
+        // Let go for two frames and pull again, still empty: a second click.
+        keys.fire = false; steps(2); keys.fire = true; steps(30);
+        const dry2 = n.dry;
+        rec('spring', `holding fire fires ${SPRING} shots and then nothing, one dry click per pull`,
+            held === SPRING && emptyAfter === 0 && dry1 === 1 && dry2 === 2 && rw0 === 0,
+            `held 3s from full: ${held} shots, spring ${emptyAfter}, dry clicks ${dry1}; ` +
+            `let go 2 frames and pulled again: ${dry2} clicks; rewinds while held ${rw0}`);
+
+        // It rewinds only with the button up: a click a step, a glint on
+        // each, the HUD pips following, and full after SPRING steps.
+        steps(60);
+        const stillEmpty = player.spring;
+        keys.fire = false; n.rewind = 0; n.glints = 0;
+        const stepF = Math.round(REWIND_STEP * 60);
+        steps(stepF - 2); const early = player.spring;
+        steps(SPRING * stepF); const full = player.spring;
+        paintHud();
+        const pipsOff = hudNodes ? hudNodes.spring.filter(b => b.classList.contains('off')).length : -1;
+        player.spring = 3; hudShown.spring = -1; paintHud();
+        const pipsOff3 = hudNodes ? hudNodes.spring.filter(b => b.classList.contains('off')).length : -1;
+        rec('spring', `it rewinds only with fire up, one click and one glint every ${REWIND_STEP}s`,
+            stillEmpty === 0 && early === 0 && full === SPRING && n.rewind === SPRING && n.glints === SPRING &&
+            pipsOff === 0 && pipsOff3 === SPRING - 3,
+            `held another second: ${stillEmpty}; let go: ${early} after ${stepF - 2} frames, ${full} after ` +
+            `${SPRING * stepF + stepF - 2}; ${n.rewind} clicks, ${n.glints} glints; pips off ${pipsOff} full, ${pipsOff3} at 3`);
+
+        // Holding an empty trigger: the game says, once, what to do.
+        calm(); player.invuln = 1e9; player.spring = 0; keys.fire = true; steps(60);
+        const told = hint && hint.text; hint = null; keys.fire = false; steps(2); keys.fire = true; steps(60);
+        rec('spring', 'holding an empty trigger is told, once, to let go',
+            /LET GO/.test(told || '') && !hint,
+            `after 1s on empty: "${told}"; the second time: ${hint ? '"' + hint.text + '"' : 'nothing'}`);
+
+        // A collapse comes back with a full spring (the wind is the cost).
+        calm(); player.y = floorY - player.h; player.spring = 0; player.invuln = 0; player.wind = 25;
+        shotAt(); steps(2); const down = player.down > 0; steps(120);
+        rec('spring', 'a collapse comes back with a full spring', down && player.down <= 0 && player.spring === SPRING,
+            `collapsed ${down}; back with spring ${player.spring}/${SPRING}`);
+      } finally { Sfx.dry = realDry; Sfx.rewind = realRewind; clear(); }
+    }
+    // ACCURACY, as the clear screen will print it: shots at nothing are
+    // not counted, a spread shot is one shot however many pellets land,
+    // and with no aimed shot the figure is left off.
+    {
+      calm(); player.y = floorY - player.h; player.invuln = 1e9;
+      keys.fire = true; steps(30); clear();
+      const blind = { shots: stats.shots, aimed: stats.aimed };
+      const line = () => {
+        const seen = []; const real = ctx.fillText;
+        ctx.fillText = function (t) { seen.push(String(t)); return real.apply(this, arguments); };
+        const st = state; state = 'clear';
+        try { drawHud(); } finally { ctx.fillText = real; state = st; }
+        return seen.find(t => /toys stopped/.test(t)) || '';
+      };
+      const blindLine = line();
+      const e = enemies.find(x => x.kind === 't');
+      Object.assign(e, { alive: true, hp: 2, wind: 0, cool: 9, hurt: 0 });
+      player.x = e.x - 50; player.y = e.y + e.h - player.h; player.facing = 1; player.vx = 0;
+      player.spread = 1; player.spring = SPRING; player.cool = 0;
+      const h0 = stats.hits;
+      keys.fire = true; steps(1); clear(); steps(20);
+      const one = { hits: stats.hits - h0, aimed: stats.aimed, aimedHits: stats.aimedHits };
+      const hitLine = line();
+      rec('accuracy', 'accuracy counts only aimed shots, a spread shot once, and is left off with none',
+          blind.shots > 0 && blind.aimed === 0 && !/accuracy/.test(blindLine) &&
+          one.hits >= 2 && one.aimed === 1 && one.aimedHits === 1 && /accuracy 100%/.test(hitLine),
+          `${blind.shots} shots at an empty room: ${blind.aimed} counted, "${blindLine}"; one spread shot at a ` +
+          `soldier: ${one.hits} pellets hit, counted ${one.aimedHits}/${one.aimed}, "${hitLine}"`);
+    }
+  } finally { clear(); reset(); }
+
+  try {
+    const walk = SEEDS.map(s => run('walker', s));
+    const spray = SEEDS.map(s => run('sprayer', s));
+    const care = SEEDS.map(s => run('careful', s, 180));
+
+    // The walker: never fires. It must collapse before the exit on every
+    // seed - and must have got there honestly: past the first toys, shot
+    // at, not stalled against a wall.
+    rec('walker', 'a bot that never fires collapses before the exit, every seed',
+        walk.every(r => r.deaths > 0 && !r.stalled && r.firedAt > 0),
+        walk.map(fmt).join(' | '));
+
+    // The sprayer: holds fire and runs. Gate A asks only that the TOYS hurt
+    // it, every seed. The plan's stronger bar - collapsing on most seeds -
+    // is not met by stage A or by stage B's spring, and is not claimed
+    // here: see the gate B check below for why, and stage C for where.
+    const sprayDown = spray.filter(r => r.deaths > 0).length;
+    rec('sprayer', 'a bot that runs and holds fire is hurt by the toys, every seed',
+        spray.every(r => r.byToys > 0 && !r.stalled && r.firedAt > 0),
+        `${sprayDown}/${spray.length} collapsed (not claimed; see gate B) — ` + spray.map(fmt).join(' | '));
+
+    // The careful bot: always gets through. If it cannot, the level is not
+    // hard, it is unfair.
+    // GATE B: holding fire now costs. The sprayer, which lets go only when
+    // the gun clicks empty, against the careful bot on the same seed. Its
+    // precondition is in the detail: the spring ran dry on every seed, or
+    // the comparison is between two bots the spring never touched.
+    //
+    // What this does NOT say is that the sprayer collapses. No spring tried
+    // (4, 6 or 8 shots; a click every 0.1 to 0.4s) collapsed it on this
+    // level: every toy here comes alone and dies in two or three shots, so
+    // a gun that is loaded most of the time is enough. That is the level's
+    // spacing, which is stage C's.
+    rec('sprayer', 'the sprayer loses more wind to the toys than the careful bot, every seed',
+        spray.every((r, i) => r.empties > 0 && r.byToys > care[i].byToys),
+        spray.map((r, i) => `seed ${r.seed}: sprayer ${Math.round(r.byToys)} (ran dry ${r.empties}x), careful ${Math.round(care[i].byToys)}`).join(' | '));
+
+    rec('careful', 'a bot that stops and shoots clears every seed',
+        care.every(r => r.cleared),
+        care.map(fmt).join(' | '));
+
+    // THE TOGGLE DOES SOMETHING. Hit-stagger is behind a switch so the two
+    // can be played back to back; if switching it off changed nothing, the
+    // back-to-back would be the same game twice. The walker, stagger off,
+    // against the walker above with it on.
+    {
+      const keep = settings.stagger;
+      let off;
+      try { settings.stagger = false; off = SEEDS.slice(0, 3).map(s => run('walker', s)); }
+      finally { settings.stagger = keep; }
+      const on = walk.slice(0, 3);
+      const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0);
+      rec('toggle', 'hit-stagger on costs the walker more than stagger off (seeds 1-3)',
+          keep === true && (sum(on, 'deaths') > sum(off, 'deaths') || sum(on, 'secs') > sum(off, 'secs') + 1),
+          `stagger ${keep ? 'on' : 'OFF BY DEFAULT'}: collapses ${sum(on, 'deaths')}, ${sum(on, 'secs').toFixed(1)}s; ` +
+          `off: collapses ${sum(off, 'deaths')}, ${sum(off, 'secs').toFixed(1)}s`);
+    }
+
+    // NO TOY FIRES FROM OFF SCREEN. A shot from outside the frame is a shot
+    // the player had no way to see coming - the one thing a longer enemy
+    // range must never buy. Counted at the bullet's birth, against the
+    // camera on that frame, over every run above.
+    const all = [...walk, ...spray, ...care];
+    const shots = all.reduce((n, r) => n + r.firedAt, 0), off = all.reduce((n, r) => n + r.offScreen, 0);
+    rec('fair', 'no toy fires from off screen', shots > 0 && off === 0,
+        `${shots} enemy shots over ${all.length} runs; ${off} born outside the camera`);
+  } finally {
+    clear(); reset(); Sfx.muted = wasMuted;
+  }
+
+  const failures = out.filter(r => !r.pass);
+  const lines = out.map(r => `${r.pass ? 'ok  ' : 'FAIL'} [${r.area}] ${r.name} — ${r.detail}`);
+  console.log(lines.join('\n'));
+  console.log(`${out.length - failures.length}/${out.length} passed`);
+  return { passed: out.length - failures.length, of: out.length, failures, lines };
+}

@@ -175,7 +175,9 @@ async function runAudioTests() {
     // the warning that it is about to fire, opening in silence. A voice
     // added or removed now fails here until this list is changed on purpose.
     const VOICES = Object.keys(Sfx).filter(k => k !== 'init' && k !== 'muted' && typeof Sfx[k] === 'function');
-    const PINNED = ['shoot', 'jump', 'land', 'step', 'hitToy', 'killToy', 'hurt', 'pop',
+    // rewind and dry came with the gun's spring (challenge stage B); their
+    // wiring is checked in test-challenge.js, where the spring is.
+    const PINNED = ['shoot', 'jump', 'land', 'step', 'rewind', 'dry', 'hitToy', 'killToy', 'hurt', 'pop',
                     'key', 'checkpoint', 'wind', 'rescue', 'levelClear', 'jingle'];
     const NOT_CALLED = {
       wind: 'the body of rescue(), which is what game.js calls',
@@ -183,7 +185,7 @@ async function runAudioTests() {
     };
     {
       const missing = PINNED.filter(k => !VOICES.includes(k)), extra = VOICES.filter(k => !PINNED.includes(k));
-      rec('set', 'the voice set is exactly the 14 this suite was written against',
+      rec('set', `the voice set is exactly the ${PINNED.length} this suite was written against`,
           missing.length === 0 && extra.length === 0,
           `${VOICES.length} voices: ${VOICES.join(', ')}` +
           (missing.length ? ` — MISSING: ${missing.join(', ')}` : '') + (extra.length ? ` — NEW: ${extra.join(', ')}` : ''));

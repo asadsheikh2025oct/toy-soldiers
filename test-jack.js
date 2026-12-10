@@ -145,6 +145,11 @@ function runJackTests() {
     player.cool = offset / 60;
     for (let i = 0; i < 300; i++) {
       keys.fire = true;
+      // Loaded every tick: these measure the JACK under sustained fire, and
+      // since stage B an 8-shot spring would empty after a second and a
+      // half and leave the rest of the run measuring nothing. The spring has
+      // its own checks in test-challenge.js.
+      player.spring = SPRING;
       const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);
       (seenByClip[js.anim.name] = seenByClip[js.anim.name] || new Set()).add(js.anim.pose());
       if (js.state === 'hide' || js.state === 'judder') {
@@ -398,6 +403,11 @@ function runJackTests() {
   let shotsFired = 0;
   for (let i = 0; i < 400; i++) {
     keys.fire = true;
+    // Loaded every tick: these measure the JACK under sustained fire, and
+    // since stage B an 8-shot spring would empty after a second and a
+    // half and leave the rest of the run measuring nothing. The spring has
+    // its own checks in test-challenge.js.
+    player.spring = SPRING;
     // Sampled BEFORE the tick, because a bullet that lands is removed
     // inside it. Sampling after counts only the ones that passed through,
     // which reads as zero arrivals in exactly the states where the bullets

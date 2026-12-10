@@ -736,6 +736,17 @@ and read by both `game.js` and the test. Two spread pellets on one frame
 now voice one sound, not the hit-and-kill chord. Suite 38 checks, 264 in
 all, every new check red against its own deliberate break (16 breaks).
 
+**Challenge stage A built 2026-12-10; gate A passed the same day, with
+stagger kept on after Fahad played both settings.** Stage B (the spring gun)
+is next and waits on his go.
+
+**Challenge stage B built 2026-12-10; gate B passed the same day** (Fahad: the rewind feels right). He also listened to killToy and hurt and said they are fine, which closes `REVIEW-PHASE4-PASS1.md` §5.2. The footstep, the shot and the minor-chord voices wait for a later listen. The gun is a
+spring: 8 shots, rewinding only with fire up. The spread gun lasts until a
+hit, and accuracy counts only aimed shots. The sprayer now loses twice the
+careful bot's wind and still never collapses; that bar moves to stage C. The
+details are in `CHALLENGE-PLAN.md` under Stage B. 280 checks. Results, what moved from the plan and why, and what stage A does
+not do (the sprayer) are in `CHALLENGE-PLAN.md` under Stage A. 274 checks.
+
 What no check here can say is whether any of it sounds GOOD. Nothing in this
 round has been heard by a person. That is the review's job and Fahad's.
 Round 2 is the music (music box, pizzicato, marching snare) and the splash

@@ -199,6 +199,16 @@ const Sfx = {
     Audio2.tone(190 + which * 40, 120, 0.04, 'sine', 0.012);
   },
 
+  // THE GUN'S SPRING. One click of it coming back - the jump's ratchet,
+  // brighter and alone, so a full rewind is eight clicks you can count.
+  rewind() { Audio2.ratchet(1, 0, 2600, 0.02); },
+  // Pulling the trigger on an empty spring: a tin catch with nothing behind
+  // it. Short and dull on purpose - it is the sound of not shooting.
+  dry() {
+    Audio2.tin(1250, 0.035, 0.022);
+    Audio2.hiss(0.015, 0.02, 600, 3000);
+  },
+
   // --- hitting things ---------------------------------------------------
   // A bullet landing on a toy: struck tin, no pitch to speak of.
   hitToy() { Audio2.tin(Audio2.vary(430), 0.1, 0.055); },

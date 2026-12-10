@@ -438,8 +438,14 @@ function runRustyTests() {
       break;
     }
   }
-  rec('play', 'and he turns to face you if you cross him mid-tell',
-      crossed && dirAtFire > 0 && bulletVx > 0 && muzzleDx > 0,
+  // STAGE A CHANGED THE ANSWER, ON PURPOSE (CHALLENGE-PLAN.md decision 4,
+  // Fahad, Dec 10): he fires along the bearing he had when the wind
+  // started, so crossing him mid-tell now takes you OUT of the shot. He
+  // was crossed from his left to his right, so he faces, flashes and fires
+  // to the LEFT - where you were. What round 1 got wrong, and this still
+  // holds him to, is those three disagreeing with each other.
+  rec('play', 'crossed mid-tell, he fires along his first bearing, and faces and flashes the same way',
+      crossed && dirAtFire < 0 && bulletVx < 0 && muzzleDx < 0,
       `facing ${dirAtFire > 0 ? 'right' : 'left'}, bullet vx ${bulletVx.toFixed(0)}, ` +
       `muzzle ${muzzleDx.toFixed(1)}px from his centre on the side he is shooting`);
 

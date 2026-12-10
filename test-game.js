@@ -51,8 +51,16 @@ function runTests() {
   rec('level', 'every walking enemy has room to walk', tiny.length === 0, tiny.join(', ') || 'all have room');
 
   // ------------------------------------------------------------- movement --
-  reset(); clear(); const x0 = player.x; keys.right = true; step(60); clear();
-  rec('move', 'runs right', player.x - x0 > 150, `${Math.round(player.x - x0)}px in 1s`);
+  // A third of a second, not one: the first tack is at x 160, and since
+  // stage A a tack staggers you, so a full second of running from the
+  // spawn measured the tack (91px) rather than the run - and so did half a
+  // second, once the spawn below was fixed. The bar is the old one scaled
+  // to the time: 150px a second is 79% of RUN. Precondition: unhurt.
+  // (Run this way it also caught the spawn putting his feet inside the
+  // floor - see parseLevel - which cost a 20px shove back on frame one.)
+  reset(); clear(); const x0 = player.x; keys.right = true; step(20); clear();
+  rec('move', 'runs right', player.x - x0 > 0.79 * RUN / 3 && player.wind === 100,
+      `${Math.round(player.x - x0)}px in 1/3s (bar ${Math.round(0.79 * RUN / 3)}), wind ${player.wind}`);
 
   reset(); clear(); step(6); const y0 = player.y; keys.jump = true;
   let apex = y0; for (let i = 0; i < 40; i++) { update(1 / 60); apex = Math.min(apex, player.y); } clear();
@@ -312,7 +320,10 @@ function runTests() {
 
   // The assist only knows about falling. Standing against a wall getting
   // nowhere has to be noticed too, or the loop just changes shape.
-  reset(); clear();
+  // No toys: since stage A widened their sight to 230, one sees this wall
+  // and charges into him, and the knock-back counted as progress. This
+  // check is about the wall, so the wall is all there is.
+  reset(); clear(); enemies.forEach(e => e.alive = false);
   player.x = 42 * TILE; player.y = 14 * TILE - 6; player.bestX = player.x; hint = null;
   keys.right = true; step(60 * 14); clear();
   rec('assist', 'standing still getting nowhere earns a reminder', !!hint,
@@ -339,10 +350,15 @@ function runTests() {
       rescues[0].freed && player.spread > 0 && stats.rescued === 1, `spread=${player.spread.toFixed(1)}s`);
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   rec('pickup', 'the spread gun fires three shots', bullets.length === 3, `${bullets.length} bullets`);
-  // and dying must not confiscate it
-  player.spread = 8; player.invuln = 0; player.wind = 25;
+  // It used to last ten seconds and survive a collapse; since stage B
+  // (decision 6) it lasts until you are hit - so time takes nothing, and
+  // a hit, the one that collapses you included, takes it.
+  player.invuln = 1e9; step(15 * 60);         // nothing may hit him while time is what is tested
+  const outlived = player.spread > 0;
+  player.invuln = 0; player.wind = 25;
   ebullets.push({ x: cx(player), y: cy(player), w: 5, h: 5, vx: 0, vy: 0, life: 1 }); step(2); step(90);
-  rec('pickup', 'collapsing does not take the spread gun away', player.spread > 0, `spread=${player.spread.toFixed(1)}s after respawn`);
+  rec('pickup', 'the spread gun outlasts its old ten seconds, and a hit takes it',
+      outlived && player.spread === 0, `still held after 15s: ${outlived}; after the hit: ${player.spread > 0 ? 'held' : 'gone'}`);
 
   // ------------------------------------------------------------ finishing --
   reset(); clear();
@@ -381,15 +397,15 @@ function runTests() {
 
   // Measure resistance, not length: a level gets longer by adding columns, but
   // it only gets harder if something actually costs the player time.
-  // KNOWN WEAKNESS: nothing in this engine slows a running player down - being
-  // hit does not stagger you and no route is gated - so this ratio sits near 1.
-  // Raising it needs a mechanic, not more columns. It is the main open design
-  // question for level 2, and this check is here to stop it getting worse.
+  // It sat at about 1.0 while nothing slowed a running player down. Stage A
+  // added hit-stagger among other things (CHALLENGE-PLAN.md), and this bot read
+  // 1.09 after stage A. The level's shape is stage C's; this check is here to stop
+  // it getting worse.
   const sprint = (spawn.goal.x / 190);
   const ratio = fair.secs / sprint;
   rec('playthrough', 'the level is no quicker than simply running its length', ratio >= 0.99,
       `${fair.secs.toFixed(1)}s against a ${sprint.toFixed(1)}s flat sprint (ratio ${ratio.toFixed(2)}; ` +
-      `nothing yet costs the player time - see the comment here)`);
+      `see the comment here)`);
 
   // Ignoring the gun is currently possible. Whether it SHOULD be is a design
   // question; what the test pins down is that it is not free.
@@ -806,6 +822,11 @@ function playBot(maxSecs, opts = {}) {
   const startDeaths = 0;
   keys.left = keys.right = keys.jump = keys.fire = false;
   let far = 0, lastProgress = 0, stuckAt = null, t = 0, deathsSeen = 0, sawHint = null;
+  // Since stage B the gun is a spring: holding fire empties it and it only
+  // rewinds with the button up. A firing bot lets go when it clicks empty
+  // and holds again once it is full - the habit the game's own hint asks
+  // for. Holding an empty trigger for ever is the walker, not this bot.
+  let reload = false;
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
   const solidAhead = () => tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
   const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return ch !== '#' && ch !== '='; };
@@ -814,7 +835,8 @@ function playBot(maxSecs, opts = {}) {
 
   while (t < maxSecs && state === 'play') {
     keys.right = true;
-    keys.fire = firing;
+    if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
+    keys.fire = firing && !reload;
     keys.jump = jumpMode === 'always' ? true
               : jumpMode === 'never' ? false
               : (solidAhead() || gapAhead() || tackAhead() || toyAhead());

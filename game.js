@@ -85,14 +85,43 @@ function say(text) { hint = { text, until: stats.time + 4.5 }; }
 // A moment's peace after arriving, so nothing can shoot you while you work out
 // which button is which.
 const GRACE = 1.5;
+// Hit-stagger, and its toggle: T on a keyboard, or ?stagger=0 in the address
+// for a phone. Both settings exist so they can be played back to back.
+const STAGGER_SECS = 0.5;
+const settings = { stagger: !/[?&]stagger=0\b/.test(location.search) };
+// THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
+// everything else in the room: SPRING shots, then it is empty, and it winds
+// itself back one shot every REWIND_STEP seconds - but only while the fire
+// button is UP. Holding fire used to be always right and cost nothing; now
+// a player who holds it through a quiet stretch meets the next toy empty.
+const SPRING = 8;
+const REWIND_STEP = 0.3;
 const GROUND_ROW = 15;         // first solid row of the floor, matching build-level.js
 // Quiet assist: how many falls in one place before help arrives, how many free
 // passes it gives before it stops, and how long the whole thing lasts.
 const ASSIST_AFTER = 3, ASSIST_MAX = 3, ASSIST_SECS = 45;
 const STUCK_SECS = 10;         // standing still this long earns a reminder
-// build-level.js keeps every enemy patrol at least 12 tiles (240px) from the
-// spawn, so firing at 200 leaves a margin rather than sitting on the limit.
-const FIRE_RANGE = 200;
+// THE RANGE GAP, closed (CHALLENGE-PLAN.md stage A). The hero's gun reached
+// 340px and every toy saw and fired at 200, so he outranged all of them by
+// 140px: a player holding fire stopped most toys before they knew he was
+// there, and the design review cleared the level without being shot at
+// more than once. Now he reaches only a little further than they see.
+//
+// FIRE_RANGE is capped by THE SCREEN and by THE SPAWN. A toy must never
+// fire from outside the frame: running right the hero sits 260px from the
+// left edge (the 60px camera lead), and test-challenge.js counts every
+// enemy shot against the camera on the frame it is fired, over every bot
+// run, rather than trusting that sum. And nothing may shoot you where you
+// start: the plan's 240 let the first soldier, whose patrol comes to 237px
+// of the spawn centre to centre, shoot a player standing there once the
+// grace ran out - test-game.js stands there for 12s and caught it. 230.
+//
+// AIM_RANGE was tried at 240 as well as 260 (with sight at 240) and the
+// sprayer bot did not change by a frame: what lets a player holding fire
+// stop toys before they shoot is that the gun is free to hold down, not
+// the 20px. That is stage B.
+const FIRE_RANGE = 230;
+const AIM_RANGE = 260;
 // A long fall must never move so far in one frame that it skips a floor tile.
 // The frame clamp is 0.05s, so 700 covers 35px against 46px of body-plus-tile.
 const TERMINAL_VY = 700;
@@ -158,7 +187,9 @@ const HOLD = 0.05;
 //        6 ticks            ~135px
 //       12 ticks             ~80px    <- roughly human reaction
 //
-// against a FIRE_RANGE of 200. Written as approximations on purpose: phase
+// against a FIRE_RANGE of 200 - MEASURED THEN, and not re-measured since
+// stage A moved FIRE_RANGE to 240 (below). The extra 40px sits in the part
+// of the range that already could not be denied. Written as approximations on purpose: phase
 // 3's second and third reviews measured this independently and got figures
 // a few pixels apart either way, because the answer moves with where the
 // player is standing relative to his muzzle. The shape is what matters, and
@@ -168,17 +199,13 @@ const HOLD = 0.05;
 // reaction time including zero: ~187px of bullet flight at 470px/s is 24
 // ticks against a 21-tick telegraph.
 //
-// It does NOT buy cover and it does not buy distance. The branch below
-// never re-checks `sees` once the wind has started, so breaking line of
-// sight on the second tick, or retreating to 330px - well past FIRE_RANGE -
-// still takes an aimed bullet on tick 21, because fireAt re-aims at the
-// player's live position at launch.
-//
-// Whether a wound-up toy SHOULD be able to shoot a player it can no longer
-// see is a design question and a difficulty change, so it belongs to phase
-// 5 and is written down in QUALITY-PLAN with three named answers rather
-// than decided here. What this phase owed was a comment that does not lie
-// about it.
+// It does not buy cover. The branch below never re-checks `sees` once the
+// wind has started, so he fires whatever you put between you. What it DOES
+// buy, since stage A, is the chance to leave his line: Fahad chose (Dec 10,
+// CHALLENGE-PLAN.md decision 4) that he fires along the bearing he had when
+// the wind started rather than re-aiming at launch. Until then he re-aimed
+// at your live position on tick 21, and retreating to 330px - well past his
+// range - still took an aimed bullet.
 //
 // The 21 itself is left where round 1 put it: it was tuned against
 // arithmetic that did not describe the mechanic, and re-tuning it before
@@ -189,6 +216,11 @@ const HOLD = 0.05;
 // drawing and whose timer disagree is worse than no tell, because the
 // player learns the picture and the picture lies.
 const WIND = 21 / 60;
+// His bullet. It was 165px/s, so it took longer to cross his own range than
+// his whole wind-up lasted and anyone moving was already elsewhere. The
+// 21-tick telegraph above is left exactly as it was: a faster shot is fair
+// BECAUSE the warning is unchanged.
+const RUSTY_SHOT = 240;
 
 // How long the wind-up mouse coils before it launches: 18 ticks.
 //
@@ -318,7 +350,11 @@ function parseLevel() {
     // Trigger boxes are deliberately tall. A player who hops past the exit or
     // the checkpoint must still set them off - a floor-height box is missed by
     // anyone in the air, which strands them past the exit with no way back.
-    if (ch === 'P') start = { x: x + 2, y: y - 6 };
+    // Feet ON the floor under the P, from the body soldier.js gives him. It
+    // was y - 6, from when he was shorter, and put his feet 14px into the
+    // boards: standing, the physics lifted him out; holding right on the
+    // first frame, it shoved him 20px back sideways instead.
+    if (ch === 'P') start = { x: x + 2, y: y + TILE - Soldier.box.h };
     else if (ch === 'G') goal = { x: x - 6, y: y - TILE * 3, w: TILE * 2 + 12, h: TILE * 4 };
     else if (ch === 'C') checks.push({ x: x - TILE / 2, y: y - TILE * 3, w: TILE * 2, h: TILE * 4, flagX: x });
     else if (ch === 'k') pickups.push({ x: x + 4, y: y + 4, w: 12, h: 14, taken: false });
@@ -382,12 +418,13 @@ function mkEnemy(kind, x, yTop) {
 
 function reset() {
   const L = parseLevel();
-  spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1 };
+  spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1, wind: 100 };
   // The art owns the character's size: soldier.js is where he is drawn and
   // where his dimensions are decided, and the physics asks it rather than
   // keeping a second copy that can drift out of step with the drawing.
   player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1,
-             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, coyote: 0, jumpBuf: 0,
+             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, stagger: 0, coyote: 0, jumpBuf: 0,
+             spring: SPRING, rewind: 0, dry: false, dryFor: 0, glint: 0,
              lastGroundX: null, bestX: L.start.x, stuck: 0 };
   bullets = []; ebullets = []; corpses = [];
   cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0 };
@@ -401,7 +438,10 @@ function reset() {
   grace = GRACE;
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
-  stats = { shots: 0, hits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
+  // aimed / aimedHits are what the clear screen's accuracy is made of: only
+  // shots fired with a toy in range count, and a shot counts as a hit once
+  // however many of its pellets land. shots / hits stay as they were.
+  stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
   // The art block is state too, and it used to outlive this. See ART_CLEAR.
   Object.assign(art, ART_CLEAR);
   if (art.anim) art.anim.set('idle', true);
@@ -422,16 +462,23 @@ function clearShot(ax, ay, bx, by) {
 
 // Auto-aim: the player holds one button, the game points the gun. Nearest
 // living toy ahead of you, with a clear line to it.
-function aimAt() {
+// The toy the gun would point at, or null. Split out of aimAt so that the
+// challenge bots in test-challenge.js stop for exactly the toys the gun can
+// hit, rather than for a second opinion about which ones those are.
+function aimTarget() {
   let best = null, bestD = 1e9;
   for (const e of enemies) {
     if (!e.alive || sealed(e)) continue;
     const dx = cx(e) - cx(player), dy = cy(e) - cy(player), d = Math.hypot(dx, dy);
-    if (d > 340) continue;
+    if (d > AIM_RANGE) continue;
     if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;
     if (!clearShot(cx(player), cy(player) - 2, cx(e), cy(e))) continue;
     if (d < bestD) { bestD = d; best = e; }
   }
+  return best;
+}
+function aimAt() {
+  const best = aimTarget();
   if (!best) return { x: player.facing, y: 0 };
   const dx = cx(best) - cx(player), dy = cy(best) - cy(player), d = Math.hypot(dx, dy) || 1;
   return { x: dx / d, y: dy / d };
@@ -439,12 +486,20 @@ function aimAt() {
 
 function shoot() {
   const a = aimAt();
+  // Accuracy counts only shots fired with a toy in range (stage B). A shot
+  // at nothing used to count as a miss, so the clear screen graded a player
+  // for firing at an empty room - which, holding fire, everyone did.
+  const shot = { aimed: !!aimTarget(), hit: false };
+  if (shot.aimed) stats.aimed++;
   for (const off of (player.spread > 0 ? [-0.17, 0, 0.17] : [0])) {
     const c = Math.cos(off), s = Math.sin(off);
     bullets.push({ x: cx(player), y: cy(player) - 2, w: 5, h: 3,
-                   vx: (a.x * c - a.y * s) * 470, vy: (a.x * s + a.y * c) * 470, life: 1.1 });
+                   vx: (a.x * c - a.y * s) * 470, vy: (a.x * s + a.y * c) * 470, life: 1.1, shot });
   }
   stats.shots++;
+  // One turn of the spring per shot, spread or not: three pellets is one
+  // pull of the trigger.
+  player.spring--;
   player.cool = player.spread > 0 ? 0.11 : 0.15;
   // At the muzzle, not at the middle of him. soldier.js records where the
   // end of the barrel is while it paints each pose, so the flash sits on
@@ -478,6 +533,10 @@ function unwind(amount, fromX = null) {
   if (player.invuln > 0 || player.down > 0) return;
   player.wind -= amount;
   player.invuln = 0.9;
+  // The spread gun lasts until you are hit (stage B, decision 6), not ten
+  // seconds - so keeping the rescue toy's reward is a skill, not a timer.
+  player.spread = 0;
+  if (settings.stagger) player.stagger = STAGGER_SECS;
   const knock = fromX === null ? 0 : (cx(player) < fromX ? -1 : 1);
   Fx.shake(4, 0.2, knock, 0.35);
   Fx.hold(HOLD);
@@ -546,7 +605,11 @@ function ledgeAfter(x) {
 function respawn() {
   const c = spawn.at >= 0 ? spawn.checks[spawn.at] : null;
   const s = c ? { x: c.flagX + 2, y: GROUND_ROW * TILE - player.h } : spawn.start;
-  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: 100, invuln: 1.2, down: 0 });
+  // At the wind you had when you touched that checkpoint, not at 100. A
+  // collapse used to be a full refill, so falling in was a heal and a
+  // checkpoint was a refill station. It costs now.
+  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: spawn.wind, invuln: 1.2, down: 0, stagger: 0,
+                         spring: SPRING, rewind: 0, dry: false, dryFor: 0 });
   ebullets.length = 0;
   grace = GRACE;
 }
@@ -563,20 +626,43 @@ function update(dt) {
     player.down -= dt;
     if (player.down <= 0) respawn();
   } else {
-    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    // HIT-STAGGER (decided 7 Dec, behind a toggle): for STAGGER_SECS after a
+    // hit the controls do nothing - no running, no jumping, no firing. Being
+    // hit used to cost wind and nothing else, so running past three
+    // soldiers was always cheaper than stopping to shoot them.
+    if (player.stagger > 0) player.stagger -= dt;
+    const ctl = !(player.stagger > 0);
+    const dir = ctl ? (keys.right ? 1 : 0) - (keys.left ? 1 : 0) : 0;
     player.vx = dir * RUN;
     if (dir) player.facing = dir;
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
-    player.jumpBuf = keys.jump       ? 0.12 : Math.max(0, player.jumpBuf - dt);
+    player.jumpBuf = ctl && keys.jump ? 0.12 : Math.max(0, player.jumpBuf - dt);
     if (player.jumpBuf > 0 && player.coyote > 0) {
       player.vy = -JUMP; player.onGround = false; player.coyote = 0; player.jumpBuf = 0; Sfx.jump();
     }
     if (!keys.jump && player.vy < -140) player.vy = -140;
 
     player.cool -= dt;
-    firing = keys.fire && player.cool <= 0;
-    if (player.spread > 0) player.spread -= dt;
+    firing = ctl && keys.fire && player.cool <= 0 && player.spring > 0;
+    // Grace ends on the first shot. It exists so a new player can find the
+    // buttons before anything shoots, and a player who is firing has.
+    if (firing) grace = 0;
+    // THE SPRING. Empty, a pull gives one dry click, once per pull - a gun
+    // that clicks on every frame you hold it is a buzzer. It rewinds only
+    // while the button is up, a click at a time, and the key on his back
+    // glints on each one. Hold fire on an empty gun and the game says, once,
+    // what to do: an empty gun that refuses in silence teaches nothing.
+    if (keys.fire && ctl && player.spring <= 0 && !player.dry) { player.dry = true; Sfx.dry(); }
+    if (!keys.fire) player.dry = false;
+    if (!keys.fire && player.spring < SPRING) {
+      player.rewind += dt;
+      if (player.rewind >= REWIND_STEP) {
+        player.rewind -= REWIND_STEP; player.spring++; player.glint = 0.06; Sfx.rewind();
+      }
+    } else player.rewind = 0;
+    player.dryFor = keys.fire && player.spring <= 0 ? player.dryFor + dt : 0;
+    if (player.dryFor > 0.6 && !trouble.toldRewind) { trouble.toldRewind = true; say('LET GO OF FIRE TO REWIND'); }
     if (player.invuln > 0) player.invuln -= dt;
   }
 
@@ -624,7 +710,13 @@ function update(dt) {
   // This is the catch-all: if they stop making progress, say the thing again.
   if (player.down <= 0) {
     if (player.x > player.bestX + 4) { player.bestX = player.x; player.stuck = 0; }
-    else if (player.onGround) player.stuck += dt;
+    // On the ground OR within coyote time of it. Standing still, onGround
+    // flickers off every other frame, so counting onGround alone ran this
+    // timer at half speed and the "ten second" reminder came after twenty.
+    // The old wall check in test-game.js only passed because a mouse kept
+    // running into him there until he collapsed; stage A's wider sight
+    // changed who reached that wall, and the check went red on the real bug.
+    else if (player.onGround || player.coyote > 0) player.stuck += dt;
     if (player.stuck > STUCK_SECS) {
       say('HOLD  ▲  TO JUMP');
       player.stuck = 0;
@@ -686,7 +778,7 @@ function update(dt) {
 
   // checkpoints (several, each one before a gap)
   for (let i = 0; i < spawn.checks.length; i++) {
-    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; Sfx.checkpoint(); }
+    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; spawn.wind = player.wind; Sfx.checkpoint(); }
   }
 
   // the exit
@@ -743,7 +835,7 @@ function update(dt) {
       if (e.state === 'hide') {
         // stay shut long enough for the player to see it is shut, and safe
         // `Math.abs(dx) < 220` used to be here as well and it was dead:
-        // `sees` already caps at FIRE_RANGE, which is 200. It read as a
+        // `sees` already capped at FIRE_RANGE, then 200. It read as a
         // wake-up radius wider than the fire radius, and there is no such
         // thing - a reader would take it for a design decision that the
         // code does not implement. Making it real is a difficulty change
@@ -844,10 +936,28 @@ function update(dt) {
         // bullet through his own body, and a firing pose aimed the other way.
         // The drawing this replaced set e.dir on the frame it fired and could
         // not do that.
-        e.dir = Math.sign(dx) || e.dir;
+        //
+        // STAGE A: he is COMMITTED, and now that costs him. He fires along
+        // the bearing he had when the wind started (e.aim), not at where you
+        // are on tick 21, and he faces that bearing for the whole tell. So
+        // the drawing, the muzzle and the bullet still agree - the round 1
+        // fault was those three disagreeing - but stepping out of his line
+        // during the tell is now a skill, where before he re-aimed at your
+        // live position and the window bought nothing but a shot of your own.
+        // (A wind started by anything other than the line below - a test
+        // setting e.wind directly - takes its bearing on its first tick.)
+        const aim = e.aim || (e.aim = { dx, dy });
+        e.dir = Math.sign(aim.dx) || e.dir;
         e.wind = down(e.wind, dt);
         if (e.wind <= 0) {
-          fireAt(e, dx, dy, 165);
+          // Not from off screen. He winds inside his range, and a hero
+          // running on covers 67px of the 21 ticks - so test-challenge.js
+          // caught three soldiers firing from behind the left edge, at
+          // 281-301px, on shots nobody could see leave. If the wind runs
+          // out with him outside the picture, the spring pays out with no
+          // shot: he wound, and you had gone.
+          if (e.x + e.w >= cam.x && e.x <= cam.x + W) fireAt(e, aim.dx, aim.dy, RUSTY_SHOT);
+          e.aim = null;
           e.cool = 1.5 + Math.random() * 0.7;
           e.fired = 0.25;
         }
@@ -865,7 +975,7 @@ function update(dt) {
         // and his march restarted from frame one after every kill.
         e.walking = Math.abs(e.x - was) > 1e-6;
         e.cool -= dt;
-        if (e.cool <= 0) e.wind = WIND;
+        if (e.cool <= 0) { e.wind = WIND; e.aim = { dx, dy }; }
       } else {
         const was = e.x;
         e.x += e.dir * e.speed * dt;
@@ -926,6 +1036,7 @@ function update(dt) {
         // tape across the toy's cap and chest. A rusty soldier has 2hp, so
         // a third of the visible life of a dying toy was spent striped.
         b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++;
+        if (b.shot && b.shot.aimed && !b.shot.hit) { b.shot.hit = true; stats.aimedHits++; }
         // The lethal hit is kill()'s to voice. Both on the same frame was two
         // struck tins a fifth apart, which is a chord, not an impact. So the
         // hit is NOT voiced per bullet: two spread pellets on one frame took
@@ -996,7 +1107,7 @@ function update(dt) {
     // for a cutscene, which is a different game. The toy thanks you while
     // you are already running.
     for (const t of rescues) if (!t.freed && hit(player, t)) {
-      t.freed = true; player.spread = 10; stats.rescued++; Sfx.rescue();
+      t.freed = true; player.spread = 1; stats.rescued++; Sfx.rescue();
       t.anim.set('wind', true);
     }
   }
@@ -1522,9 +1633,23 @@ function drawPlayer() {
     if (m) Fx.flash(p.x + m.x + shove, p.y + m.y, p.flashReq.ax, p.flashReq.ay);
     p.flashReq = null;
   }
+  const glint = p.glint > 0;
+  if (glint) p.glint -= artDt;
   // the flicker that says you cannot be hit again yet
   if (p.invuln > 0 && p.down <= 0 && Math.floor(stats.time * 14) % 2) return;
   Soldier.sheet.blit(ctx, pose, p.facing, p.x, p.y, shove, 0);
+  // THE RATCHET YOU CAN SEE: one click of the spring coming back is a pale
+  // brass glint on his key, read off the pose's own key mark so it sits on
+  // the key in every drawing. A cross of five whole pixels - no rotation,
+  // no blur, the same rules as the tin it sits on.
+  if (glint) {
+    const k = Soldier.sheet.mark(pose, 'key', p.facing);
+    if (k) {
+      const gx = Math.round(p.x + k.x + shove), gy = Math.round(p.y + k.y);
+      ctx.fillStyle = '#fff1b8';
+      ctx.fillRect(gx, gy - 1, 1, 3); ctx.fillRect(gx - 1, gy, 3, 1);
+    }
+  }
 }
 
 // Which clip a rusty soldier is playing. The same split the player's art
@@ -2016,8 +2141,10 @@ function drawHud() {
     ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('LEVEL CLEAR', W / 2, H / 2 - 24);
     ctx.fillStyle = '#fff'; ctx.font = '13px system-ui';
-    const acc = stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0;
-    ctx.fillText(`toys stopped ${stats.kills}   rescued ${stats.rescued}   accuracy ${acc}%`, W / 2, H / 2 + 4);
+    // Only shots fired with a toy in range, each counted once (see shoot).
+    // With none, there is nothing to grade and the figure is left off.
+    const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
+    ctx.fillText(`toys stopped ${stats.kills}   rescued ${stats.rescued}${acc}`, W / 2, H / 2 + 4);
     ctx.fillText(`time ${stats.time.toFixed(1)}s   collapses ${stats.deaths}` +
                  (stats.rescues ? `   helping hands ${stats.rescues}` : ''), W / 2, H / 2 + 24);
     ctx.textAlign = 'left';
@@ -2040,17 +2167,19 @@ function drawHud() {
 // 60 times a second and restarts the wind bar's CSS transition on every one, so
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
-const hudShown = { wind: -1, rescued: -1, spread: -1 };
+const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1 };
 function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
     hudEl.innerHTML =
-      '<div class="wind"><i></i></div><span class="name"></span><span class="res"></span><span class="hot"></span>';
+      '<div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span>' +
+      '<span class="name"></span><span class="res"></span><span class="hot"></span>';
     hudNodes = {
       bar: hudEl.querySelector('.wind i'),
       name: hudEl.querySelector('.name'),
       res: hudEl.querySelector('.res'),
       hot: hudEl.querySelector('.hot'),
+      spring: [...hudEl.querySelectorAll('.spring b')],
     };
     hudNodes.name.textContent = LEVEL.name;
   }
@@ -2060,9 +2189,16 @@ function paintHud() {
     hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;
     hudShown.rescued = stats.rescued;
   }
-  const spread = player.spread > 0 ? Math.ceil(player.spread) : 0;
+  // The spring, a pip a shot, beside the wind it is made of.
+  const spring = Math.max(0, player.spring);
+  if (spring !== hudShown.spring) {
+    hudNodes.spring.forEach((b, i) => b.classList.toggle('off', i >= spring));
+    hudShown.spring = spring;
+  }
+  // No seconds any more: it lasts until you are hit.
+  const spread = player.spread > 0 ? 1 : 0;
   if (spread !== hudShown.spread) {
-    hudNodes.hot.textContent = spread ? `spread ${spread}s` : '';
+    hudNodes.hot.textContent = spread ? 'spread' : '';
     hudShown.spread = spread;
   }
 }
@@ -2138,6 +2274,11 @@ function frame(t) {
 // Play again: a real button, because a keyboard shortcut is no use on a phone.
 const againBtn = document.getElementById('again-btn');
 addEventListener('keydown', e => { if (e.code === 'KeyR' && state === 'clear') reset(); });
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyT' || e.repeat) return;
+  settings.stagger = !settings.stagger;
+  if (state === 'play') say(settings.stagger ? 'STAGGER ON' : 'STAGGER OFF');
+});
 if (againBtn) againBtn.addEventListener('click', () => { if (state === 'clear') reset(); });
 
 // Splash: the first tap is what lets the browser play sound at all.

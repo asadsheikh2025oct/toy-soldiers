@@ -83,6 +83,49 @@ must say so instead of passing.
 and the 256 existing checks still pass, with any check that encodes an old
 number updated *and saying why*. Then Fahad plays both toggle settings.
 
+**Stage A, built 2026-12-10. Gate A passed 2026-12-10: Fahad played both
+settings and kept stagger on.** It stays the default; T and `?stagger=0`
+stay in as the off switch. What landed, against
+the list above:
+
+| | planned | built | why it moved |
+|---|---|---|---|
+| 1 | aim 260, sight 240 | **aim 260, sight 230** | at 240 the first soldier's patrol (237px from the spawn, centre to centre) shot a player standing at the start once grace ran out |
+| 2 | bullet 165 → ~240 | **240**, wind-up untouched | |
+| — | decision 4 | **he fires along the bearing he had when the wind started**, and faces it | Fahad's decision 4 had no stage; it belongs with a faster shot |
+| — | (found) | **a soldier whose wind ends off screen does not fire** | three soldiers fired from behind the left edge (281-301px) after the hero ran on through their tell |
+| 3 | respawn at checkpoint wind | as planned | |
+| 4 | grace ends on firing | as planned | |
+| 5 | stagger ~0.5s, toggle | **0.5s; T on a keyboard, `?stagger=0` in the address** | |
+
+`test-challenge.js` (10 checks) holds the bots and each rule directly. On six
+seeds, against the game before stage A and after it:
+
+| bot | before | after (stagger on) |
+|---|---|---|
+| walker (never fires) | cleared 14.2s, 0 collapses, 5-6 shots at it | 19.3s, **2 collapses**, 6-8 shots at it |
+| sprayer (holds fire, runs) | 14.5s, 0 collapses, 50 wind lost, 1 shot at it | 15.5s, 0 collapses, 50 lost to toys, 2 shots at it |
+| careful (stops and shoots) | 16.1s, 0 collapses | 17.0-17.4s, 0 collapses |
+
+What the numbers say, plainly:
+- **The walker's collapses all come from stagger.** With stagger off it
+  collapses 0 times (seeds 1-3, 42.2s against 57.8s). The ranges, the
+  bullet and the respawn rule move no bot past a bar on their own; each
+  has its own direct check instead.
+- **Stage A does not touch the sprayer.** Holding fire still stops nearly
+  every toy before it shoots, with aim at 240 as much as at 260. The plan's
+  "collapses on most seeds" bar is not met and is not claimed; the check
+  asks only that the toys hurt it. That bar moves to gate B, which is the
+  stage built for it (the spring).
+- Found on the way and fixed: the spawn put his feet 14px into the floor,
+  and holding right on the first frame shoved him 20px back; the "stuck"
+  reminder ran at half speed because of the onGround flicker, and its old
+  check only passed because a mouse kept knocking him down at that wall.
+
+Every new check was proven red against a deliberate break (8 breaks). All
+274 checks pass. What none of this says is whether stagger is fun or
+cruel. That is the toggle, and Fahad's: he kept it on.
+
 ### Stage B — Give the gun one decision
 
 Today holding fire is always right, yet the clear screen grades accuracy.
@@ -104,6 +147,62 @@ Two more changes go with it:
 
 **Gate B:** the sprayer does measurably worse than the careful bot on the
 same seeds, and Fahad plays it.
+
+**Stage B, built 2026-12-10. Gate B passed 2026-12-10:** Fahad played it and said the 2.4s rewind feels right. What landed:
+
+| | planned | built | why it moved |
+|---|---|---|---|
+| spring | about 8 shots, rewinds only while not firing | **8 shots; one comes back every 0.3s while fire is up, so empty to full in 2.4s** | the speed was tuned by the bots, below |
+| ratchet | visible on the hero's key | **a five-pixel pale brass glint on the key, on each click**, placed by the key mark every pose already records | |
+| HUD | one small element | **eight brass pips beside the wind bar** | |
+| sound | one ratchet sound | **`Sfx.rewind`, one click per shot back; `Sfx.dry`, once per pull on an empty gun** | a trigger that does nothing in silence reads as a broken button |
+| — | (added) | **"LET GO OF FIRE TO REWIND", once per run**, after holding an empty trigger for 0.6s | without it the spring is a rule the game never states. This is a little of stage D's teaching, brought forward |
+| — | (added) | **a collapse comes back with a full spring** | the wind is what a collapse costs; an empty gun at the checkpoint would charge twice |
+| spread | lasts until you are hit | as planned; any hit, a tack included | |
+| accuracy | count only shots fired with a target in range | as planned, and **a spread shot counts once** however many pellets land. With no aimed shot the figure is left off | the old figure counted each pellet as a hit and each trigger pull as a shot, so with the spread gun it could go over 100% |
+
+The rewind speed, measured on seeds 1-3 (wind lost to toys, sprayer against
+careful bot):
+
+| one shot back every | sprayer | careful |
+|---|---|---|
+| 0.1s | same as stage A | same as stage A |
+| 0.25s | 75 a seed | 50 |
+| **0.3s** | **100 a seed** | **50** |
+| 0.4s | 100 a seed, with a slower refill | 50 |
+
+0.3s is the fastest rewind at which the sprayer loses twice what the careful
+bot does. On six seeds, before stage B and after it:
+
+| bot | after stage A | after stage B |
+|---|---|---|
+| walker (never fires) | 19.3s, 2 collapses | unchanged |
+| sprayer (holds fire, lets go when empty) | 15.5s, 0 collapses, 50 lost to toys, 9 toys stopped | 16.1s, 0 collapses, **100 lost to toys**, 6 toys stopped, ran dry 5 times |
+| careful (stops and shoots) | 17.0-17.4s, 0 collapses, 50 lost (75 on seed 5) | unchanged |
+
+What the numbers say, plainly:
+- **Gate B's bar is met in wind, every seed:** the sprayer loses 100 to the
+  toys, the careful bot 50 (75 once), and the careful bot pays nothing for
+  the spring. Holding fire is no longer always right.
+- **The sprayer still never collapses, and no spring tried made it.** 4, 6
+  and 8 shots, a click every 0.1 to 0.4s: none collapsed it. At 4 shots the
+  careful bot collapsed (3 times over seeds 1-3) before the sprayer did. The
+  reason is the level, not the gun: every toy comes alone and dies in two or
+  three shots, so a gun that is loaded most of the time is enough. Stage A
+  moved this bar to gate B. It moves again, and this time to the stage that
+  changes the level, stage C, whose set pieces are pairs of toys.
+- **Five old checks encoded the endless gun and were changed, each saying
+  why:** the two jack checks that measure it under sustained fire, and the
+  recoil check, now keep the spring loaded, because they measure the jack and
+  the recoil, not the gun. The playthrough bot lets go when the gun is empty,
+  the habit the hint asks for. "Collapsing does not take the spread gun away"
+  is now "it outlasts its old ten seconds, and a hit takes it".
+
+Six new checks (four on the spring, one on accuracy, one for gate B). Each
+was shown to fail against a deliberate break, 11 breaks in all; among them,
+putting the rewind back to 0.1s turns gate B's check red. All 280 checks
+pass. What no check can say is whether 2.4 seconds of rewind feels like
+clockwork or like a chore. That is Fahad's: it feels right.
 
 ### Stage C — Rebuild the level as a curve
 
