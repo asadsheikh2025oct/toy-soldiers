@@ -15,31 +15,31 @@ const hudEl = document.getElementById('hud');
 const GRAV = 1500, RUN = 190, JUMP = 430;
 
 // ---------------------------------------------------------------- level ----
-// Legend: # solid  = shelf (jump up through, stand on)  ^ tack  P start
+// Legend: # solid  B books (solid)  = shelf (jump up through, stand on)  ^ tack  P start
 //         G toy box (exit)  C checkpoint  R wound-down toy  k spare key
 //         t rusty soldier   r wind-up mouse   s jack-in-the-box
 // Built by build-level.js - edit there and regenerate rather than by hand.
 const LEVEL = {
   name: 'The Bedroom Floor',
   map: [
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "............................................................................................................................................",
-    "..........................................................................................................................................##",
-    "..........................................................................................................................................##",
-    ".........................................R...............................t.........................t......................................##",
-    "........................................===............................====......................====.....................................##",
-    "..................t.............................................s...............................r..........................s..............##",
-    "...............=======..............=======.##................=====...=====...................=======##.................=======...........##",
-    "...P....^.................C.........r..k^..###....t.C.............k...^.........C.............^.....###.....kC........t...^.....C.###.r.G.##",
-    "##############################...#####################...###########################...#########################...#########################",
-    "##############################...#####################...###########################...#########################...#########################",
-    "##############################...#####################...###########################...#########################...#########################",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "............................................................................................................................................................................................................................",
+    "..........................................................................................................................................................................................................................##",
+    "..........................................................................................................................................................................................................................##",
+    ".............................................................................................................R............................................................................................................##",
+    "..........................................................................................................=====...................................................................................BBBBBBBB................##",
+    ".........................................................................................................k.....................................s..................................................BBBBBBBB................##",
+    "........................................................................................................=======.............................=======......#............k...................................................##",
+    "...P..................##......t.....##.................C..^...k...............t.....##........r.....##............^......C....s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "###############################################..#####################...###########################################################################################################...#####################################",
+    "###############################################..#####################...###########################################################################################################...#####################################",
+    "###############################################..#####################...###########################################################################################################...#####################################",
   ],
 };
 
@@ -47,7 +47,7 @@ const COLS = LEVEL.map[0].length, ROWS = LEVEL.map.length;
 const WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE;
 
 const tileAt = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : LEVEL.map[r][c];
-const solidTile = ch => ch === '#';
+const solidTile = ch => ch === '#' || ch === 'B';
 const shelfTile = ch => ch === '=';
 // Shelves are thin: you stand on them but bullets and sight lines pass through.
 const blocksShot = (x, y) => solidTile(tileAt(Math.floor(x / TILE), Math.floor(y / TILE)));
@@ -88,7 +88,23 @@ const GRACE = 1.5;
 // Hit-stagger, and its toggle: T on a keyboard, or ?stagger=0 in the address
 // for a phone. Both settings exist so they can be played back to back.
 const STAGGER_SECS = 0.5;
-const settings = { stagger: !/[?&]stagger=0\b/.test(location.search) };
+// PLANTED AIM (stage C, Fahad 2026-12-10): the gun points itself at a toy
+// only while he is standing still; running, it fires straight ahead. Stage C
+// measured why: with the gun aiming itself on the run, a bot that held fire
+// and ran cleared the new level without being touched, while every change
+// to the toys (more hp, more sight, leading the shot) hurt only the bot that
+// stopped to aim. Behind a toggle like stagger: G on a keyboard, ?aim=free in
+// the address.
+const settings = { stagger: !/[?&]stagger=0\b/.test(location.search),
+                   planted: !/[?&]aim=free\b/.test(location.search),
+                   // A phone or a tablet: where the camera holds the hero (below).
+                   touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches };
+// WHERE THE CAMERA HOLDS HIM, as a share of the screen from the left. On
+// touch, further left (review 2, finding 4): planted aim stops him about
+// AIM_RANGE short of a toy, and with him held at the middle that toy stood
+// under the fire pad - half of all on-screen toy-frames in a careful run on a
+// 740x360 phone were more than half covered, the box's soldier all of them.
+const CAM_ANCHOR = () => (settings.touch ? 0.3 : 0.5);
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
 // itself back one shot every REWIND_STEP seconds - but only while the fire
@@ -368,8 +384,19 @@ function parseLevel() {
   // in the list than one further along the floor. Progress is judged by index,
   // so sort by position or reaching a high flag can move you backwards.
   checks.sort((a, b) => a.flagX - b.flagX);
+  // The toys that start within GUARD_TILES of the toy box guard it.
+  if (goal) for (const e of enemies) e.guard = e.x >= goal.x - GUARD_TILES * TILE;
+  const guardXs = enemies.filter(e => e.guard).map(e => e.x);
+  arenaX = guardXs.length ? Math.min(...guardXs) - 2 * TILE : Infinity;
   return { start, goal, checks };
 }
+const GUARD_TILES = 18;
+const FLAG_FLOOR = 50;
+// Inside the arena the guards see you at any distance (review 2, finding 2):
+// a shut jack you had walked past stayed shut 379px behind you, out of its
+// sight, and the box never opened.
+let arenaX = Infinity;
+const guarded = () => enemies.some(e => e.guard && e.alive);
 
 // Work out how far an enemy can walk before it runs out of floor, so patrols
 // are derived from the map instead of being typed in by hand.
@@ -478,7 +505,8 @@ function aimTarget() {
   return best;
 }
 function aimAt() {
-  const best = aimTarget();
+  // Running (vx set by the stick this frame), the gun points where he faces.
+  const best = settings.planted && player.vx ? null : aimTarget();
   if (!best) return { x: player.facing, y: 0 };
   const dx = cx(best) - cx(player), dy = cy(best) - cy(player), d = Math.hypot(dx, dy) || 1;
   return { x: dx / d, y: dy / d };
@@ -545,6 +573,12 @@ function unwind(amount, fromX = null) {
   if (fromX !== null) {
     const away = cx(player) < fromX ? -1 : 1;
     player.x += away * 6;
+    // Out of any wall the shove put him in, SIDEWAYS. Left inside one, the
+    // vertical pass of resolve() lifted him out the top a tile a frame, and
+    // a hero cornered against the back wall by the toy box's guards (stage C)
+    // was knocked up onto it and stood there out of the level.
+    const vx = player.vx; player.vx = away; resolve(player, true); player.vx = vx;
+    player.x = Math.max(0, Math.min(WORLD_W - player.w, player.x));
     player.vy = Math.min(player.vy, -170);
   }
   if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; }
@@ -716,6 +750,9 @@ function update(dt) {
     // The old wall check in test-game.js only passed because a mouse kept
     // running into him there until he collapsed; stage A's wider sight
     // changed who reached that wall, and the check went red on the real bug.
+    // Not at a guarded toy box: standing there is waiting for the guards,
+    // and "hold jump" was the wrong thing to say (review 2, finding 2).
+    else if (spawn.goal && hit(player, spawn.goal) && guarded()) player.stuck = 0;
     else if (player.onGround || player.coyote > 0) player.stuck += dt;
     if (player.stuck > STUCK_SECS) {
       say('HOLD  ▲  TO JUMP');
@@ -776,13 +813,22 @@ function update(dt) {
     if (tileAt(c, r) === '^') unwind(25);
   }
 
-  // checkpoints (several, each one before a gap)
+  // checkpoints (two or three, each before the hard part that follows it)
   for (let i = 0; i < spawn.checks.length; i++) {
-    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; spawn.wind = player.wind; Sfx.checkpoint(); }
+    // A flag never holds less than half a wind (review 2, finding 1). It
+    // records what you arrived with, so a collapse still costs anyone who
+    // came in above 50; but touched on 25 it used to bring you back one hit
+    // from collapsing, every time, and a careful bot looped there 45 times.
+    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; spawn.wind = Math.max(player.wind, FLAG_FLOOR); Sfx.checkpoint(); }
   }
 
   // the exit
-  if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
+  // THE TOY BOX IS EARNED (stage C): it stays shut while any toy guarding
+  // it is still going. Walking into a shut box says so, once a run; the
+  // lid lifts when the last guard stops.
+  if (spawn.goal && player.down <= 0 && hit(player, spawn.goal) && guarded()) {
+    if (!trouble.toldGuard) { trouble.toldGuard = true; say('THE TOY BOX IS GUARDED'); }
+  } else if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
     // levelClear, not rescue: rescue() is the rescue toy being wound, and it
     // already plays at the touch below. This line used to call it here too,
     // so the level ended on the same sound as freeing a toy halfway through.
@@ -818,7 +864,8 @@ function update(dt) {
     if (e.knock > 0) { e.knock -= dt; if (e.knock <= 0) e.kx = 0; }
     e.t += dt;
     const dx = cx(player) - cx(e), dy = cy(player) - cy(e);
-    const sees = player.down <= 0 && grace <= 0 && Math.abs(dx) < FIRE_RANGE && Math.abs(dy) < 90 &&
+    const reach = e.guard && cx(player) >= arenaX ? Infinity : FIRE_RANGE;
+    const sees = player.down <= 0 && grace <= 0 && Math.abs(dx) < reach && Math.abs(dy) < 90 &&
                  clearShot(cx(e), cy(e), cx(player), cy(player));
 
     if (e.kind === 's') {
@@ -1181,7 +1228,7 @@ function update(dt) {
   const want = Math.sign(player.vx) * LOOK;
   const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
   cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
-  cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W / 2));
+  cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W * CAM_ANCHOR()));
 }
 
 // How a toy comes apart. Phase 2's headline: the single biggest missing
@@ -1471,6 +1518,20 @@ function drawTiles() {
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + TILE - 3, TILE, 3);
       ctx.fillStyle = 'rgba(255,235,200,0.22)'; ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
       if (top) { ctx.fillStyle = 'rgba(255,240,215,0.5)'; ctx.fillRect(x + 6, y + 6, 8, 8); }
+    } else if (ch === 'B') {
+      // THE BOOKCASE: book spines, not floor (review 2, finding 5). Its rule
+      // is "walk under, never jump", and drawn as studded floor it read as
+      // a ledge to jump onto. Five spines a tile, in the room's own muted
+      // tones, a dark gap between each, and on the bottom row the board
+      // they stand on.
+      const SPINES = ['#7a3b34', '#3f5a4a', '#5b4a7a', '#8a6a3a', '#45506e'];
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = SPINES[(c * 3 + r + k) % 5];
+        const tall = (c + k + r) % 3 === 0 ? 2 : 0;
+        ctx.fillRect(x + k * 4, y + tall, 3, TILE - tall);
+        ctx.fillStyle = 'rgba(255,235,200,0.25)'; ctx.fillRect(x + k * 4, y + tall + 4, 3, 1);
+      }
+      if (tileAt(c, r + 1) !== 'B') { ctx.fillStyle = '#8d5c38'; ctx.fillRect(x, y + TILE - 3, TILE, 3); }
     } else if (ch === '=') {
       ctx.fillStyle = '#c28a52'; ctx.fillRect(x, y, TILE, 6);
       ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + 6, TILE, 2);
@@ -2047,7 +2108,10 @@ function drawFallen(kind, x, y, flash) {
     // The lid, in three steps rather than a rotation - a staircase is how a
     // pixel drawing tilts.
     R2(10, 5, 7, 2, J.box.mid); R2(15, 3, 6, 2, J.box.mid); R2(19, 2, 5, 2, J.box.mid);
-    R2(10, 5, 7, 1, lit(J.box.light));
+    // The living lid's brass rim, on the dead one too (stage C): it is the
+    // same lid, and a corpse in colours the living toy never wore is the
+    // continuity break this function was rebuilt to remove.
+    R2(10, 5, 7, 1, lit(J.brass.lit)); R2(15, 3, 6, 1, lit(J.brass.lit)); R2(19, 2, 5, 1, lit(J.brass.lit));
     R2(7, 9, 2, 1, J.steel.light); R2(5, 8, 2, 1, J.steel.light);   // the spring, kinked
     R2(6, 10, 2, 1, J.steel.light); R2(4, 10, 2, 1, J.steel.light);
     R2(0, 8, 5, 3, J.paint.body); R2(1, 7, 3, 1, J.paint.shade);    // the hat, come off
@@ -2096,9 +2160,13 @@ function drawRescue(t) {
 }
 
 function drawToyBox(g) {
+  // Shut while it is guarded; open, lid lifted off a dark inside, once
+  // the last guard stops.
+  const open = !guarded();
   ctx.fillStyle = '#7b5aa6'; ctx.fillRect(g.x, g.y + 4, g.w, g.h - 4);
-  ctx.fillStyle = '#6a4b92'; ctx.fillRect(g.x, g.y, g.w, 6);
-  ctx.fillStyle = '#ffd36e';
+  if (open) { ctx.fillStyle = '#2a1d3d'; ctx.fillRect(g.x + 2, g.y + 4, g.w - 4, 4); }
+  ctx.fillStyle = '#6a4b92'; ctx.fillRect(g.x, g.y - (open ? 5 : 0), g.w, 6);
+  ctx.fillStyle = open ? '#ffd36e' : '#b9a6d6';
   ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
   ctx.fillText('TOYS', g.x + g.w / 2, g.y + 18);
   ctx.textAlign = 'left';
@@ -2262,10 +2330,15 @@ function afterDraw(dt, held) {
   }
 }
 
+// Nothing moves until the title screen is gone. The level used to run under
+// it: the clock counted every second it sat there, so a 30-second run left on
+// the title for three minutes cleared as "time 199.2s", and the grace before
+// the first toy may shoot ran out before the player had pressed anything.
+let started = false;
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
-  const held = tick(dt);
+  const held = started ? tick(dt) : false;
   draw();
   afterDraw(dt, held);
   requestAnimationFrame(frame);
@@ -2279,6 +2352,11 @@ addEventListener('keydown', e => {
   settings.stagger = !settings.stagger;
   if (state === 'play') say(settings.stagger ? 'STAGGER ON' : 'STAGGER OFF');
 });
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyG' || e.repeat) return;
+  settings.planted = !settings.planted;
+  if (state === 'play') say(settings.planted ? 'AIM: STANDING STILL' : 'AIM: ALWAYS');
+});
 if (againBtn) againBtn.addEventListener('click', () => { if (state === 'clear') reset(); });
 
 // Splash: the first tap is what lets the browser play sound at all.
@@ -2286,6 +2364,7 @@ const splash = document.getElementById('splash');
 function launch() {
   if (!splash || splash.dataset.gone) return;
   splash.dataset.gone = '1';
+  started = true;
   Sfx.init();
   splash.classList.add('go');
   setTimeout(() => splash.remove(), 400);
@@ -2302,5 +2381,6 @@ if (muteBtn) {
   });
 }
 
+if (!splash) started = true;
 reset();
 requestAnimationFrame(frame);

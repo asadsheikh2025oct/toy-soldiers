@@ -1,5 +1,5 @@
 // ============================================================================
-//  test-challenge.js - can the game be lost? (CHALLENGE-PLAN.md, stages A, B)
+//  test-challenge.js - can the game be lost? (CHALLENGE-PLAN.md, stages A-C)
 //
 //  Three bots, and none of them is the verdict. A bot is a region standing
 //  in for a player - phase 3's first rule - so they only set a floor and a
@@ -63,6 +63,8 @@ function runChallengeTests() {
   // One run. `kind` is 'walker' (never fires), 'sprayer' (holds fire and
   // right) or 'careful' (stops for every toy it can shoot).
   function run(kind, seed, maxSecs = 120) {
+    const reacts = kind === 'person';
+    if (reacts) kind = 'careful';
     const rnd = Math.random;
     Math.random = seeded(seed);
     const firedAt = { n: 0, offScreen: 0 };
@@ -87,6 +89,16 @@ function runChallengeTests() {
       // extra steps, not a player; the careful bot because that is the
       // decision the spring asks for.
       let reload = false, empties = 0, wasEmpty = false;
+      // TWO CAREFUL BOTS (review 2, finding 7). 'careful' stops on the very
+      // frame a toy becomes hittable: the ceiling of playing the gun well,
+      // and the bot gate B compares the sprayer with. 'person' is the same
+      // policy taking 0.2-0.4s to act on each new toy - drawn from its own
+      // generator, seeded per run, so the game's random numbers are untouched
+      // - running and jumping on meanwhile, as a person still reacting would.
+      // It is the FAIR bar: it must clear every seed. The instant bot alone
+      // made all six seeds one run, identical to the tenth of a second.
+      const botRnd = seeded(seed * 7919 + 13);
+      let lastSeen = null, sawAt = 0, react = 0;
       // Wind lost to hits, read at the one place it is taken: unwind().
       // Split by source: a tack calls unwind with no fromX, a toy (its
       // bullet or its body) with one. "Hurt by the toys" is the measure;
@@ -102,11 +114,16 @@ function runChallengeTests() {
         clear();
         // It only stops ON THE GROUND. Letting go of right in mid-jump to
         // shoot dropped the first version into the same gap 185 times.
-        const careful = kind === 'careful' && player.onGround;
+        // On the ground OR within coyote time: onGround alone flickers off every
+        // other frame while standing, so it used to act on half of them (review 2).
+        const careful = kind === 'careful' && (player.onGround || player.coyote > 0);
         if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
         if (player.spring <= 0 && !wasEmpty) empties++;
         wasEmpty = player.spring <= 0;
-        const tg = careful ? target() : null;
+        const seenT = careful ? target() : null;
+        if (seenT && seenT.e !== lastSeen) { lastSeen = seenT.e; sawAt = t; react = reacts ? 0.2 + 0.2 * botRnd() : 0; }
+        if (!seenT) lastSeen = null;
+        const tg = seenT && t - sawAt >= react ? seenT : null;
         const jack = careful ? shutJackAhead() : null;
         if (tg && wait < 6) {
           keys.fire = !reload; wait += 1 / 60;
@@ -131,7 +148,8 @@ function runChallengeTests() {
       }
       return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys,
                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
-               firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties };
+               firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
+               keys: pickups.map(p => p.taken) };
     } finally {
       Math.random = rnd;
       // eslint-disable-next-line no-global-assign
@@ -169,6 +187,35 @@ function runChallengeTests() {
           at === 0 && kept === 50 && down && player.down <= 0 && player.wind === 50,
           `touched checkpoint 0 (at ${at}) on ${kept}; collapsed ${down}; came back on ${player.wind}`);
     }
+    // ...but a flag never holds less than half a wind (review 2, finding 1):
+    // touched on 25, you come back on 50, not one hit from collapsing.
+    {
+      calm();
+      const c = spawn.checks[spawn.checks.length - 1];
+      player.x = c.x + 4; player.y = c.y + c.h - player.h - 2; player.vy = 0; player.wind = 25;
+      steps(1);
+      const kept = spawn.wind;
+      player.invuln = 0; shotAt(); steps(2); const down = player.down > 0; steps(120);
+      rec('rules', `a flag touched on 25 wind brings you back on ${FLAG_FLOOR}, not 25`,
+          spawn.at === spawn.checks.length - 1 && kept === FLAG_FLOOR && down && player.down <= 0 && player.wind === FLAG_FLOOR,
+          `touched the last flag on 25: it kept ${kept}; collapsed ${down}; came back on ${player.wind}`);
+    }
+    // NOTHING RUNS UNDER THE TITLE SCREEN. Two real frames half a second
+    // apart, with the title still up and then without it. The clock used to
+    // count under the title: a 30-second run cleared as "time 199.2s".
+    // requestAnimationFrame is stubbed so the probe adds no second loop.
+    {
+      calm();
+      const keep = started, raf = window.requestAnimationFrame;
+      const probe = on => { started = on; const t0 = stats.time, g0 = grace; const now = last + 16;            // after the last frame the game saw, never before it
+        frame(now); frame(now + 500); return { clock: stats.time - t0, grace: g0 - grace }; };
+      let up, gone;
+      try { window.requestAnimationFrame = () => 0; up = probe(false); gone = probe(true); }
+      finally { window.requestAnimationFrame = raf; started = keep; }
+      rec('rules', 'the clock and the grace do not run while the title screen is up',
+          up.clock === 0 && up.grace === 0 && gone.clock > 0,
+          `title up: clock +${up.clock.toFixed(3)}s, grace -${up.grace.toFixed(3)}s; title gone: clock +${gone.clock.toFixed(3)}s`);
+    }
     // Grace ends on the first shot.
     {
       reset(); clear(); const g0 = grace; const n0 = bullets.length;
@@ -204,9 +251,23 @@ function runChallengeTests() {
     // him and whether he starts to wind. No bot can be relied on for this -
     // putting the old 340/200 back left every bot check green, because the
     // walker's collapses all come from stagger.
+    //
+    // ON OPEN FLOOR (review 2, finding 7). Stage C walled the first soldier
+    // in with one-tile blocks, and the probe ended up measuring the walls:
+    // "gun 165px, sight 175px", and it still passed with the gun's reach put
+    // back to 340. So the soldier is stood on the longest run of floor with
+    // no block on it, and the hero walked back along it.
     {
       calm();
       const e = enemies.find(x => x.kind === 't');
+      const row = LEVEL.map[GROUND_ROW - 1], floor = LEVEL.map[GROUND_ROW];
+      let best = [0, 0];
+      for (let c = 0, run0 = 0; c <= COLS; c++) {
+        const open = c < COLS && floor[c] === '#' && row[c] !== '#' && row[c] !== 'B';
+        if (!open) { if (c - run0 > best[1] - best[0]) best = [run0, c]; run0 = c + 1; }
+      }
+      const eCol = best[1] - 2;
+      e.x = eCol * TILE + 2; e.y = GROUND_ROW * TILE - e.h; e.min = -1e9; e.max = 1e9;
       let reach = 0, sight = 0;
       for (let d = 60; d <= 420; d += 5) {
         Object.assign(e, { alive: true, hp: 2, wind: 0, cool: 0, aim: null, gather: 0 });
@@ -216,9 +277,11 @@ function runChallengeTests() {
         const ex = e.x; update(1 / 60); e.x = ex; ebullets.length = 0;
         if (e.wind > 0) sight = d;
       }
+      const room = (best[1] - best[0]) * TILE;
       rec('rules', 'the hero\'s gun reaches no more than 40px past a soldier\'s sight',
-          reach > 0 && sight > 0 && reach - sight <= 40,
-          `gun reaches ${reach}px, he starts winding at ${sight}px: ${reach - sight}px between (was 140)`);
+          room > 420 && reach > 200 && sight > 200 && reach < 420 && sight < 420 && reach - sight <= 40,
+          `on ${best[1] - best[0]} tiles of open floor (cols ${best[0]}-${best[1] - 1}): gun reaches ${reach}px, ` +
+          `he starts winding at ${sight}px, ${reach - sight}px between (was 140)`);
     }
     // NOT FROM OFF SCREEN, built directly: a soldier whose wind runs out
     // while he is just outside the left edge, awake (inside the 40px the
@@ -298,6 +361,163 @@ function runChallengeTests() {
             `collapsed ${down}; back with spring ${player.spring}/${SPRING}`);
       } finally { Sfx.dry = realDry; Sfx.rewind = realRewind; clear(); }
     }
+    // ---------------------------------- stage C: planted aim, guarded box --
+    // The gun points itself only while he stands; running, it fires where
+    // he faces. A soldier up on a shelf ahead: standing, the shot climbs
+    // toward him; running at him, it goes out level. With the toggle off,
+    // running aims as it used to.
+    {
+      const keep = settings.planted;
+      const probe = (planted, run) => {
+        settings.planted = planted;
+        calm(); player.invuln = 1e9;
+        const e = enemies.find(x => x.kind === 't');
+        Object.assign(e, { alive: true, hp: 99, wind: 0, cool: 99, hurt: 0 });
+        player.x = e.x - 120; player.y = floorY - player.h; player.vx = 0; player.facing = 1;
+        e.y = floorY - 60 - e.h; const ey = e.y;
+        bullets.length = 0; player.cool = 0;
+        keys.fire = true; keys.right = run; steps(1); clear(); e.y = ey;
+        const b = bullets[0];
+        return { aimed: aimTarget() === e, vy: b ? b.vy : NaN, n: bullets.length };
+      };
+      let stand, runP, freeRun;
+      try { stand = probe(true, false); runP = probe(true, true); freeRun = probe(false, true); }
+      finally { settings.planted = keep; clear(); }
+      rec('aim', 'the gun aims itself only while he stands still (and the toggle puts it back)',
+          keep === true && stand.n === 1 && stand.vy < -20 && runP.n === 1 && runP.vy === 0 && freeRun.n === 1 && freeRun.vy < -20,
+          `a soldier 60px up and ahead: standing, the shot climbs at ${stand.vy.toFixed(0)}px/s; running, ${runP.vy.toFixed(0)}; ` +
+          `running with aim=free, ${freeRun.vy.toFixed(0)} (planted by default: ${keep})`);
+    }
+    // The toy box opens only once its guards are stopped.
+    {
+      calm(); player.invuln = 1e9;
+      const guards = enemies.filter(e => e.guard), g = spawn.goal;
+      guards.forEach(e => { e.alive = true; e.cool = 99; e.x = g.x + 400; });   // alive, but nowhere near
+      player.x = g.x + 4; player.y = floorY - player.h; hint = null;
+      steps(2); const shut = state, told = hint && hint.text;
+      hint = null; steps(30); const toldTwice = !!hint;
+      guards.forEach(e => { e.alive = false; });
+      steps(2); const open = state;
+      rec('exit', 'the toy box stays shut while a guard is going, says so once, and opens when they stop',
+          guards.length >= 2 && shut === 'play' && /GUARDED/.test(told || '') && !toldTwice && open === 'clear',
+          `${guards.length} guards (${guards.map(e => e.kind).join(', ')}); touching it with them going: ${shut}, "${told}", ` +
+          `said again: ${toldTwice}; with them stopped: ${open}`);
+      state = 'play';
+    }
+
+    // Cornered against the back wall and hit from the front, again and
+    // again: he stays on the floor in front of it. The knock used to shove
+    // him into the wall and the collision code lifted him out of the top.
+    {
+      calm();
+      // The guards stay going (parked off past the wall), or the box behind
+      // him opens, the level ends and nothing after this updates at all -
+      // which the first version of this check measured, and passed.
+      enemies.filter(e => e.guard).forEach(e => { e.alive = true; e.cool = 99; e.x = spawn.goal.x + 400; });
+      const wallCol = LEVEL.map[14].lastIndexOf('.') + 1;
+      const face = wallCol * TILE;
+      player.x = face - player.w; player.y = floorY - player.h; player.vx = player.vy = 0;
+      let highest = player.y, deepest = player.x + player.w - face, landed = 0;
+      for (let i = 0; i < 12; i++) {
+        player.invuln = 0; player.down = 0; player.wind = 100;
+        unwind(10, player.x - 10); if (player.wind < 100) landed++;
+        for (let k = 0; k < 20; k++) { update(1 / 60); highest = Math.min(highest, player.y); deepest = Math.max(deepest, player.x + player.w - face); }
+      }
+      steps(30);                                          // let the last knock's hop land
+      rec('physics', 'a hit against a wall never puts him in it, or on top of it',
+          state === 'play' && landed === 12 && highest < floorY - player.h - 2 &&
+          tileAt(wallCol, 14) === '#' && deepest <= 0 && highest > floorY - player.h - 70 && Math.abs(player.y - (floorY - player.h)) < 1,
+          `back wall at col ${wallCol}: ${landed} of 12 hits landed, level ${state}; deepest into it ${deepest.toFixed(1)}px, ` +
+          `highest ${Math.round(floorY - player.h - highest)}px off the floor, ended at y ${Math.round(player.y)} (floor ${floorY - player.h})`);
+    }
+
+    // THE LAST GUARD COMES TO YOU (review 2, finding 2). The other guards
+    // stopped, the hero walked past the shut jack under the bookcase and on
+    // into the toy box: inside the arena it sees him at any distance, opens,
+    // and the game never tells him to jump while he waits at a guarded box.
+    {
+      calm(); player.invuln = 1e9;
+      const jack = enemies.find(e => e.guard && e.kind === 's');
+      Object.assign(jack, { alive: true, state: 'hide', t: 0, hp: 3 });
+      player.x = spawn.goal.x + 4; player.y = floorY - player.h; hint = null;
+      const far = Math.abs(cx(jack) - cx(player));
+      let opened = -1, said = [];
+      for (let i = 0; i < 60 * 14; i++) {
+        update(1 / 60);
+        if (opened < 0 && jack.state !== 'hide') opened = i;
+        if (hint && !said.includes(hint.text)) said.push(hint.text);
+      }
+      rec('exit', 'inside the arena the last guard sees you from anywhere, and a guarded box never says "jump"',
+          !!jack && far > FIRE_RANGE && opened >= 0 && opened < 60 * 3 && !said.some(t => /JUMP/.test(t)),
+          `the jack under the bookcase, ${Math.round(far)}px behind him (sight ${FIRE_RANGE}): opened after ` +
+          `${opened < 0 ? 'never' : (opened / 60).toFixed(1) + 's'}; said in 14s: ${said.map(t => '"' + t + '"').join(', ') || 'nothing'}`);
+    }
+    // ON A PHONE, THE TOY YOU STOP FOR IS NOT UNDER YOUR THUMB (review 2,
+    // finding 4). Running right at full lead, where does a toy at the gun's
+    // full reach land on the canvas? Review 2 measured the fire pad at
+    // canvas x 494 and up on a 740x360 phone (screen 544, canvas at x 50).
+    {
+      const keep = settings.touch;
+      const probe = touch => {
+        settings.touch = touch;
+        calm();                                           // from the start: open floor to col 21
+        keys.right = true; steps(90); clear();
+        return cx(player) - cam.x + AIM_RANGE;
+      };
+      let desk, phone;
+      try { desk = probe(false); phone = probe(true); } finally { settings.touch = keep; }
+      rec('touch', 'on touch, a toy at the gun\'s full reach lands clear of the fire pad',
+          phone < 494 && desk > phone,
+          `running right: a toy ${AIM_RANGE}px ahead lands at canvas x ${Math.round(phone)} on touch ` +
+          `(${Math.round(desk)} on a desktop); the fire pad starts at 494`);
+    }
+
+    // ------------------------------------------- stage C: can you see it? --
+    // CONTRAST AGAINST THE REAL WALL, both stripes of it, read off the game's
+    // own frame - not against a colour typed in here. A pixel counts when it
+    // is 3 : 1 or better against the lighter AND the darker stripe, so it
+    // reads wherever the toy stands. The drawings are read from their atlas,
+    // so what is measured is the picture the game blits.
+    {
+      const lum = (r, g, b) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      // A stretch of bare wall at toy height: no toys, no keys, no flags.
+      // Between the start and the first block: nothing stands there, no flag
+      // and no key - the first try sampled beside a checkpoint and measured
+      // its pencil. The hero is moved well out of the way.
+      calm(); pickups.forEach(p => p.taken = true); player.x = 100 * TILE;
+      const bare = LEVEL.map[14].indexOf('P') + 5;
+      cam.x = 0; draw();
+      const wallPx = ctx.getImageData(Math.round(bare * TILE - cam.x), floorY - 64, 60, 48).data;
+      let wDark = 1, wLight = 0;
+      for (let i = 0; i < wallPx.length; i += 4) { const L = lum(wallPx[i], wallPx[i + 1], wallPx[i + 2]); wDark = Math.min(wDark, L); wLight = Math.max(wLight, L); }
+      const readable = (sheet, pose, rows) => {
+        const i = sheet.index[pose], f = sheet.frame;
+        const d = sheet.canvas.getContext('2d').getImageData(i * f.w, 0, f.w, f.h).data;
+        let top = f.h; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) top = Math.min(top, (k / 4 / f.w) | 0);
+        let n = 0;
+        for (let k = 0; k < d.length; k += 4) {
+          if (d[k + 3] <= 200 || (rows && ((k / 4 / f.w) | 0) > top + rows - 1)) continue;
+          const L = lum(d[k], d[k + 1], d[k + 2]);
+          if (Math.min(ratio(L, wDark), ratio(L, wLight)) >= 3) n++;
+        }
+        return n;
+      };
+      const lid = readable(Jack.sheet, 'shut1', 2), box = readable(Jack.sheet, 'shut1');
+      // And the BOX, not only its lid: brass corners (review 2, finding 5) -
+      // the rim alone left every readable pixel in one row at floor height.
+      rec('readable', 'the shut jack reads against the wall: a dozen lid pixels and thirty in all at 3 : 1',
+          wLight > wDark && lid >= 12 && box >= 30,
+          `wall stripes ${wDark.toFixed(3)}-${wLight.toFixed(3)} (luminance) at col ${bare}; ${lid} lid pixels at 3 : 1 ` +
+          `and ${box} in the whole box (the old navy lid had none: 1.91 : 1 at best)`);
+      const winds = Rusty.clips.wind.frames.map(([p]) => readable(Rusty.sheet, p));
+      const rest = Math.max(...['stand', 'stand2', 'stand3'].concat(Rusty.clips.march.frames.map(([p]) => p)).map(p => readable(Rusty.sheet, p)));
+      rec('readable', 'the rusty soldier\'s wind-up stands out: every frame of it ten pixels brighter than any march or stand',
+          winds.length === 7 && Math.min(...winds) >= rest + 10,
+          `pixels at 3 : 1 - winding ${winds.join(', ')}; most in any march or stand ${rest}`);
+      reset();
+    }
+
     // ACCURACY, as the clear screen will print it: shots at nothing are
     // not counted, a spread shot is one shot however many pellets land,
     // and with no aimed shot the figure is left off.
@@ -333,22 +553,34 @@ function runChallengeTests() {
     const walk = SEEDS.map(s => run('walker', s));
     const spray = SEEDS.map(s => run('sprayer', s));
     const care = SEEDS.map(s => run('careful', s, 180));
+    const people = SEEDS.map(s => run('person', s, 180));
 
-    // The walker: never fires. It must collapse before the exit on every
-    // seed - and must have got there honestly: past the first toys, shot
-    // at, not stalled against a wall.
-    rec('walker', 'a bot that never fires collapses before the exit, every seed',
-        walk.every(r => r.deaths > 0 && !r.stalled && r.firedAt > 0),
+    // Where the guards start: a bot that stops there has reached the toy
+    // box and been held at it, which is the level working. Stalled anywhere
+    // EARLIER is the bot stuck on the scenery, and proves nothing.
+    const guardX = Math.min(...enemies.filter(e => e.guard).map(e => e.x)) - 200;
+    const heldAtBox = r => !r.stalled || r.far >= guardX;
+
+    // The walker: never fires. It must not get out, every seed - collapsed
+    // at least once, shot at, and if it stalled, stalled at the toy box.
+    rec('walker', 'a bot that never fires does not get out, every seed',
+        walk.every(r => !r.cleared && r.deaths > 0 && r.firedAt > 0 && heldAtBox(r)),
         walk.map(fmt).join(' | '));
 
     // The sprayer: holds fire and runs. Gate A asks only that the TOYS hurt
     // it, every seed. The plan's stronger bar - collapsing on most seeds -
     // is not met by stage A or by stage B's spring, and is not claimed
     // here: see the gate B check below for why, and stage C for where.
+    // THE PLAN'S BAR, met at stage C: hurt by the toys, and collapsing at
+    // least once on most seeds. It does still get out - a hit staggers it,
+    // standing still the gun aims itself, and that is how it stops the
+    // guards. (A first version of this check said it could not get out at
+    // all. That was a bug: knocked into the back wall, it was lifted onto
+    // the top of it and stood there. See the physics check above.)
     const sprayDown = spray.filter(r => r.deaths > 0).length;
-    rec('sprayer', 'a bot that runs and holds fire is hurt by the toys, every seed',
-        spray.every(r => r.byToys > 0 && !r.stalled && r.firedAt > 0),
-        `${sprayDown}/${spray.length} collapsed (not claimed; see gate B) — ` + spray.map(fmt).join(' | '));
+    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds',
+        spray.every(r => r.byToys > 0 && r.firedAt > 0 && heldAtBox(r)) && sprayDown * 2 > spray.length,
+        `${sprayDown}/${spray.length} collapsed — ` + spray.map(fmt).join(' | '));
 
     // The careful bot: always gets through. If it cannot, the level is not
     // hard, it is unfair.
@@ -366,32 +598,56 @@ function runChallengeTests() {
         spray.every((r, i) => r.empties > 0 && r.byToys > care[i].byToys),
         spray.map((r, i) => `seed ${r.seed}: sprayer ${Math.round(r.byToys)} (ran dry ${r.empties}x), careful ${Math.round(care[i].byToys)}`).join(' | '));
 
-    rec('careful', 'a bot that stops and shoots clears every seed',
-        care.every(r => r.cleared),
-        care.map(fmt).join(' | '));
-
-    // THE TOGGLE DOES SOMETHING. Hit-stagger is behind a switch so the two
-    // can be played back to back; if switching it off changed nothing, the
-    // back-to-back would be the same game twice. The walker, stagger off,
-    // against the walker above with it on.
+    // The FAIR bar: a careful player with a person's reaction time clears
+    // every seed. The detail says how many different runs the six seeds made,
+    // because six identical runs are one sample (review 2).
+    // THE KEY BY THE LAST FLAG IS ON THE LINE (review 2, finding 1): no bot
+    // ever took it when it sat on the floor behind the block, so the flag
+    // recorded whatever wind you arrived with. It is now on the block just
+    // before the flag - the nearest key to it.
     {
-      const keep = settings.stagger;
-      let off;
-      try { settings.stagger = false; off = SEEDS.slice(0, 3).map(s => run('walker', s)); }
-      finally { settings.stagger = keep; }
-      const on = walk.slice(0, 3);
-      const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0);
-      rec('toggle', 'hit-stagger on costs the walker more than stagger off (seeds 1-3)',
-          keep === true && (sum(on, 'deaths') > sum(off, 'deaths') || sum(on, 'secs') > sum(off, 'secs') + 1),
-          `stagger ${keep ? 'on' : 'OFF BY DEFAULT'}: collapses ${sum(on, 'deaths')}, ${sum(on, 'secs').toFixed(1)}s; ` +
-          `off: collapses ${sum(off, 'deaths')}, ${sum(off, 'secs').toFixed(1)}s`);
+      const lastFlag = spawn.checks[spawn.checks.length - 1].flagX;
+      const k = pickups.reduce((b, p, i) => (b < 0 || Math.abs(p.x - lastFlag) < Math.abs(pickups[b].x - lastFlag) ? i : b), -1);
+      const runs = [...care, ...people];
+      rec('careful', 'both careful bots take the key by the last flag, every seed',
+          k >= 0 && runs.every(r => r.keys[k]),
+          `key at col ${Math.floor(pickups[k].x / TILE)} (row ${Math.floor(pickups[k].y / TILE)}); taken in ` +
+          `${runs.filter(r => r.keys[k]).length} of ${runs.length} runs`);
+    }
+    rec('careful', 'a bot that stops and shoots on the instant clears every seed',
+        care.every(r => r.cleared), care.map(fmt).join(' | '));
+    const distinct = new Set(people.map(r => r.secs.toFixed(1) + '/' + r.deaths)).size;
+    rec('careful', 'and so does one that takes 0.2-0.4s to react, every seed - the fair bar',
+        people.every(r => r.cleared) && distinct >= 3,
+        `${distinct} different runs from ${people.length} seeds — ` + people.map(fmt).join(' | '));
+
+    // THE AIM TOGGLE DOES SOMETHING at the scale of the level: the sprayer
+    // with the gun aiming itself on the run (aim=free), against the runs
+    // above. If free aim cost it no less, the toggle would be the same game
+    // twice.
+    //
+    // There used to be the same check for STAGGER here, on the walker. It
+    // stopped meaning anything once the toy box was guarded: on either
+    // setting the walker ends cornered by the guards, and which loop it
+    // ends in is timing, not what stagger costs. Stagger's own check above
+    // measures it directly.
+    {
+      const keep = settings.planted;
+      let free;
+      try { settings.planted = false; free = SEEDS.slice(0, 3).map(s => run('sprayer', s)); }
+      finally { settings.planted = keep; }
+      const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0), pl = spray.slice(0, 3);
+      rec('toggle', 'planted aim costs the sprayer more than aim=free (seeds 1-3)',
+          keep === true && sum(pl, 'deaths') > sum(free, 'deaths') && sum(pl, 'byToys') > sum(free, 'byToys'),
+          `planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
+          `aim=free: collapses ${sum(free, 'deaths')}, ${Math.round(sum(free, 'byToys'))}, ${sum(free, 'secs').toFixed(1)}s`);
     }
 
     // NO TOY FIRES FROM OFF SCREEN. A shot from outside the frame is a shot
     // the player had no way to see coming - the one thing a longer enemy
     // range must never buy. Counted at the bullet's birth, against the
     // camera on that frame, over every run above.
-    const all = [...walk, ...spray, ...care];
+    const all = [...walk, ...spray, ...care, ...people];
     const shots = all.reduce((n, r) => n + r.firedAt, 0), off = all.reduce((n, r) => n + r.offScreen, 0);
     rec('fair', 'no toy fires from off screen', shots > 0 && off === 0,
         `${shots} enemy shots over ${all.length} runs; ${off} born outside the camera`);

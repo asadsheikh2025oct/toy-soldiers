@@ -105,6 +105,7 @@ const Rusty = (() => {
   //                  come round twice across 0..1. Said as one turn here
   //                  for three rounds and four reviews.
   //   kick    1..2   barrel driven back by the shot (on the two it is set on)
+  //   shine   bool   the barrel caught bright, through the whole wind-up
   //   tilt   -2..1   head knocked off square, for the stagger
   //   hit    bool    the white frame of a bullet landing
   function paint(p, s, info) {
@@ -167,8 +168,15 @@ const Rusty = (() => {
     // decides to use it.
     const bx = X + 9 + lean - kick, by = TORSO + 3;
     const tipX = bx + 12, tipY = by + R((1 - aim) * 5);
-    p.seg(bx, by, tipX, tipY, 2, C.steel.body);
-    p.seg(bx, by - 1, tipX, tipY - 1, 1, hit ? HOT : C.steel.light);
+    // THE TELL YOU CAN SEE ACROSS THE SCREEN (stage C, decision 7): while
+    // he winds, the whole barrel goes bare bright tin. The wind-up used to
+    // change a few pixels of a dark figure - the rifle coming level, the
+    // key stepping round - and none of them stood out from the wall: the
+    // same 16 pixels reach 3 : 1 in every pose he has. A bright barrel is
+    // a dozen more, on exactly the part that is about to fire.
+    const tin = s.shine ? C.steel.lit : C.steel.body;
+    p.seg(bx, by, tipX, tipY, 2, tin);
+    p.seg(bx, by - 1, tipX, tipY - 1, 1, hit ? HOT : (s.shine ? C.steel.lit : C.steel.light));
     p.rect(bx - 3, by - 1, 4, 3, C.rust.dark);                // the stock
     // Both hands on it, in a darker rust so they read as hands and not as
     // more arm. Without these the barrel grew straight out of his chest.
@@ -351,13 +359,13 @@ const Rusty = (() => {
   // frame. Round 2 fixed round 1's dead frame at the front of this clip and
   // put a longer one at the back. He settles a pixel further forward on the
   // last frame now - committed, not merely still.
-  add('wind1', { step: 2, bob:  1, lean: -1, aim: 0.05, key: 0.25,  lift: 0, flift: 0 });
-  add('wind2', { step: 2, bob:  1, lean: -1, aim: 0.20, key: 0.375 });
-  add('wind3', { step: 1, bob:  0, lean:  0, aim: 0.40, key: 0.5   });
-  add('wind4', { step: 1, bob:  0, lean:  1, aim: 0.60, key: 0.625 });
-  add('wind5', { step: 0, bob: -1, lean:  1, aim: 0.78, key: 0.75  });
-  add('wind6', { step: 0, bob: -1, lean:  2, aim: 0.90, key: 0.875 });
-  add('wind7', { step: 0, bob: -1, lean:  3, aim: 1.00, key: 1.0   });
+  add('wind1', { step: 2, bob:  1, lean: -1, aim: 0.05, key: 0.25,  lift: 0, flift: 0, shine: true });
+  add('wind2', { step: 2, bob:  1, lean: -1, aim: 0.20, key: 0.375, shine: true });
+  add('wind3', { step: 1, bob:  0, lean:  0, aim: 0.40, key: 0.5,   shine: true });
+  add('wind4', { step: 1, bob:  0, lean:  1, aim: 0.60, key: 0.625, shine: true });
+  add('wind5', { step: 0, bob: -1, lean:  1, aim: 0.78, key: 0.75,  shine: true });
+  add('wind6', { step: 0, bob: -1, lean:  2, aim: 0.90, key: 0.875, shine: true });
+  add('wind7', { step: 0, bob: -1, lean:  3, aim: 1.00, key: 1.0,   shine: true });
 
   add('aim',    { step: 0, bob: -1, lean: 2, aim: 1, key: 0 });
   add('fire1',  { step: 0, bob: -1, lean: 1, aim: 1, key: 0, kick: 2 });

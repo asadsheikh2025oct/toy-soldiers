@@ -256,6 +256,13 @@ const Jack = (() => {
     // painted over them, the rotation check passed, and nothing on screen
     // turned.
     p.plate(bx, CRATE_T, BOX.w, CRATE_H, C.box);
+    // BRASS CORNERS, two pixels square on all four (review 2, finding 5):
+    // the lid's rim alone was one row, and the box body is 1.1-1.8 : 1
+    // against the wall. Corners put the brass at the box's own edges, so
+    // what reads is a box, not a gold line at floor height.
+    for (const [cx0, cy0] of [[bx, CRATE_T + 1], [bx + BOX.w - 2, CRATE_T + 1], [bx, FLOOR - 2], [bx + BOX.w - 2, FLOOR - 2]]) {
+      p.rect(cx0, cy0, 2, 2, C.brass.lit);
+    }
     p.rect(bx + 2, FLOOR - 4, BOX.w - 4, 1, C.box.dark);     // a printed band
     p.px(bx + 1, CRATE_T + 1, hit ? HOT : C.box.lit);
 
@@ -275,6 +282,13 @@ const Jack = (() => {
     const th = (lid / 7) * (Math.PI / 180) * 75;
     const lw = R(BOX.w * Math.cos(th)), lh = R(BOX.w * Math.sin(th));
     p.seg(bx, CRATE_T, bx + lw, CRATE_T - lh, 2, C.box.mid);
+    // A BRASS RIM along the lid (stage C, decision 7). Shut is when this
+    // toy has to read - shut is the warning - and the navy box was 1.6 to
+    // 2.1 : 1 against the wallpaper (the design review's figure; this
+    // suite measures 1.91 at best on the old lid). The rim is the brightest
+    // brass already in its palette, the crank's, at better than 3 : 1
+    // against both wall stripes. It rides the lid, so it opens with it.
+    p.seg(bx, CRATE_T, bx + lw, CRATE_T - lh, 1, C.brass.lit);
     p.px(bx + lw, CRATE_T - lh, hit ? HOT : C.box.light);   // the free edge
     p.px(bx, CRATE_T, C.box.dark);                          // the hinge
 

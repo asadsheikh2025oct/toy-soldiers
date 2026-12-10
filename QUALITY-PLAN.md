@@ -744,7 +744,27 @@ is next and waits on his go.
 spring: 8 shots, rewinding only with fire up. The spread gun lasts until a
 hit, and accuracy counts only aimed shots. The sprayer now loses twice the
 careful bot's wind and still never collapses; that bar moves to stage C. The
-details are in `CHALLENGE-PLAN.md` under Stage B. 280 checks. Results, what moved from the plan and why, and what stage A does
+details are in `CHALLENGE-PLAN.md` under Stage B. 280 checks.
+
+**Challenge stage C built 2026-12-10, awaiting gate C** (an independent design
+review, then Fahad's play). Level 1 is rebuilt as a curve, 220 columns, with
+three checkpoints and a guarded toy box. The gun aims itself only while you
+stand (Fahad's call; G toggles it). The jack's lid and the soldier's wind-up
+are readable against the wall. The sprayer now collapses on every seed. 284
+checks. Details in `CHALLENGE-PLAN.md` under Stage C.
+
+**Review 2's seven findings fixed the same day** (`REVIEW-GAME-DESIGN-2.md`):
+a flag holds at least 50 wind, keys and flags moved, the arena's guards find
+you, the camera sits left on touch, the jack has brass corners, and the
+bookcase is drawn as books. A careful bot with human reaction time is now
+the fair bar, and it clears every seed. 289 checks.
+
+**Gate C passed 2026-12-10.** Fahad watched the fixed level played and said:
+"I think it's fine, just the overall quality needs to improve, it seems we are
+just moving while the background is changing." A bug was found while he
+watched and fixed: the clock and the grace period ran under the title screen.
+290 checks. **Next, at his word: overall quality**, which is mostly phase 6
+(the world). It comes before challenge stage D. Results, what moved from the plan and why, and what stage A does
 not do (the sprayer) are in `CHALLENGE-PLAN.md` under Stage A. 274 checks.
 
 What no check here can say is whether any of it sounds GOOD. Nothing in this

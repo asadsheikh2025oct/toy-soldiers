@@ -711,7 +711,10 @@ function runFeelTests() {
   player.facing = 1;
   step(120);
   const standing = cam.look;
-  keys.right = true; step(120); keysOff();
+  // 90 frames, not 120, and 100 below rather than 150: since stage C the
+  // first block stack is at col 22, and running into it from the start for
+  // two seconds stopped him against it, where the lead rightly lets go.
+  keys.right = true; step(90); keysOff();
   const running = cam.look;
   keys.left = true; step(150); keysOff();
   const back = cam.look;
@@ -732,7 +735,7 @@ function runFeelTests() {
   // where you were now running than no lead at all would have, which is
   // the exact failure look-ahead exists to prevent.
   reset(); keysOff();
-  keys.right = true; step(150); keys.right = false;
+  keys.right = true; step(100); keys.right = false;
   const settled = cam.look;
   keys.left = true;
   let wrongWay = 0;

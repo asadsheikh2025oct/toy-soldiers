@@ -3,9 +3,11 @@
 //
 //   node build-level.js           print the map (ready to paste into game.js)
 //   node build-level.js --check   verify game.js's map matches this description
+//   node build-level.js --curve   also print which ideas each section holds
 //
 // Legend
-//   .  empty          #  solid (books, blocks, walls)   =  shelf (stand on, jump through)
+//   .  empty          #  solid (blocks, walls)          =  shelf (stand on, jump through)
+//   B  books: solid, drawn as the spines of a low bookcase
 //   ^  tack (hurts)   C  checkpoint                     G  toy box (the exit)
 //   P  player start   R  wound-down toy (wind it up -> spread gun)   k  spare key
 //   t  rusty soldier (marches)   r  wind-up mouse (charges)   s  jack-in-the-box
@@ -22,6 +24,7 @@ const num = name => {
 };
 const TILE = num('TILE'), GRAV = num('GRAV'), JUMP = num('JUMP'), RUN = num('RUN');
 const FIRE_RANGE = num('FIRE_RANGE');
+const AIM_RANGE = num('AIM_RANGE');
 
 const MAX_RISE = (JUMP * JUMP) / (2 * GRAV);              // ~62px
 const MAX_CLIMB = Math.floor((MAX_RISE - 16) / TILE);     // 2 tiles, with margin
@@ -47,45 +50,103 @@ const TACK_CLEARANCE = 6;
 // Headroom a jump needs: the body, plus the height of the jump itself.
 const HEADROOM = MAX_CLIMB + 2;
 
-const COLS = 140, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
+const COLS = 220, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
 
-const PITS    = [[30, 32], [54, 56], [84, 86], [112, 114]];
+// THE CURVE (challenge stage C). The level is read left to right as
+// sections, and each one may bring in at most ONE idea the player has not
+// met yet - a soldier, a gap, a tack, the mouse, shelves, the jack. After
+// every idea has been met alone, the sections pair them. The check below
+// derives which ideas each section holds from the map itself, so this list
+// names the sections and cannot vouch for them.
+const SECTIONS = [                               // [fromCol, name]
+  [0,   'the floor'],
+  [20,  'a lone soldier'],
+  [38,  'a gap'],
+  [53,  'a tack'],
+  [65,  'a soldier across a gap'],
+  [86,  'the mouse'],
+  [102, 'the shelves, and the toy that needs winding'],
+  [120, 'the jack'],
+  [135, 'a jack over the mouse\'s runway'],
+  [154, 'two soldiers'],
+  [176, 'a gap the jack fires across'],
+  [189, 'the toy box, guarded by a jack under a bookcase'],
+];
+
+const PITS    = [[47, 48], [70, 72], [180, 182]];
 // Shelves step upward: each must sit within MAX_CLIMB tiles of a surface below
 // it, FOR EVERY COLUMN - an upper shelf may not reach out past the one holding
 // it up, or its far end is stranded.
 const SHELVES = [                                // [row, fromCol, toCol]
-  [13, 15, 21],
-  [13, 36, 42], [11, 40, 42],
-  [13, 62, 66],
-  [13, 70, 74], [11, 71, 74],
-  [13, 94, 100], [11, 97, 100],
-  [13, 120, 126],
+  [13, 104, 110], [11, 106, 110],
+  [13, 140, 146],
 ];
 const BLOCKS  = [                                // [row, fromCol, toCol] solid stacks
-  [14, 43, 45], [13, 44, 45],
-  [14, 100, 102], [13, 101, 102],
-  [14, 130, 132],
+  [14, 22, 23],                                  // the first soldier's beat starts here
+  [14, 36, 37],                                  // ...and ends here
+  [14, 84, 85],                                  // the far soldier's back wall, the mouse's front one
+  [14, 100, 101],                                // the mouse's back wall
+  [14, 136, 137],                                // the runway mouse's back wall, so it stays under the jack
+  [14, 152, 153], [13, 153, 153],                // the squad's walls
+  [14, 166, 167],                                // the squad's right wall...
+  [14, 170, 171],                                // ...and the lip mouse's left: flag 3 sits between
+  [14, 188, 188],                                // the guards' arena starts here
 ];
+// THE BOOKCASE: a slab of books on legs, its underside two tiles above the
+// floor. He can walk under it and cannot jump in it, so the jack inside
+// cannot be hopped: it has to be waited out and shot. Drawn as book spines
+// (review 2 found it read as a ledge of floor you should jump onto).
+const BOOKS   = [[11, 194, 201], [12, 194, 201]];        // [row, fromCol, toCol]
 // A back wall past the exit. Without it the world clamp strands a player who
 // hops over the toy box in a corner they cannot walk back out of.
-const WALLS   = [[8, 14, 138, 139]];             // [fromRow, toRow, fromCol, toCol]
-const TACKS   = [8, 40, 70, 94, 122];            // on the floor
+const WALLS   = [[8, 14, 218, 219]];             // [fromRow, toRow, fromCol, toCol]
+// The first tack comes AFTER the first soldier (stage C item 4): it used to
+// cost a quarter of your wind in the first half second.
+const TACKS   = [58, 114, 160];                  // on the floor
+// FLAGS OUT OF REACH OF THE PAIR THEY GUARD (review 2, finding 3): a flag
+// inside the gun's reach of the next pair meant every respawn began with a
+// free shot at it, and the pair never had to be approached. Each now sits
+// more than AIM_RANGE short of the nearest point its pair's toys can reach.
 const THINGS  = [                                // [col, row, char]
   [3, 14, 'P'],
-  [18, 12, 't'], [26, 14, 'C'],
-  [36, 14, 'r'], [39, 14, 'k'], [41, 10, 'R'], [50, 14, 't'],
-  [52, 14, 'C'],
-  [64, 12, 's'], [66, 14, 'k'], [73, 10, 't'],
-  [80, 14, 'C'],
-  [96, 12, 'r'], [99, 10, 't'], [108, 14, 'k'],
-  [109, 14, 'C'],
-  [118, 14, 't'], [123, 12, 's'],
-  [128, 14, 'C'],
-  [134, 14, 'r'], [136, 14, 'G'],
+  [30, 14, 't'],
+  [55, 14, 'C'], [62, 14, 'k'],
+  [78, 14, 't'],
+  [94, 14, 'r'],
+  [105, 12, 'k'], [109, 10, 'R'],
+  [121, 14, 'C'],
+  [126, 14, 's'],
+  [143, 12, 's'], [148, 14, 'r'],
+  [157, 14, 't'], [163, 14, 't'],
+  // The key ON the block, where the jump over it goes, and BEFORE flag 3,
+  // so the flag records your wind with the key in it. On the floor behind a
+  // block no bot ever took it (review 2, finding 1), and the flag recorded
+  // whatever you arrived with; just past the flag, it was gone for every
+  // respawn after the first, and a person-like bot looped there four times.
+  [166, 13, 'k'], [168, 14, 'C'],
+  [177, 14, 'r'],                                // a mouse on the near lip: waiting for the jack costs
+  [186, 14, 's'],                                // not 187: its box is wider than a tile, and the arena wall is at 188
+  [198, 14, 's'], [205, 14, 't'], [210, 14, 'r'], [215, 14, 'G'],
+];
+
+// HARD BEATS (stage C item 2). The rules below are right for the floor of
+// the curve and stay as its safety net. A beat may break one of them only
+// where it is listed here, by rule and column, with the reason. Any break
+// not listed still fails, and so does a listing that no longer breaks
+// anything - a stale exemption is a hole waiting for the next edit.
+const HARD_BEATS = [                             // [rule, col, why]
+  ['flag-in-range', 176, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 170-171 keeps it, and your line of fire, off flag 3'],
 ];
 
 const map = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
 const problems = [];
+const used = new Set();
+// A rule break, named so a hard beat can be listed against it.
+function problem(rule, col, msg) {
+  const i = HARD_BEATS.findIndex(([r, c]) => r === rule && c === col);
+  if (i >= 0) { used.add(i); return; }
+  problems.push(msg + ` [${rule} @ ${col}]`);
+}
 
 // The map is written in several passes, and a later one silently erasing an
 // earlier one is how a block stack ends up with a hole in it, or a tack
@@ -103,12 +164,14 @@ for (const [a, b] of PITS) for (let r = GROUND; r < ROWS; r++) for (let c = a; c
 for (const [r, a, b] of SHELVES) for (let c = a; c <= b; c++) put(c, r, '=', 'a shelf');
 for (const [r, a, b] of BLOCKS)  for (let c = a; c <= b; c++) put(c, r, '#', 'a block stack');
 for (const [r0, r1, a, b] of WALLS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, '#', 'a wall');
+for (const [r, a, b] of BOOKS)   for (let c = a; c <= b; c++) put(c, r, 'B', 'the bookcase');
 for (const c of TACKS) put(c, GROUND - 1, '^', 'a tack');
 for (const [c, r, ch] of THINGS) put(c, r, ch, `"${ch}"`);
 
 const rows = map.map(r => r.join(''));
 const at = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : rows[r][c];
-const stands = ch => ch === '#' || ch === '=';
+const solid = ch => ch === '#' || ch === 'B';
+const stands = ch => solid(ch) || ch === '=';
 
 // ====================== rules, checked before anything ships =================
 const count = ch => rows.join('').split(ch).length - 1;
@@ -137,9 +200,9 @@ for (const [r, a, b] of SHELVES) {
 }
 
 // hazards must not sit where a jump lands
-for (const c of TACKS) for (const [a, b] of PITS) {
+  for (const c of TACKS) for (const [a, b] of PITS) {
   if (c >= a - TACK_CLEARANCE && c <= b + TACK_CLEARANCE) {
-    problems.push(`tack at col ${c} is too close to the gap at ${a}-${b} - jumping it lands you in the hole`);
+    problem('tack-by-gap', c, `tack at col ${c} is too close to the gap at ${a}-${b} - jumping it lands you in the hole`);
   }
 }
 
@@ -150,7 +213,7 @@ for (const c of TACKS) for (const [a, b] of PITS) {
 for (const [, a, b] of [...BLOCKS, ...SHELVES]) {
   for (const [pa, pb] of PITS) {
     if (pa > b && pa - b < RAISED_CLEARANCE) {
-      problems.push(`raised ground ending at col ${b} is only ${pa - b} tiles before the gap at ${pa}-${pb} ` +
+      problem('raised-before-gap', b, `raised ground ending at col ${b} is only ${pa - b} tiles before the gap at ${pa}-${pb} ` +
                     `- stepping or jumping off it drops you in (need ${RAISED_CLEARANCE})`);
     }
   }
@@ -160,7 +223,7 @@ for (const [, a, b] of [...BLOCKS, ...SHELVES]) {
 for (const [a, b] of PITS) {
   const width = b - a + 1;
   if (width > GAP_MAX) {
-    problems.push(`the gap at ${a}-${b} is ${width} tiles wide; ${GAP_MAX} is the limit ` +
+    problem('gap-width', a, `the gap at ${a}-${b} is ${width} tiles wide; ${GAP_MAX} is the limit ` +
                   `(a running jump covers ${REACH_PX.toFixed(0)}px, but only from the right take-off point)`);
   }
 }
@@ -169,7 +232,7 @@ for (const [a, b] of PITS) {
 for (const [a, b] of PITS) {
   for (let c = Math.max(0, a - 2); c <= Math.min(COLS - 1, b + 2); c++) {
     for (let r = GROUND - HEADROOM; r < GROUND; r++) {
-      if (at(c, r) === '#') {
+      if (solid(at(c, r))) {
         problems.push(`a solid tile at col ${c} row ${r} is in the way of jumping the gap at ${a}-${b} ` +
                       `(needs ${HEADROOM} clear rows above the floor)`);
         c = COLS; break;
@@ -178,16 +241,22 @@ for (const [a, b] of PITS) {
   }
 }
 
-// a checkpoint before each gap, and no more than 25 tiles without one
+// CHECKPOINTS (stage C item 5): two or three, placed before the hard part
+// of the level rather than before every gap. A collapse now costs - you come
+// back on the wind you had at the flag - so a flag before every hole was a
+// refill station. Every section that pairs two threats has a flag no more
+// than PAIR_REACH tiles before it starts, and no stretch runs longer than
+// CHECK_SPACING without one.
 const checkCols = THINGS.filter(t => t[2] === 'C').map(t => t[0]).sort((x, y) => x - y);
-for (const [a, b] of PITS) {
-  if (!checkCols.some(c => c < a && a - c <= 12)) problems.push(`the gap at ${a}-${b} has no checkpoint within 12 tiles before it`);
-}
-const CHECK_SPACING = 30;          // the guideline is 25; this is the hard limit
+if (checkCols.length < 2 || checkCols.length > 3) problems.push(`${checkCols.length} checkpoints; stage C asks for two or three`);
+// 35, not 25: with the flags moved out of aim range of the pairs (review 2),
+// "two soldiers" sits 33 tiles past flag 2 - under four seconds of running.
+const PAIR_REACH = 35;
+const CHECK_SPACING = 70;
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
   if (c - prev > CHECK_SPACING) {
-    problems.push(`${c - prev} tiles between checkpoints (around col ${prev}-${c}); ${CHECK_SPACING} is the limit`);
+    problem('check-spacing', c, `${c - prev} tiles between checkpoints (around col ${prev}-${c}); ${CHECK_SPACING} is the limit`);
   }
   prev = c;
 }
@@ -206,8 +275,8 @@ for (const [c, r, ch] of THINGS) {
 const patrolOf = (c, r) => {
   const feet = r + 1;
   let a = c, b = c;
-  while (stands(at(a - 1, feet)) && at(a - 1, feet - 1) !== '#') a--;
-  while (stands(at(b + 1, feet)) && at(b + 1, feet - 1) !== '#') b++;
+  while (stands(at(a - 1, feet)) && !solid(at(a - 1, feet - 1))) a--;
+  while (stands(at(b + 1, feet)) && !solid(at(b + 1, feet - 1))) b++;
   return [a, b];
 };
 
@@ -240,6 +309,74 @@ for (const [c, r, ch] of THINGS) {
   if (b - a + 1 < 4) problems.push(`"${ch}" at col ${c} has only ${b - a + 1} tile(s) to patrol - too little to look alive`);
 }
 
+// ---- the curve: at most one new idea per section ----
+// Which ideas each section holds, read off the map: a toy by its letter, a
+// gap by its floor, a tack, a shelf. "New" is an idea no earlier section
+// held. Two new at once is the old level's fault - everything sprinkled
+// evenly from start to finish - and fails here.
+const IDEAS = { t: 'soldier', r: 'mouse', s: 'jack', '^': 'tack', '=': 'shelf' };
+const sectionIdeas = SECTIONS.map(([from], i) => {
+  const to = i + 1 < SECTIONS.length ? SECTIONS[i + 1][0] - 1 : COLS - 1;
+  const has = new Set();
+  for (let c = from; c <= to; c++) {
+    for (let r = 0; r < GROUND; r++) if (IDEAS[at(c, r)]) has.add(IDEAS[at(c, r)]);
+    if (at(c, GROUND) !== '#') has.add('gap');
+  }
+  return { from, to, has };
+});
+const metSoFar = new Set();
+const curve = [];
+SECTIONS.forEach(([from, name], i) => {
+  const { has } = sectionIdeas[i];
+  const fresh = [...has].filter(x => !metSoFar.has(x));
+  if (fresh.length > 1) problems.push(`section "${name}" (col ${from}) brings in ${fresh.length} new ideas at once: ${fresh.join(', ')}`);
+  // A pair is two threats in one section, and it must come after both were
+  // met alone. (The shelf is terrain, not a threat.)
+  const threats = [...has].filter(x => x !== 'shelf');
+  curve.push(`${String(from).padStart(3)} ${name}: ${[...has].join(' + ') || 'nothing'}` + (fresh.length ? `  (new: ${fresh[0]})` : ''));
+  fresh.forEach(x => metSoFar.add(x));
+  if (threats.length >= 2) {
+    // ...and that flag OUT OF the gun's reach of the pair (review 2, finding
+    // 3): the nearest any of the section's toys can come - a walker's
+    // patrol end, a jack's spot - must be more than AIM_RANGE away.
+    const flag = Math.max(-1, ...checkCols.filter(c => c <= from + 2));
+    if (flag >= 0) {
+      const to = sectionIdeas[i].to;
+      const near = THINGS.filter(([c, , ch]) => c >= from && c <= to && 'trs'.includes(ch))
+        .map(([c, r, ch]) => ch === 's' ? c : patrolOf(c, r)[0]);
+      const AIM_TILES = Math.ceil(AIM_RANGE / TILE) + 1;
+      if (near.length && Math.min(...near) - flag < AIM_TILES) {
+        problem('flag-in-range', from, `flag at col ${flag} is ${Math.min(...near) - flag} tiles from the nearest toy of "${name}" - inside the gun's ${AIM_TILES}`);
+      }
+    }
+    // a checkpoint shortly before every pair
+    if (!checkCols.some(c => c <= from + 2 && from - c <= PAIR_REACH)) {
+      problem('pair-without-checkpoint', from, `section "${name}" pairs ${threats.join(' and ')} with no checkpoint within ${PAIR_REACH} tiles before it`);
+    }
+  }
+});
+// A key on the floor right behind a one-tile block is under the jump that
+// clears the block, and nobody takes it (review 2, finding 1). Put it on
+// the block, or further on.
+for (const [c, r, ch] of THINGS) {
+  if (ch !== 'k' || r !== GROUND - 1) continue;
+  for (let d = 1; d <= 3; d++) if (solid(at(c - d, GROUND - 1)) && !solid(at(c - d, GROUND - 2))) {
+    problem('key-under-jump', c, `the key at col ${c} is ${d} tile(s) past a one-tile block - the jump over the block carries you over it`);
+    break;
+  }
+}
+
+// The first tack after the first toy (stage C item 4): it used to take a
+// quarter of your wind in the first half second, before anything else.
+{
+  const firstToy = Math.min(...THINGS.filter(t => 'trs'.includes(t[2])).map(t => t[0]));
+  const firstTack = Math.min(...TACKS);
+  if (firstTack < firstToy) problem('tack-before-toy', firstTack, `the first tack, at col ${firstTack}, comes before the first toy at col ${firstToy}`);
+}
+for (const idea of new Set(Object.values(IDEAS).concat('gap'))) {
+  if (!metSoFar.has(idea)) problems.push(`the level never uses the ${idea}`);
+}
+
 // ---- can the player actually get from P to G? ----
 // Flood fill over standing surfaces: you may walk along a surface, drop off it,
 // and jump up to MAX_CLIMB tiles while crossing up to JUMP_REACH tiles sideways.
@@ -252,11 +389,11 @@ function pathOpen(c1, r1, c2, r2) {
   const top = Math.min(r1, r2);
   const a = Math.min(c1, c2), b = Math.max(c1, c2);
   for (let c = a; c <= b; c++) {
-    if (at(c, top) === '#' || at(c, top - 1) === '#') return false;
+    if (solid(at(c, top)) || solid(at(c, top - 1))) return false;
   }
   // and the climb at each end must be clear, from the foothold up to that height
   for (const [c, r] of [[c1, r1], [c2, r2]]) {
-    for (let rr = top - 1; rr <= r; rr++) if (at(c, rr) === '#') return false;
+    for (let rr = top - 1; rr <= r; rr++) if (solid(at(c, rr))) return false;
   }
   return true;
 }
@@ -296,6 +433,10 @@ for (const [c, r, ch] of THINGS) {
   if (!reach.seen.has(c + ',' + r)) problems.push(`"${ch}" at col ${c} row ${r} cannot be reached from the start`);
 }
 
+HARD_BEATS.forEach(([rule, col, why], i) => {
+  if (!used.has(i)) problems.push(`hard beat "${rule}" at col ${col} is listed but breaks nothing - remove it (${why})`);
+});
+if (process.argv.includes('--curve')) console.error(curve.join('\n'));
 if (problems.length) { console.error('PROBLEMS:\n - ' + problems.join('\n - ')); process.exit(1); }
 
 // ============================================================================

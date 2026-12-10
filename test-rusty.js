@@ -427,6 +427,11 @@ function runRustyTests() {
   const e3 = enemies.find(x => x.kind === 't');
   enemies.length = 0; enemies.push(e3);
   player.x = e3.x - 90; player.y = e3.y; player.vx = player.vy = 0; player.invuln = 999;
+  // He starts his wind NOW, with the hero 90px to one side. Since stage C
+  // the first soldier stands on the floor rather than a shelf, and left to
+  // the grace period and his own cooldown he walked up to the hero and began
+  // winding with him directly overhead - a bearing with no side to it.
+  grace = 0; e3.cool = 0;
   let crossed = false, dirAtFire = 0, bulletVx = 0, muzzleDx = 0;
   for (let i = 0; i < 500; i++) {
     const held = tick(1 / 60); draw(); afterDraw(1 / 60, held);

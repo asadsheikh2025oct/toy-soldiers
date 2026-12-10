@@ -77,7 +77,8 @@ function runTests() {
   rec('move', 'coyote time catches a late jump', player.vy < -200, `vy=${Math.round(player.vy)}`);
 
   reset(); clear(); enemies.forEach(e => e.alive = false);   // no toy bumping into us mid-test
-  standAtX(15 * TILE); step(4);
+  // Under the first shelf, wherever the level puts it (stage C moved it).
+  { const col = LEVEL.map[13].indexOf('='); standAtX((col + 2) * TILE); } step(4);
   const underShelf = player.y;
   keys.jump = true; step(26); keys.jump = false; step(40); clear();
   rec('move', 'can jump up through a shelf and land on it',
@@ -110,8 +111,12 @@ function runTests() {
 
   // ---------------------------------------------------------------- aim ----
   reset(); clear();
-  const ledgeToy = enemies.find(e => e.kind === 't' && e.y < 240);
-  only(enemies.indexOf(ledgeToy));
+  // Stage C's level has no soldier standing on a shelf, so one is stood on
+  // the first shelf for this: the rule is about aiming up, not about where
+  // the level happens to put him.
+  const ledgeToy = only(enemies.findIndex(e => e.kind === 't'));
+  { const row = LEVEL.map.findIndex(r => r.includes('=')), col = LEVEL.map[row].indexOf('=');
+    ledgeToy.x = (col + 1) * TILE; ledgeToy.y = row * TILE - ledgeToy.h; ledgeToy.cool = 99; }
   standAtX(ledgeToy.x - 90); player.facing = 1;
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   const b1 = shot();
@@ -137,7 +142,7 @@ function runTests() {
   reset(); clear();
   const shelfCol = LEVEL.map[13].indexOf('='), blockRow14 = LEVEL.map[14];
   rec('aim', 'a shelf does not stop a bullet', !blocksShot(shelfCol * TILE + 10, 13 * TILE + 3), 'shelf is see-through to bullets');
-  const solidCol = blockRow14.indexOf('###') >= 0 ? blockRow14.indexOf('###') : 0;
+  const solidCol = blockRow14.indexOf('#');
   rec('aim', 'a solid block does stop a bullet', blocksShot(solidCol * TILE + 10, 14 * TILE + 10), `block at col ${solidCol}`);
 
   // ------------------------------------------------------------- shooting --
@@ -303,15 +308,25 @@ function runTests() {
 
   // and the level must not depend on it
   reset(); clear();
-  const withoutAssist = playBot(90, { jump: 'smart', fire: true, noAssist: true });
+  // 180s, the careful bots' budget: since review 2 moved the flags this crude
+  // bot - which stands six seconds at any toy it can see, hittable or not -
+  // took 59-117s over seeds 1-8, and 120 was a coin toss at the top end.
+  const withoutAssist = playBot(180, { jump: 'smart', fire: true, noAssist: true });
+  // Finished, not finished unhurt: "and without a collapse" was the old
+  // level's ceiling, and stage C's is supposed to be losable. The bar for
+  // fair is test-challenge.js's careful bot, which clears every seed.
   rec('assist', 'the level can be finished with no help at all',
-      withoutAssist.cleared && withoutAssist.deaths === 0,
+      withoutAssist.cleared,
       `cleared=${withoutAssist.cleared}, collapses ${withoutAssist.deaths}`);
 
-  // a player who never jumps must end up collapsing, not looping in silence
+  // A player who never jumps must be stopped and TOLD, not left looping in
+  // silence. This used to ask for three collapses, which the old level
+  // happened to deliver on the way; stage C's first obstacle is a block
+  // before any toy can reach him, so he is stopped there, unhurt - which is
+  // the point of the check, and the hint below is the rest of it.
   const neverJumps = playBot(120, { jump: 'never', fire: true });
-  rec('assist', 'someone who never jumps collapses first, rather than looping in silence',
-      neverJumps.deaths >= 3, `collapses ${neverJumps.deaths}, helping hands ${neverJumps.rescues}`);
+  rec('assist', 'someone who never jumps does not get through',
+      !neverJumps.cleared, `cleared ${neverJumps.cleared}, collapses ${neverJumps.deaths}, stopped near x=${Math.round(neverJumps.far)}`);
   // They are helped over the gaps, but a block stack simply has to be jumped -
   // no assist covers refusing to use a control. What matters is that the game
   // has told them, out loud, what to do about it.
@@ -323,8 +338,12 @@ function runTests() {
   // No toys: since stage A widened their sight to 230, one sees this wall
   // and charges into him, and the knock-back counted as progress. This
   // check is about the wall, so the wall is all there is.
+  // Three tiles before the first block stack, found in the map rather than
+  // typed: stage C moved every wall, and at the old column he now walked
+  // into a gap, which made this a check about gaps.
+  const firstBlock = LEVEL.map[14].indexOf('#');
   reset(); clear(); enemies.forEach(e => e.alive = false);
-  player.x = 42 * TILE; player.y = 14 * TILE - 6; player.bestX = player.x; hint = null;
+  player.x = (firstBlock - 3) * TILE; player.y = 14 * TILE - 6; player.bestX = player.x; hint = null;
   keys.right = true; step(60 * 14); clear();
   rec('assist', 'standing still getting nowhere earns a reminder', !!hint,
       hint ? `after 14s against a wall: "${hint.text}"` : 'nothing said in 14s');
@@ -332,12 +351,15 @@ function runTests() {
       hint && !hint.text.includes('GAP'), hint ? `"${hint.text}"` : 'none');
 
   // --------------------------------------------------------------- pickups --
+  // A key on the floor: the map is read row by row, so since stage C the
+  // first key in the list is the one up on a shelf.
+  const floorKey = () => pickups.find(p => p.y >= 14 * TILE);
   reset(); clear(); player.wind = 30;
-  player.x = pickups[0].x - 2; player.y = floorY - player.h; step(3);
-  rec('pickup', 'a spare key winds you back up', player.wind > 30 && pickups[0].taken, `wind=${player.wind}`);
+  player.x = floorKey().x - 2; player.y = floorY - player.h; step(3);
+  rec('pickup', 'a spare key winds you back up', player.wind > 30 && floorKey().taken, `wind=${player.wind}`);
   reset(); clear(); player.wind = 100;
-  player.x = pickups[0].x - 2; player.y = floorY - player.h; step(3);
-  rec('pickup', 'and never goes over full', player.wind === 100 && pickups[0].taken, `wind=${player.wind}`);
+  player.x = floorKey().x - 2; player.y = floorY - player.h; step(3);
+  rec('pickup', 'and never goes over full', player.wind === 100 && floorKey().taken, `wind=${player.wind}`);
 
   reset(); clear();
   const beforeX = 28 * TILE + 2; player.x = beforeX; player.y = floorY - 10; player.vx = 0; step(1);
@@ -361,12 +383,16 @@ function runTests() {
       outlived && player.spread === 0, `still held after 15s: ${outlived}; after the hit: ${player.spread > 0 ? 'held' : 'gone'}`);
 
   // ------------------------------------------------------------ finishing --
-  reset(); clear();
+  // The guards are stopped first: since stage C the toy box stays shut while
+  // they are going, and test-challenge.js checks that rule. These are about
+  // the box's own trigger.
+  const unguard = () => enemies.forEach(e => { if (e.guard) e.alive = false; });
+  reset(); clear(); unguard();
   player.x = spawn.goal.x + 10; player.y = floorY - player.h; step(2);
   rec('finish', 'walking into the toy box clears the level', state === 'clear', `state=${state}`);
 
   // the soft-lock: hopping past the exit must still finish, and must not strand you
-  reset(); clear();
+  reset(); clear(); unguard();
   standAtX(spawn.goal.x - 170); keys.right = true; keys.jump = true; keys.fire = false;
   for (let i = 0; i < 180 && state === 'play'; i++) update(1 / 60);
   clear();
@@ -379,21 +405,30 @@ function runTests() {
       tileAt(wallCol, 12) === '#', `col ${wallCol} row 12 = "${tileAt(wallCol, 12)}"`);
 
   // ------------------------------------------------- can it be played at all --
-  const runs = [
-    ['a bot can finish the level', { jump: 'smart', fire: true }],
-    // Holding jump forever gives a fixed hopping rhythm, and if that rhythm
-    // lands in a gap it does so every time. A person would let go; this proves
-    // the quiet assist gets even someone who never does out of the loop.
-    ['and finish it even while holding every button down', { jump: 'always', fire: true }],
-  ];
-  for (const [name, opts] of runs) {
-    const r = playBot(120, opts);
-    rec('playthrough', name, r.cleared,
+  {
+    const r = playBot(180, { jump: 'smart', fire: true });
+    rec('playthrough', 'a bot can finish the level', r.cleared,
         `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s, collapses ${r.deaths}` +
         (r.stuckAt !== null ? `, stalled near x=${Math.round(r.stuckAt)}` : ''));
   }
-  const fair = playBot(90, { jump: 'smart', fire: true });
-  rec('playthrough', 'and finish it without dying', fair.cleared && fair.deaths === 0, `collapses ${fair.deaths}`);
+  // Holding jump forever gives a fixed hopping rhythm, and if that rhythm
+  // lands in a gap it does so every time. A person would let go; this proves
+  // the quiet assist gets even someone who never does out of the loop - as
+  // far as the guarded toy box. It used to ask him to FINISH: since stage C
+  // the box needs its guards stopped, and the gun aims itself only while he
+  // stands, which a player holding every button never does.
+  {
+    const r = playBot(120, { jump: 'always', fire: true });
+    const guardX = Math.min(...enemies.filter(e => e.guard).map(e => e.x)) - 200;
+    rec('playthrough', 'holding every button down still gets you to the toy box', r.far >= guardX,
+        `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s (guards from x ${Math.round(guardX + 200)}), ` +
+        `collapses ${r.deaths}, cleared ${r.cleared}`);
+  }
+  // "And finish it without dying" was here. It held while the level could
+  // not be lost; since stage C this crude bot, which stops to shoot but
+  // never dodges, collapses two to four times, and that is the level
+  // working. The fair bar is the careful bot in test-challenge.js.
+  const fair = playBot(180, { jump: 'smart', fire: true });
 
   // Measure resistance, not length: a level gets longer by adding columns, but
   // it only gets harder if something actually costs the player time.
@@ -407,12 +442,13 @@ function runTests() {
       `${fair.secs.toFixed(1)}s against a ${sprint.toFixed(1)}s flat sprint (ratio ${ratio.toFixed(2)}; ` +
       `see the comment here)`);
 
-  // Ignoring the gun is currently possible. Whether it SHOULD be is a design
-  // question; what the test pins down is that it is not free.
+  // Ignoring the gun used to be possible, and this check only pinned down
+  // that it was not free. Since stage C it costs the level: the guards at
+  // the toy box have to be stopped.
   const noShots = playBot(90, { jump: 'smart', fire: false });
-  rec('playthrough', 'ignoring the gun costs you something',
-      noShots.cleared && (noShots.deaths > fair.deaths || player.wind < 100),
-      `no-fire run: collapses ${noShots.deaths}, finished on ${Math.round(player.wind)} wind ` +
+  rec('playthrough', 'ignoring the gun costs you the level',
+      !noShots.cleared && fair.cleared,
+      `no-fire run: cleared ${noShots.cleared}, collapses ${noShots.deaths} ` +
       `(firing run: ${fair.deaths} collapses)`);
 
   // ----------------------------------------------- the atlas reaches the screen
@@ -558,21 +594,20 @@ function runTests() {
   // the jack's `box.light` at `jack.js:75-86`, costs nothing as long as
   // the dark mass under it holds.
   //
-  // So: each pixel against the mean of its OWN 7x7 background
-  // neighbourhood (CIE76 in Lab, separated at dE 12), then the largest
-  // 4-connected component of separated pixels, which must be at least
-  // half the drawing. Measured where each enemy actually spawns, every
-  // spawn of it, so the verdict does not depend on where a bot left a
-  // body.
+  // So: each pixel against the mean of its OWN background neighbourhood
+  // (7x7, wider for a pixel deep inside a body; CIE76 in Lab, separated at
+  // dE 12), then the largest 4-connected component of separated pixels,
+  // which must be at least half the drawing. Measured where each enemy
+  // actually spawns, every spawn of it, with the living toys cleared away
+  // and from two cameras half a wallpaper stripe apart, the worse counting.
   //
-  // The bar is not tuned to let the art through. The ten corpses score
-  // 52-79%; repainting the rusty soldier entirely in the wallpaper's own
-  // #3c3c58, which leaves exactly the same 215 pixels on screen, takes
-  // him to 29-36%. The jack is the thin one at 52% and that is worth
-  // knowing - it is the character whose palette overlaps the wall on
-  // purpose, and at 51.85% against a 50% bar it has 1.85 points of room,
-  // not four. Whoever next touches `jack.js`s box tones should expect to
-  // hear from this check.
+  // The bar is not tuned to let the art through. Stage C's twelve corpses
+  // score 60-87% (the jack 60% on its worse stripe, 72-87% on the better);
+  // repainting the rusty soldier entirely in the wallpaper's own #3c3c58
+  // takes him to 0-41%. Before stage C this read 52-79% and called the jack
+  // the thin one at 52%, but that was measured with the living toy drawn
+  // behind its own corpse, from one camera, and with every pixel more than
+  // three in from a body's edge counted as not separating.
   const toLab = (r, g, b) => {
     const f = v => { v /= 255; v = v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; return v * 100; };
     const R = f(r), G = f(g), B = f(b);
@@ -588,9 +623,15 @@ function runTests() {
   reset();
   const spawns = enemies.map(e => ({ kind: e.kind, x: Math.round(e.x), y: Math.round(e.y) }));
   const legRows = [];
-  for (const sp of spawns) {
+  const measure = (sp, camX) => {
     reset();
-    cam.x = Math.max(0, sp.x - 320);
+    // The LIVING toys go first. The corpse lies where the toy was, so the toy
+    // is not there behind it - and until stage C this drew every live toy
+    // into the background, its own included, so each corpse was measured
+    // against a copy of itself. It surfaced when the jack's lid got a brass
+    // rim and two jack corpses "vanished" against their own living lids.
+    enemies.forEach(e => { e.alive = false; });
+    cam.x = camX;
     draw();
     const sxp = sp.x - Math.round(cam.x);
     const ox = Math.max(0, sxp - 6), oy = Math.max(0, sp.y - 20);
@@ -605,15 +646,23 @@ function runTests() {
         own[y * RW + x] = 1; drawnPx.push([x, y]);
       }
     }
-    if (!drawnPx.length) { legRows.push({ kind: sp.kind, x: sp.x, share: 0, drawn: 0 }); continue; }
+    if (!drawnPx.length) return { share: 0, drawn: 0 };
     const sep = new Uint8Array(RW * RH);
     for (const [x, y] of drawnPx) {
       const i = (y * RW + x) * 4;
+      // Its own background neighbourhood: 7x7 first, wider until there is
+      // some. A pixel deep inside a body has no background within three, and
+      // used to be compared with nothing and counted as NOT separating - so
+      // the thicker a body, the worse it scored, and the jack's 10x4 box
+      // interior never counted at all. Now it is compared with the nearest
+      // wall there is, like every other pixel.
       let r = 0, g = 0, b = 0, n = 0;
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= RW || ny >= RH || own[ny * RW + nx]) continue;
-        const j = (ny * RW + nx) * 4; r += bg[j]; g += bg[j + 1]; b += bg[j + 2]; n++;
+      for (let rad = 3; n === 0 && rad <= 12; rad++) {
+        for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= RW || ny >= RH || own[ny * RW + nx]) continue;
+          const j = (ny * RW + nx) * 4; r += bg[j]; g += bg[j + 1]; b += bg[j + 2]; n++;
+        }
       }
       if (n && dE(toLab(fg[i], fg[i + 1], fg[i + 2]), toLab(r / n, g / n, b / n)) >= 12) sep[y * RW + x] = 1;
     }
@@ -634,7 +683,20 @@ function runTests() {
       }
       mass = Math.max(mass, c);
     }
-    legRows.push({ kind: sp.kind, x: sp.x, drawn: drawnPx.length, share: mass / drawnPx.length });
+    return { drawn: drawnPx.length, share: mass / drawnPx.length };
+  };
+  // AT TWO CAMERA POSITIONS, and the worse one counts. The wallpaper's
+  // stripes scroll at a quarter of the camera, so a body lying still slides
+  // across both stripes as the hero walks past it. Measured from one camera
+  // only, a corpse passed or failed on which stripe that camera happened to
+  // put behind it: the jack scored 72% on one and 45% on the other at the
+  // same spot. 128px of camera is half a stripe period (64px at a quarter).
+  for (const sp of spawns) {
+    const c1 = Math.max(0, Math.min(WORLD_W - W, sp.x - 200));
+    const c2 = c1 >= 128 ? c1 - 128 : c1 + 128;
+    const a = measure(sp, c1), b = measure(sp, c2);
+    const worse = a.share <= b.share ? a : b;
+    legRows.push({ kind: sp.kind, x: sp.x, drawn: worse.drawn, share: worse.share });
   }
   const faint = legRows.filter(r => r.share < 0.5);
   const worst = legRows.reduce((a, r) => (r.share < a.share ? r : a));
@@ -822,6 +884,11 @@ function playBot(maxSecs, opts = {}) {
   const startDeaths = 0;
   keys.left = keys.right = keys.jump = keys.fire = false;
   let far = 0, lastProgress = 0, stuckAt = null, t = 0, deathsSeen = 0, sawHint = null;
+  // Since stage C the gun points itself only while he stands, so a firing
+  // bot stops on the ground for a toy the gun can see, as a person would -
+  // except the one holding every button, which by definition never lets go.
+  const stops = firing && jumpMode !== 'always';
+  let stood = 0;
   // Since stage B the gun is a spring: holding fire empties it and it only
   // rewinds with the button up. A firing bot lets go when it clicks empty
   // and holds again once it is full - the habit the game's own hint asks
@@ -834,7 +901,24 @@ function playBot(maxSecs, opts = {}) {
   const toyAhead = () => enemies.some(e => e.alive && e.x > player.x && e.x - player.x < 70 && Math.abs(e.y - player.y) < 40);
 
   while (t < maxSecs && state === 'play') {
-    keys.right = true;
+    // At most 6s on one sighting, so a toy it cannot hit does not hold it for ever.
+    const seen = stops && player.onGround ? aimTarget() : null;
+    const tg = seen && stood < 6 ? seen : null;
+    if (seen) stood += 1 / 60; else stood = 0;
+    keys.right = !tg; keys.left = false;
+    // A toy it has run past, still going and in reach behind it: turn round
+    // for it, as a person at a shut toy box would.
+    // Only on the same stretch of floor: across a gap it turned for the
+    // mouse on the far lip and stood there pressing back towards the hole.
+    const sameFloor = e => { const a = Math.floor(Math.min(cx(e), cx(player)) / TILE), z = Math.floor(Math.max(cx(e), cx(player)) / TILE);
+      for (let c = a; c <= z; c++) if (tileAt(c, GROUND_ROW) !== '#') return false; return true; };
+    if (stops && player.onGround && !seen) {
+      const behind = enemies.find(e => e.alive && !sealed(e) && Math.sign(cx(e) - cx(player)) === -player.facing &&
+        Math.abs(cx(e) - cx(player)) < AIM_RANGE && Math.abs(cy(e) - cy(player)) < 60 &&
+        clearShot(cx(player), cy(player) - 2, cx(e), cy(e)) && sameFloor(e));
+      if (behind) { keys.right = false; keys[cx(behind) > cx(player) ? 'right' : 'left'] = true; }
+    }
+    if (tg && Math.sign(cx(tg) - cx(player)) !== player.facing) keys[cx(tg) > cx(player) ? 'right' : 'left'] = true;
     if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
     keys.fire = firing && !reload;
     keys.jump = jumpMode === 'always' ? true

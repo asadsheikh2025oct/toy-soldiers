@@ -433,7 +433,12 @@ function runJackTests() {
   // And it HAS to become killable once it is out, or the armour is not a
   // trade, it is immunity.
   rec('armour', 'and it is killable once the head is out',
-      hpAt.up !== undefined && hpAt.up < 3,
+      // RISE as well as up: both are head-out, and only hide and judder are
+      // sealed. Since stage C the first jack in the list stands on a shelf
+      // where the hero is close enough to stop it while it is still rising,
+      // so it never reaches 'up' at all - which is the armour ending, not
+      // a failure of it.
+      Math.min(hpAt.rise === undefined ? 9 : hpAt.rise, hpAt.up === undefined ? 9 : hpAt.up) < 3,
       // `arrivals.up` is structurally 0 and saying so was confusing: the
       // sample is taken BEFORE the tick, and an unsealed bullet is consumed
       // inside it, so a bullet that lands is never seen in flight on the
@@ -441,7 +446,7 @@ function runJackTests() {
       // meaningful - a bullet still in the air the following tick is a
       // bullet that bounced - so the asymmetry is the measurement working,
       // not a gap. The damage is the evidence here.
-      `hp fell from 3 to ${hpAt.up} once the head was out`);
+      `hp fell from 3 to ${Math.min(hpAt.rise === undefined ? 3 : hpAt.rise, hpAt.up === undefined ? 3 : hpAt.up)} once the head was out (rising ${hpAt.rise}, up ${hpAt.up})`);
 
   // ------------------------------------------------------------ the muzzle --
   // Off the ART, recorded by the paint function as it paints the grin. The

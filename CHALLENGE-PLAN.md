@@ -234,6 +234,175 @@ curve itself: no two consecutive sections introduce two new ideas at once.
 Then an independent design review, round 2, in the pattern of
 `REVIEW-GAME-DESIGN-1.md`, and Fahad's play.
 
+**Stage C, built 2026-12-10. Gate C passed 2026-12-10:** the design review is
+`REVIEW-GAME-DESIGN-2.md`, its findings are fixed (below), and Fahad watched
+the fixed level played and said it is fine. His note for what comes next is
+at the end of this section.
+What landed:
+
+| | planned | built | why it moved |
+|---|---|---|---|
+| 1 | one idea at a time, then pairs | **220 columns in 12 sections.** Alone: a soldier, a gap, a tack, the mouse, the shelves (with the rescue toy), the jack. Then pairs: a soldier across a gap, a jack over the mouse's runway, two soldiers, a gap the jack fires across | length came from the sections, not a target: it landed at the plan's "about one and a half times" |
+| 2 | a hard-beat allowance | **`HARD_BEATS` in `build-level.js`**: a listed rule at a listed column, with a reason. An unlisted break fails, and so does a listing that breaks nothing. The list is empty: no beat needed one | proven with seven deliberate breaks of the builder (below) |
+| 3 | set pieces; a last encounter at the toy box | the pairs above, and **the toy box stays shut until its guards are stopped**: a soldier, a mouse, and a jack under a low bookcase that cannot be jumped | "earned, not walked into" needed a rule, and this is the smallest one |
+| 4 | first tack after the first enemy | as planned, and the builder now fails a level that does otherwise | |
+| 5 | two or three checkpoints | **three**, each within 25 tiles before every paired section; no stretch longer than 70 tiles | |
+| 6 | readability: the shut jack, the soldier's tell | **a brass rim on the jack's lid** (the dead jack's too); **the soldier's barrel goes bright tin for the whole wind-up** | measured on the game's own wall, below |
+| — | (Fahad, 2026-12-10) | **the gun aims itself only while he stands still**; running, it fires straight. G on a keyboard, `?aim=free` in the address | see "what the first layout showed" |
+| — | (found) | **a hit no longer knocks him into a wall** | the knock-back was a raw 6px shove; against the back wall the collision code then lifted him onto the top of it |
+
+**What the first layout showed.** On the new level, before planted aim, both
+firing bots cleared without losing any wind. They kill every toy before its
+tell finishes, because the gun aims itself at 260px and fires as soon as a toy
+is in range. No bullet ever hit a firing bot, on this level or the old one:
+every hit the old level landed on the sprayer was a body hit, from landing
+on a toy while jumping it. Then every toy change was tried on the new
+layout, on seeds 1-3:
+
+| change | sprayer | careful bot |
+|---|---|---|
+| none | clears, 0 lost | clears, 0 lost |
+| toys see 260px | clears, 0 lost | 4 collapses, 325 lost |
+| soldier 3hp | clears, 0 lost | 4 collapses, 400 lost |
+| toys aim ahead of a runner | clears, 0 lost | clears, 0 lost |
+| all three | clears, 0 lost | 4 collapses, 375 lost |
+| **aim only when standing** | **100 lost, held at the box*** | **clears, 0 lost** |
+
+Every toy change hurt only the bot that stopped to aim, which is backwards.
+Planted aim was the one change that flipped it. Fahad chose it.
+
+\* "Held at the box" was the wall bug below, not the level. After the fix, the
+same bot collapses once and gets out.
+
+**The bots after stage C, six seeds:**
+
+| bot | after stage B (old level) | after stage C |
+|---|---|---|
+| walker (never fires) | 19.3s, 2 collapses | **does not get out**: cornered by the guards at the toy box, 12-13 collapses in 120s |
+| sprayer (holds fire, lets go when empty) | 16.1s, 0 collapses, 100 lost | 36.8s, **1 collapse every seed**, 175 lost, ran dry 10 times |
+| careful (stops and shoots) | ~17s, 0 collapses, 50 lost | 25.2s, 0 collapses, **0 lost, never shot at** |
+
+The plan's sprayer bar, "collapse at least once on most seeds", is met on
+all six, at the third stage that has carried it. The sprayer does get out:
+a hit staggers it, and while it stands the gun aims itself and stops the
+guards. With `aim=free` (seeds 1-3) it clears in 22.7s with no collapses.
+
+What the numbers say, plainly:
+- **The careful bot is never shot at.** It is a bot with perfect information,
+  stopping for exactly the toys the gun can hit, so this is a floor, not a
+  measure of how hard a person finds it. Gate C's review and Fahad's hands
+  say whether it is too easy for someone who plays well.
+- **A collapse can spiral.** A crude bot that stops to shoot but never dodges
+  touched a checkpoint on 25 wind on two of eight seeds, and from then on came
+  back on 25 every time: one hit from collapsing again. That is stage A's rule
+  ("back on the wind you had at the flag") meeting stage C's three flags.
+  Nothing was changed for it; it is for gate C.
+- **Someone who never fires is never let out.** There is no game over, so the
+  walker loops at the shut toy box. The game says "THE TOY BOX IS GUARDED"
+  once.
+- A first version of this write-up said the sprayer "cannot open the toy box".
+  That was a bug, not the level: knocked into the back wall, it was lifted
+  onto the top and stood there. It is fixed and has its own check.
+
+**Readability, measured against both wallpaper stripes on the game's own
+frame** (pixels at 3 : 1 or better against the lighter and the darker):
+- the shut jack's lid: **19 pixels**. It had none; its best pixel was 1.91 : 1,
+  which matches the review's 1.6-2.1.
+- the rusty soldier: **31-33 pixels in every wind frame**, against 16 in any
+  march or stand frame. Before, winding added none.
+
+**Checks changed, each saying why:** eighteen older checks assumed the
+old layout's positions (a soldier on a shelf, the first key on the floor, a
+wall at col 42, the first jack's height, open floor for two seconds of
+running). The playthrough bot now stops to shoot and turns for a toy behind
+it, because the gun no longer aims on the run. "Finish it without dying" is
+retired: the crude bot collapses two to four times, which is the level
+working, and the careful bot is the fair bar. The stagger toggle's bot check
+was replaced by one for the aim toggle: with the toy box guarded, the walker
+ends cornered either way, and which loop it ends in is timing.
+
+**One check was wrong, and stage C exposed it.** The corpse-visibility check
+drew every *living* toy into the background it measured each corpse against,
+the corpse's own toy included. It measured from one camera, though the
+wallpaper scrolls under a lying body. And it counted every pixel more than
+three in from a body's edge as not separating. The rim on the jack's lid
+made two jack corpses "vanish" against their own living lids. Fixed on all
+three counts: the twelve corpses now read 60-87%, and a soldier repainted in
+the wallpaper's own colour still fails at 0-41%.
+
+Builder: `node build-level.js --curve` prints each section's ideas. Breaks
+that fail it: two new ideas in one section, the first tack before the first
+toy, four checkpoints, a pair with no flag before it, an unlisted rule break,
+a stale listing. A listed break passes its own rule, and the route-to-the-exit
+check still holds. (The old level had been failing the builder's spawn rule
+since stage A widened the toys' sight. Nothing ran the builder.)
+
+Every new game check was shown to fail against its own deliberate break (7
+game breaks, 7 builder breaks). All 284 checks pass. Gate C is the
+independent design review, round 2, and Fahad's play, on a laptop and a
+phone, both aim settings.
+
+**Review 2's findings, fixed 2026-12-10** (`REVIEW-GAME-DESIGN-2.md`; Fahad:
+"Fix the findings"). Each fix, and what measured it:
+
+| finding | fix | measured |
+|---|---|---|
+| 1. checkpoint spiral | a flag stores at least 50 wind; flag 3's key moved onto the soldiers' wall, *before* the flag; builder rule: no floor key within three tiles past a one-tile block | flag touched on 25 brings you back on 50; both careful bots take that key in 12 of 12 runs (before: 0) |
+| 2. the silent last guard | inside the arena the guards see you at any distance; a guarded box resets the "stuck" timer, so it never says "HOLD ▲ TO JUMP" | the bookcase jack, 335px behind the hero at the box, opens after 1.6s; in 14s the only thing said is "THE TOY BOX IS GUARDED" |
+| 3. pairs shot from the flag | the flags moved to cols 55, 121 and 168, each more than the gun's reach (14 tiles) short of the pair it guards, and a builder rule now enforces it. A mouse on the near lip of the jack's gap, walled off from flag 3. A wall at col 136 keeps the runway mouse under its jack, and one at col 188 starts the guards' arena | builder passes; the lip mouse is the one listed hard beat (`flag-in-range` at col 176, with its reason) |
+| 4. phone pads over the target | on touch the camera holds the hero at 30% of the screen, not 50% | running right, a toy at the gun's full reach lands at canvas x 394 on touch (522 on a desktop); review 2 measured the fire pad from 494 |
+| 5. readability | brass corners on the jack's box; the bookcase is a new tile, `B`, drawn as book spines | the shut jack: 19 lid pixels and 32 in all at 3 : 1 against both wall stripes |
+| 6. stagger | kept on, as the review advised | |
+| 7. what the tests measure | the range probe moved to the longest open floor (34 tiles); a second careful bot, `person`, reacts in 0.2-0.4s from its own seeded generator and is the fair bar | gun 255px, sight 225px, measured on open floor; the person bot gives 5 different runs from 6 seeds |
+
+**The bots after the fixes, six seeds:**
+
+| bot | collapses | wind lost to toys | time | toys stopped |
+|---|---|---|---|---|
+| walker | 10 in 120s, does not get out | 1050-1100 | - | 0 |
+| sprayer | 1-2 on every seed | 125-250 | 36-45s | 6-7 |
+| careful, instant | 0 (1 on seed 6) | 50-75 | 30-32s | 12 |
+| person, 0.2-0.4s | 3-4 | 225-325 | 41-56s | 5-6 |
+
+What the numbers say, plainly:
+- **The bot reacting at human speed does worse than the sprayer.** It clears
+  every seed, so the fair bar holds. But it collapses three or four times, and
+  stops only half the toys: while it reacts it runs on without firing, then
+  stops in a toy's line, or past it. Its collapses come at the end, where the
+  jack by the gap shoots it from behind as it goes on, and the guards now see
+  you anywhere in the arena. Turning round for toys it had passed made it
+  worse, 6-8 collapses, so that was taken out again. Whether a person plays
+  like this bot is a question only Fahad's hands can answer. The test bot that
+  plays the gun perfectly does far better than the sprayer.
+- **A fix the measurement then made unnecessary.** Keys were given a taller
+  trigger after the key on the block was taken in only 7 of 12 runs. Once the
+  key moved before the flag, breaking that trigger left every check green, so
+  it was reverted. No change stays that no check can see.
+- **The layout found one trap on the way.** A one-tile wall six tiles before
+  the jack's gap sent the careful bot into the gap 97 times. The builder's
+  raised-ground rule exists for exactly that, and I had listed it away as a
+  hard beat. The wall moved; flag 3 now sits in a two-tile pocket between two
+  walls.
+
+Five deliberate game breaks and two builder breaks each failed their checks. A
+sixth game break stayed green, and that is the trigger that was reverted. 289
+checks pass.
+
+**Found while Fahad watched, and fixed.** The level ran under the title
+screen. Its clock counted every second the title was up, so a run of about
+30 seconds, started after three minutes on the title, cleared as "time
+199.2s". The grace period before the first toy may shoot ran out there
+too. Now nothing updates until the title is dismissed, and a check drives two
+real frames each way. With the fix removed that check fails. 290 checks pass.
+
+**Fahad's verdict on the stage, 2026-12-10:** "I think it's fine, just the
+overall quality needs to improve, it seems we are just moving while the
+background is changing." The challenge works. What it lacks is a world: the
+hero crosses a striped wall and a floor, and nothing tells you you are in a
+bedroom. That is `QUALITY-PLAN.md`'s phase 6 (the room, its furniture, its
+parallax and its set pieces), and it is the next thing to look at, before
+stage D.
+
 ### Stage D — Teach it and grade it
 
 - The three controls on the splash, as keys on a keyboard and as the pad
