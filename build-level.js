@@ -16,6 +16,10 @@
 //   w  a spill (hurts like a tack)
 //   z  a ruler springboard (lands you, throws you high)   o  a loose pencil (rocks you to and fro)
 //   K  a book lying flat in a pile: solid, drawn as a book
+//   D  the desk (solid)   c  the chair's frame (solid)   n  the chair's seat and rung (stand on, like a shelf)
+//   g  the glass of water (solid)
+// The furniture has its own letters only so the game can draw each piece as
+// what it is (stage R3b): they behave exactly as # and = do.
 //
 // ROWS ABOVE THE FLOOR (room plan, stage R3a). Rows 0-17 are the screen they
 // always were, the floor at row 15. The desk rises above them, in rows -1 to
@@ -106,12 +110,6 @@ const PITS    = [[47, 48], [70, 72], [265, 267]];
 // the chair's seat is reached by its leg, not by a jump.)
 const SHELVES = [                                // [row, fromCol, toCol]
   [13, 104, 110], [11, 106, 110],
-  // THE CHAIR (Fahad, 2026-12-11: "more depth to the chair"). Its seat, 46 cm
-  // up - wood at each end, the cushion between (CUSHIONS) - and the rung (the
-  // side stretcher) a third of the way up the legs: the leg is two climbs
-  // with the rung to stand on between them.
-  [-2, 125, 126], [-2, 134, 136],
-  [5, 124, 136],
   [13, 225, 231],
 ];
 const BLOCKS  = [                                // [row, fromCol, toCol] solid stacks
@@ -119,12 +117,6 @@ const BLOCKS  = [                                // [row, fromCol, toCol] solid 
   [14, 36, 37],                                  // ...and ends here
   [14, 84, 85],                                  // the far soldier's back wall, the mouse's front one
   [14, 100, 101],                                // the mouse's back wall
-  // THE DESK (stage R3a, a greybox): the desk top, 75 cm up, 33 columns of it.
-  // The ruler is set into it, flush, from the cable's top to the pins: a ruler
-  // you had to hop up onto was jumped straight past (seen 2026-12-11), and so
-  // was a short one with desk before it (independent review, 2026-12-11). It ends at 168 since the spill went:
-  // the stretch the pencil carried you over had nothing left on it.
-  [-13, 136, 136], [-13, 144, 168],
   [14, 221, 222],                                // the runway mouse's back wall, so it stays under the jack
   [14, 237, 238], [13, 238, 238],                // the squad's walls
   [14, 251, 252],                                // the squad's right wall...
@@ -150,25 +142,40 @@ const PILES = [
   [-14, 152, 158], [-15, 154, 159], [-16, 155, 158], [-17, 156, 159],
 ];
 const WALLS   = [                                // [fromRow, toRow, fromCol, toCol]
-  // The desk's drawer pedestal, floor to desk top: the floor does not go on
-  // under the desk, so the way up is the way on (review 1 of the room plan,
-  // finding 6), and the stuck reminder fires at the foot of the climb.
-  [-12, 14, 137, 140],
-  // The chair's side, floor to just under its seat: without it a running
-  // jump off the books carried every bot over them and under the seat, into
-  // a pocket between the chair and the pedestal with no way up. Now the
-  // books lead to the leg and nowhere else.
-  [6, 14, 125, 125],
-  // ...and its front leg under the rung, so the rung is a floor and not a
-  // ledge to fall off into the same pocket from the other side.
-  [6, 14, 136, 136],
-  // The glass of water, upright: 4 tiles, 12 cm, a wall you pass by the book
-  // stack beside it - a real glass is taller than any jump (decision 7).
-  [-17, -14, 160, 161],
   // A back wall past the exit. Without it the world clamp strands a player
   // who hops over the toy box in a corner they cannot walk back out of.
   [8, 14, 303, 304],
 ];
+// THE DESK (stage R3a; drawn in R3b, painted grey-green): [fromRow, toRow, fromCol, toCol].
+const DESK = [
+  // The desk top, 75 cm up. The ruler is set into it, flush, from the cable's
+  // top to the pins: a ruler you had to hop up onto was jumped straight past
+  // (seen 2026-12-11), and so was a short one with desk before it
+  // (independent review, 2026-12-11). It ends at 168 since the spill went.
+  [-13, -13, 136, 136], [-13, -13, 144, 168],
+  // The drawer pedestal, floor to desk top: the floor does not go on under the
+  // desk, so the way up is the way on (review 1 of the room plan, finding 6),
+  // and the stuck reminder fires at the foot of the climb.
+  [-12, 14, 137, 140],
+  // The leg at its far end (stage R3b). Drawn, it has to be solid (rule 7):
+  // the floor under the desk between it and the pedestal is closed off.
+  [-12, 14, 168, 168],
+];
+// THE CHAIR (Fahad, 2026-12-11: "more depth to the chair"; drawn in R3b).
+// Its frame, solid: under the rung it is a boxed base, floor to rung - the
+// pocket under the seat that every bot once fell into, closed - and its
+// front leg, rung to seat, so he does not walk through a leg drawn there.
+const CHAIR = [                                  // [fromRow, toRow, fromCol, toCol]
+  [6, 14, 125, 136],
+  [-1, 4, 136, 136],
+];
+// ...its seat, 46 cm up - wood at each end, the cushion between (CUSHIONS) -
+// and the rung a third of the way up: the back leg is two climbs with the
+// rung to stand on between them. Stood on like shelves.
+const CHAIR_RAILS = [[-2, 125, 126], [-2, 134, 136], [5, 124, 136]];   // [row, fromCol, toCol]
+// The glass of water, upright: 4 tiles, 12 cm, a wall you pass by the book
+// pile beside it - a real glass is taller than any jump (decision 7).
+const GLASS = [[-17, -14, 160, 161]];            // [fromRow, toRow, fromCol, toCol]
 // CLIMBABLES (decision 6): a fresh press of jump grabs one, holding climbs.
 // The chair leg from the books up to the seat (260 px), and the lamp's cable
 // from the seat up over the desk's front edge (220 px): no climb over 2 s.
@@ -269,6 +276,10 @@ for (const [r, a, b] of BLOCKS)  for (let c = a; c <= b; c++) put(c, r, '#', 'a 
 for (const [r0, r1, a, b] of WALLS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, '#', 'a wall');
 for (const [r, a, b] of BOOKS)   for (let c = a; c <= b; c++) put(c, r, 'B', 'the bookcase');
 for (const [r, a, b] of PILES)   for (let c = a; c <= b; c++) put(c, r, 'K', 'a book in a pile');
+for (const [r0, r1, a, b] of DESK)  for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, 'D', 'the desk');
+for (const [r0, r1, a, b] of CHAIR) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, 'c', 'the chair');
+for (const [r, a, b] of CHAIR_RAILS) for (let c = a; c <= b; c++) put(c, r, 'n', 'the chair\'s seat or rung');
+for (const [r0, r1, a, b] of GLASS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, 'g', 'the glass');
 for (const c of TACKS) put(c, GROUND - 1, '^', 'a tack');
 for (const [c, r] of DESK_PINS) put(c, r, '^', 'a pin on the desk');
 for (const [c, r] of SPRINGS) put(c, r, 'z', 'the ruler springboard');
@@ -279,8 +290,8 @@ for (const [c, r, ch] of THINGS) put(c, r, ch, `"${ch}"`);
 
 const rows = map.map(r => r.join(''));
 const at = (c, r) => (r < -UP || r >= ROWS || c < 0 || c >= COLS) ? '.' : rows[r + UP][c];
-const solid = ch => ch === '#' || ch === 'B' || ch === 'z' || ch === 'K';
-const stands = ch => solid(ch) || ch === '=' || ch === 'u';
+const solid = ch => '#BzKDcg'.includes(ch) && ch !== '';
+const stands = ch => solid(ch) || ch === '=' || ch === 'u' || ch === 'n';
 const climbable = ch => ch === 'H' || ch === 'L';
 
 // ====================== rules, checked before anything ships =================
@@ -435,7 +446,7 @@ for (const [c, r, ch] of THINGS) {
 // gap by its floor, a tack, a shelf. "New" is an idea no earlier section
 // held. Two new at once is the old level's fault - everything sprinkled
 // evenly from start to finish - and fails here.
-const IDEAS = { t: 'soldier', r: 'mouse', s: 'jack', '^': 'tack', '=': 'shelf', 'H': 'climb', 'L': 'climb', 'u': 'cushion', 'z': 'springboard', 'o': 'pencil' };
+const IDEAS = { t: 'soldier', r: 'mouse', s: 'jack', '^': 'tack', '=': 'shelf', 'n': 'shelf', 'H': 'climb', 'L': 'climb', 'u': 'cushion', 'z': 'springboard', 'o': 'pencil' };
 const sectionIdeas = SECTIONS.map(([from], i) => {
   const to = i + 1 < SECTIONS.length ? SECTIONS[i + 1][0] - 1 : COLS - 1;
   const has = new Set();
@@ -579,7 +590,7 @@ function climbRun(c, r) {
   let top = r, bot = r;
   while (at(c, top - 1) === ch) top--;
   while (at(c, bot + 1) === ch) bot++;
-  if (at(c, top - 1) === '=' || at(c, top - 1) === 'u') top--;
+  if ('=un'.includes(at(c, top - 1))) top--;
   return [top, bot];
 }
 function reachable(from) {

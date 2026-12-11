@@ -746,6 +746,63 @@ The greybox gets its art, at 1.0, in the play layer.
 - the cost measured once on a real phone in real time;
 - Fahad.
 
+**Built (2026-12-11, Fahad: "start the desk art"):**
+- **Its own letters.** The desk (`D`), the chair's frame (`c`), its seat and
+  rung (`n`) and the glass (`g`) are written by the builder from their own
+  lists, so each is drawn as what it is. They behave exactly as `#` and `=`.
+- **The desk, painted grey-green.**
+  - Its top's front edge is lit, and its top goes back 5 px.
+  - The drawer pedestal has four drawers, gaps and cream knobs, and no writing.
+  - A new square leg at its far end (col 168) is solid (rule 7). That closes
+    the floor under the desk, which is drawn in the desk's shadow.
+- **The chair, in pale beech.**
+  - The back leg (the climb) is a 14 px post with grain, running down behind
+    the floor books.
+  - The front leg is solid above the rung too, so he no longer walks through
+    where a leg is drawn. That also ends the review's dead end at the rung's
+    far end.
+  - The space under the rung, closed since R3a, is drawn as the dark between
+    the legs. As a beech panel it read as a crate.
+  - The seat and rung are beech rails, and the far side is redrawn in shadowed
+    beech.
+  - The cushion is plumper (9 px), piped and buttoned.
+- **The glass of water**: a tumbler, the dim room through it, water two-thirds
+  up, a lit rim, highlights and a thick base.
+- **The desk lamp** (decision 12) stands at the back of the desk's far end,
+  behind the play.
+  - It has a straight stem and a drum shade, lit from inside.
+  - Its flex runs along the desk's back edge to the front corner, where it
+    hangs down as the cable you climb.
+  - It is small, 90 px over the desk (about 13 cm): the camera keeps about
+    110 px of room above the desk top with him on it, and a 228 px lamp's
+    shade was never on screen.
+  - It throws a warm glow, and a broad, soft wash across the wall behind the
+    desk.
+- **The wall's paint** at its top is lifted from `#2d3550` to `#363b58`, and
+  the plain wall above the room's layers matches it.
+  - Before this, the hero's navy sank into it on the chair seat: 66–71%,
+    under the 70% bar. Now it is 81–90%.
+  - Before the lamp's wash, the desk top's left end and the book pile read
+    67–69%. Now they are 83–100%.
+- **Checks (312 of 312 pass):**
+  - The readability check now samples the hero on every desk and chair
+    surface (rung, seat, cushion, desk top, ruler, books, glass), at two
+    cameras in x and two in y, with his feet at 120 and 300 px down the
+    screen. That is 29 places, all at 66% or better before the fixes above
+    and 81% or better after.
+  - A new lamp check: the whole lamp is in the frame with him on the desk, and
+    no jack is in its light. The nearest jack is 1,096 px away.
+- **Two bot rules taught the new letters.**
+  - The "gap ahead" rule now accepts anything he can stand on. It read the
+    seat's new letter as a hole, and every bot jumped past the cable.
+  - The respawn helper `ledgeAfter`, and one test's search for open floor, ask
+    "is it solid?" rather than "is it a block?".
+- **Cost:** a frame is 0.3–0.64 ms of script on this computer, chair and desk
+  included (0.3 ms on the floor). Two things were cut on the way:
+  - the under-desk shadow, 135 strips a column, is now one cached gradient;
+  - the still ruler, drawn a pixel column at a time, is now whole strips.
+  - Not yet measured on a real phone.
+
 ### Stage R4 — Something in front
 
 A foreground layer at about 1.3, out of focus and pre-blurred, **confined to

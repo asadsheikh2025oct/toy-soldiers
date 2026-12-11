@@ -59,7 +59,10 @@ const Room = (() => {
     const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     // The paint: the evening tones the game has always had, top to bottom.
     const grad = g.createLinearGradient(0, 0, 0, floorY);
-    grad.addColorStop(0, '#2d3550'); grad.addColorStop(1, '#4a4360');
+    // Its top end lifted from #2d3550 (stage R3b): up the desk and on the
+    // chair seat the wall above the room's layers is this colour, and the
+    // hero's navy sank into it - 66% on the cushion, under test-room's 70%.
+    grad.addColorStop(0, '#363b58'); grad.addColorStop(1, '#4a4360');
     g.fillStyle = grad; g.fillRect(0, 0, wallW, floorY);
     // A quiet pattern, decision 3: a narrow pinstripe, two pixels every
     // fourteen, barely lighter than the paint.

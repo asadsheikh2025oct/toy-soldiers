@@ -75,14 +75,14 @@ function runRoomTests() {
   };
   // One thing, at one camera: the frame without it, then with it.
   const RW = 64, RH = 64;
-  const shot = (who, x, y, camX) => {
+  const shot = (who, x, y, camX, camY = 0) => {
     reset(); Fx.clear(); grace = 99;
     enemies.forEach(e => { e.alive = false; });
     pickups.forEach(p => { p.taken = true; });
     player.invuln = 0; player.x = -9999;                 // off the frame
-    cam.x = camX; cam.look = 0;
+    cam.x = camX; cam.y = camY; cam.look = 0;
     draw(); draw();                                      // the first draw after a reset can differ by a level
-    const ox = Math.round(x - cam.x) - 20, oy = Math.round(y) - 24;
+    const ox = Math.round(x - cam.x) - 20, oy = Math.round(y - cam.y) - 24;
     const bg = ctx.getImageData(ox, oy, RW, RH).data;
     // `who` is 'hero' or an enemy's INDEX: reset() above rebuilt the list.
     if (who === 'hero') { player.x = x; player.y = y; } else { enemies[who].alive = true; }
@@ -92,11 +92,14 @@ function runRoomTests() {
   };
   // Two cameras half a stripe of the old wallpaper apart (and a different
   // slice of every scrolling layer); the worse counts.
-  const worst = (who, x, y) => {
+  // Up on the furniture (stage R3b's gate), also two cameras in y: his feet
+  // at each end of the band the camera holds them in, 120 and 300 px down.
+  const worst = (who, x, y, ys = [0]) => {
     const c1 = Math.max(0, Math.min(WORLD_W - W, x - 200));
     const c2 = c1 >= 128 ? c1 - 128 : c1 + 128;
-    const a = shot(who, x, y, c1), b = shot(who, x, y, c2);
-    return a.share <= b.share ? a : b;
+    let best = null;
+    for (const cy of ys) for (const cx of [c1, c2]) { const m = shot(who, x, y, cx, cy); if (!best || m.share < best.share) best = m; }
+    return best;
   };
   const rows = [];
   try {
@@ -113,6 +116,17 @@ function runRoomTests() {
       const m = worst('hero', c * TILE, GROUND_ROW * TILE - Soldier.box.h);
       rows.push({ who: NAMES.hero, at: c, share: m.share, drawn: m.drawn });
     }
+    // THE HERO ON THE DESK AND CHAIR (stage R3b): every surface above the
+    // floor he can stand on, every third column - the rung, the seat, the
+    // desk top, the ruler, the books, the glass.
+    for (let c = 0; c < COLS; c += 1) for (let r = -UPPER; r < GROUND_ROW - 1; r++) {
+      const ch = tileAt(c, r), up = tileAt(c, r - 1);
+      if (!'DzKncgu'.includes(ch) || up !== '.' || tileAt(c, r - 2) !== '.') continue;   // the desk and chair's own surfaces
+      if (c % 3 !== 0 && !'gn'.includes(ch)) continue;
+      const feet = r * TILE, y = feet - Soldier.box.h;
+      const m = worst('hero', c * TILE, y, [feet - 300, feet - 120]);
+      rows.push({ who: NAMES.hero, at: `${c} row ${r} (${ch})`, share: m.share, drawn: m.drawn, up: true });
+    }
   } finally { reset(); }
   // 70%, not the corpse check's 50%. These are the LIVING, which the game
   // asks you to read in a hurry. Measured: on the old striped wall every one
@@ -121,11 +135,23 @@ function runRoomTests() {
   // at 50% that passed. A corpse can be fainter than the toy it was.
   const faint = rows.filter(r => r.share < 0.7);
   const low = rows.reduce((a, r) => (r.share < a.share ? r : a));
-  rec('readable', 'every toy and the hero parts from what is behind it, everywhere it stands',
-      rows.length > 10 && faint.length === 0,
+  rec('readable', 'every toy and the hero parts from what is behind it, everywhere it stands - the desk and chair included',
+      rows.length > 10 && rows.filter(r => r.up).length >= 15 && faint.length === 0,
       `${rows.length} places; worst ${low.who} at col ${low.at}, ${(low.share * 100).toFixed(0)}% of ${low.drawn} pixels — ` +
       rows.map(r => `${r.who}@${r.at} ${(r.share * 100).toFixed(0)}%`).join(', ') +
       (faint.length ? ` — FAINT: ${faint.map(r => `${r.who}@${r.at}`).join(', ')}` : ''));
+
+  // ------------------------------------------------- the desk lamp (R3b) --
+  // No jack stands in the desk lamp's light: a jack's brass warning reads by
+  // its contrast, and a warm glow behind it would turn that round.
+  {
+    reset(); const L = deskLampAt();
+    const near = L ? enemies.filter(e => e.kind === 's' && Math.hypot(cx(e) - L.x, cy(e) - (L.shadeB + 6)) < DESK_LAMP.glow + 40) : [];
+    rec('lamp', 'the desk lamp stands on the desk, its whole shade on screen with him there, and no jack is in its light',
+        !!L && near.length === 0 && L.base - L.shadeB + DESK_LAMP.sh < 110,
+        L ? `lamp at col ${DESK_LAMP.col}, ${L.base - L.shadeB + DESK_LAMP.sh}px tall above the desk; glow ${DESK_LAMP.glow}px; ` +
+            `nearest jack ${Math.round(Math.min(...enemies.filter(e => e.kind === 's').map(e => Math.hypot(cx(e) - L.x, cy(e) - (L.shadeB + 6)))))}px away` : 'no lamp on a desk');
+  }
 
   // ------------------------------------------------------- the edges ------
   // Every camera position the game can reach, every 7 pixels: each layer's

@@ -46,7 +46,9 @@ function runChallengeTests() {
   // Solid by the game's own rule: a hole is anything you cannot stand on. It
   // read '#' alone, so the ruler set flush into the desk looked like a gap and
   // every bot jumped it - onto the pins it is there to throw you over.
-  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && ch !== '='; };
+  // Anything he can stand on, shelf-like ones included: the chair's seat, given its own letter in
+  // stage R3b, read as a hole, and every bot jumped clean past the cable.
+  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && !shelfTile(ch); };
   // A tack, or a thumb pin on the desk.
   const pinAt = ch => ch === '^';
   const tackAhead = () => pinAt(tileAhead(player.x + player.w + 12, -4)) || pinAt(tileAhead(player.x + player.w + 12, 1));
@@ -290,7 +292,7 @@ function runChallengeTests() {
       const row = LEVEL.map[GROUND_ROW - 1], floor = LEVEL.map[GROUND_ROW];
       let best = [0, 0];
       for (let c = 0, run0 = 0; c <= COLS; c++) {
-        const open = c < COLS && floor[c] === '#' && row[c] !== '#' && row[c] !== 'B';
+        const open = c < COLS && floor[c] === '#' && !solidTile(row[c]);
         if (!open) { if (c - run0 > best[1] - best[0]) best = [run0, c]; run0 = c + 1; }
       }
       const eCol = best[1] - 2;

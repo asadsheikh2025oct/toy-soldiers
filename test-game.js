@@ -908,7 +908,9 @@ function playBot(maxSecs, opts = {}) {
   // Solid by the game's own rule: a hole is anything you cannot stand on. It
   // read '#' alone, so the ruler set flush into the desk looked like a gap and
   // every bot jumped it - onto the pins it is there to throw you over.
-  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && ch !== '='; };
+  // Anything he can stand on, shelf-like ones included: the chair's seat, given its own letter in
+  // stage R3b, read as a hole, and every bot jumped clean past the cable.
+  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && !shelfTile(ch); };
   // A tack, or a thumb pin on the desk.
   const pinAt = ch => ch === '^';
   const tackAhead = () => pinAt(tileAhead(player.x + player.w + 12, -4)) || pinAt(tileAhead(player.x + player.w + 12, 1));
