@@ -764,7 +764,19 @@ the fair bar, and it clears every seed. 289 checks.
 just moving while the background is changing." A bug was found while he
 watched and fixed: the clock and the grace period ran under the title screen.
 290 checks. **Next, at his word: overall quality**, which is mostly phase 6
-(the world). It comes before challenge stage D. Results, what moved from the plan and why, and what stage A does
+(the world). It comes before challenge stage D. The plan for it is
+`ROOM-PLAN.md`; Fahad accepted its five decisions on 2026-12-10. Stage R1 (the wall,
+the furniture, the door's light) is built; Fahad called it "much better". On
+2026-12-11 he chose climbing over moving into the room, an independent review
+of the plan followed (`REVIEW-ROOM-PLAN-1.md`), and the plan was reworked from
+it: R1b, then the desk as a greybox (R3a, engine first), then the floor (R2).
+Fahad accepted decisions 6 to 13 the same day. R1b (more landmarks, a
+third layer, the arena's own) is built, and Fahad said start the desk. Stage
+R3a, the desk as a greybox, is built: the engine grew upward, he climbs a
+chair leg and the lamp's cable to the desk top, and every bot climbs too. It
+waits on Fahad's hands. At his word the desk top was deepened: a ruler
+springboard over thumb pins, a stack of books to climb, and a loose pencil that
+rolls you over a spill. 307 checks. Results, what moved from the plan and why, and what stage A does
 not do (the sprayer) are in `CHALLENGE-PLAN.md` under Stage A. 274 checks.
 
 What no check here can say is whether any of it sounds GOOD. Nothing in this

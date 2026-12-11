@@ -11,6 +11,17 @@
 //   ^  tack (hurts)   C  checkpoint                     G  toy box (the exit)
 //   P  player start   R  wound-down toy (wind it up -> spread gun)   k  spare key
 //   t  rusty soldier (marches)   r  wind-up mouse (charges)   s  jack-in-the-box
+//   H  climbable (a chair leg)   L  the lamp's cable: climbable, and it swings
+//   u  the chair's cushion (stand on; you sink, and only quick double taps move you)
+//   w  a spill (hurts like a tack)
+//   z  a ruler springboard (lands you, throws you high)   o  a loose pencil (rocks you to and fro)
+//   K  a book lying flat in a pile: solid, drawn as a book
+//
+// ROWS ABOVE THE FLOOR (room plan, stage R3a). Rows 0-17 are the screen they
+// always were, the floor at row 15. The desk rises above them, in rows -1 to
+// -UP, so no row number anywhere - in game.js, the tests or the bots - changed
+// meaning when the world grew upward. game.js gets them as LEVEL.upper, row -1
+// first.
 
 const fs = require('fs');
 const path = require('path');
@@ -27,6 +38,11 @@ const FIRE_RANGE = num('FIRE_RANGE');
 const AIM_RANGE = num('AIM_RANGE');
 
 const MAX_RISE = (JUMP * JUMP) / (2 * GRAV);              // ~62px
+// The ruler springboard throws him at SPRING_V (game.js), higher and further
+// than a jump: the pins it is there to clear must fit inside its reach.
+const SPRING_K = +(gameSrc.match(/SPRING_K\s*=\s*([\d.]+)/) || [0, 0])[1];
+const SPRING_V = JUMP * SPRING_K;
+const SPRING_RISE = Math.floor((SPRING_V * SPRING_V) / (2 * GRAV) / TILE) - 1;
 const MAX_CLIMB = Math.floor((MAX_RISE - 16) / TILE);     // 2 tiles, with margin
 // Ground covered by a running jump: up, then down, times run speed.
 const AIR_TIME = (JUMP / GRAV) * 2;
@@ -50,7 +66,8 @@ const TACK_CLEARANCE = 6;
 // Headroom a jump needs: the body, plus the height of the jump itself.
 const HEADROOM = MAX_CLIMB + 2;
 
-const COLS = 220, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
+const COLS = 305, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
+const UP = 28;                                   // rows -1..-UP, above the screen's top
 
 // THE CURVE (challenge stage C). The level is read left to right as
 // sections, and each one may bring in at most ONE idea the player has not
@@ -66,43 +83,116 @@ const SECTIONS = [                               // [fromCol, name]
   [65,  'a soldier across a gap'],
   [86,  'the mouse'],
   [102, 'the shelves, and the toy that needs winding'],
-  [120, 'the jack'],
-  [135, 'a jack over the mouse\'s runway'],
-  [154, 'two soldiers'],
-  [176, 'a gap the jack fires across'],
-  [189, 'the toy box, guarded by a jack under a bookcase'],
+  // The desk is three sections, one new idea each (Fahad, 2026-12-11: "the
+  // desk needs more depth"): the climb, a ruler springboard over thumb pins,
+  // and a pile of books to climb. The loose pencils are on the floor below,
+  // a section of their own (Fahad, 2026-12-11, after watching it).
+  [120, 'the desk: climbing up, and nothing hostile up there'],
+  [127, 'the chair: a soft cushion to wade, a swinging cable up'],
+  [136, 'the desk: a ruler wedged in books, springing you over thumb pins'],
+  [152, 'the desk: a pile of books to climb, the glass, and the drop'],
+  [185, 'the floor: loose pencils that rock you to and fro'],
+  [200, 'the jack'],
+  [220, 'a jack over the mouse\'s runway'],
+  [239, 'two soldiers'],
+  [261, 'a gap the jack fires across'],
+  [274, 'the toy box, guarded by a jack under a bookcase'],
 ];
 
-const PITS    = [[47, 48], [70, 72], [180, 182]];
+const PITS    = [[47, 48], [70, 72], [265, 267]];
 // Shelves step upward: each must sit within MAX_CLIMB tiles of a surface below
 // it, FOR EVERY COLUMN - an upper shelf may not reach out past the one holding
-// it up, or its far end is stranded.
+// it up, or its far end is stranded. (A shelf a climbable reaches is exempt:
+// the chair's seat is reached by its leg, not by a jump.)
 const SHELVES = [                                // [row, fromCol, toCol]
   [13, 104, 110], [11, 106, 110],
-  [13, 140, 146],
+  // THE CHAIR (Fahad, 2026-12-11: "more depth to the chair"). Its seat, 46 cm
+  // up - wood at each end, the cushion between (CUSHIONS) - and the rung (the
+  // side stretcher) a third of the way up the legs: the leg is two climbs
+  // with the rung to stand on between them.
+  [-2, 125, 126], [-2, 134, 136],
+  [5, 124, 136],
+  [13, 225, 231],
 ];
 const BLOCKS  = [                                // [row, fromCol, toCol] solid stacks
   [14, 22, 23],                                  // the first soldier's beat starts here
   [14, 36, 37],                                  // ...and ends here
   [14, 84, 85],                                  // the far soldier's back wall, the mouse's front one
   [14, 100, 101],                                // the mouse's back wall
-  [14, 136, 137],                                // the runway mouse's back wall, so it stays under the jack
-  [14, 152, 153], [13, 153, 153],                // the squad's walls
-  [14, 166, 167],                                // the squad's right wall...
-  [14, 170, 171],                                // ...and the lip mouse's left: flag 3 sits between
-  [14, 188, 188],                                // the guards' arena starts here
+  // THE DESK (stage R3a, a greybox): the desk top, 75 cm up, 33 columns of it.
+  // The ruler is set into it, flush, from the cable's top to the pins: a ruler
+  // you had to hop up onto was jumped straight past (seen 2026-12-11), and so
+  // was a short one with desk before it (independent review, 2026-12-11). It ends at 168 since the spill went:
+  // the stretch the pencil carried you over had nothing left on it.
+  [-13, 136, 136], [-13, 144, 168],
+  [14, 221, 222],                                // the runway mouse's back wall, so it stays under the jack
+  [14, 237, 238], [13, 238, 238],                // the squad's walls
+  [14, 251, 252],                                // the squad's right wall...
+  [14, 255, 256],                                // ...and the lip mouse's left: flag 4 sits between
+  [14, 273, 273],                                // the guards' arena starts here
 ];
 // THE BOOKCASE: a slab of books on legs, its underside two tiles above the
 // floor. He can walk under it and cannot jump in it, so the jack inside
 // cannot be hopped: it has to be waited out and shot. Drawn as book spines
 // (review 2 found it read as a ledge of floor you should jump onto).
-const BOOKS   = [[11, 194, 201], [12, 194, 201]];        // [row, fromCol, toCol]
-// A back wall past the exit. Without it the world clamp strands a player who
-// hops over the toy box in a corner they cannot walk back out of.
-const WALLS   = [[8, 14, 218, 219]];             // [fromRow, toRow, fromCol, toCol]
+const BOOKS   = [[11, 279, 286], [12, 279, 286]];        // [row, fromCol, toCol]
+// BOOK PILES, a book a row (Fahad, 2026-12-11: "they look like stairs, perhaps
+// piling them a little haphazardly"): each [row, fromCol, toCol] is one book
+// lying flat, solid like a block, drawn as a book. The steps are uneven - two
+// columns here, one there - and a book may stick out past the one under it,
+// the gap below too low for him to get into. The game draws each a few pixels
+// off its tiles, so no edge lines up with the one above.
+const PILES = [
+  // on the floor, the way up to the chair: a fat atlas, two books on it, and
+  // two more on the end of those
+  [14, 121, 124], [13, 121, 124], [12, 123, 124], [11, 123, 124],
+  // on the desk, the pile to climb, with a key on top
+  [-14, 152, 158], [-15, 154, 159], [-16, 155, 158], [-17, 156, 159],
+];
+const WALLS   = [                                // [fromRow, toRow, fromCol, toCol]
+  // The desk's drawer pedestal, floor to desk top: the floor does not go on
+  // under the desk, so the way up is the way on (review 1 of the room plan,
+  // finding 6), and the stuck reminder fires at the foot of the climb.
+  [-12, 14, 137, 140],
+  // The chair's side, floor to just under its seat: without it a running
+  // jump off the books carried every bot over them and under the seat, into
+  // a pocket between the chair and the pedestal with no way up. Now the
+  // books lead to the leg and nowhere else.
+  [6, 14, 125, 125],
+  // ...and its front leg under the rung, so the rung is a floor and not a
+  // ledge to fall off into the same pocket from the other side.
+  [6, 14, 136, 136],
+  // The glass of water, upright: 4 tiles, 12 cm, a wall you pass by the book
+  // stack beside it - a real glass is taller than any jump (decision 7).
+  [-17, -14, 160, 161],
+  // A back wall past the exit. Without it the world clamp strands a player
+  // who hops over the toy box in a corner they cannot walk back out of.
+  [8, 14, 303, 304],
+];
+// CLIMBABLES (decision 6): a fresh press of jump grabs one, holding climbs.
+// The chair leg from the books up to the seat (260 px), and the lamp's cable
+// from the seat up over the desk's front edge (220 px): no climb over 2 s.
+const CLIMBS  = [                                // [col, fromRow, toRow]
+  [124, 6, 10],                                  // the back leg, books to rung (100 px)
+  [124, -2, 4],                                  // ...and rung to seat (140 px)
+];
+// The lamp's cable, from the seat's front up over the desk's edge (220 px):
+// climbed like the leg, and it swings while you are on it.
+const CABLES  = [[135, -13, -3]];                // [col, fromRow, toRow]
+// The cushion on the seat: you sink in it (Fahad, 2026-12-11).
+const CUSHIONS = [[-2, 127, 133]];               // [row, fromCol, toCol]
 // The first tack comes AFTER the first soldier (stage C item 4): it used to
 // cost a quarter of your wind in the first half second.
-const TACKS   = [58, 114, 160];                  // on the floor
+const TACKS   = [58, 114, 245];                  // on the floor
+// Thumb pins on the desk top, five tiles of them: too many to jump, so the
+// ruler springs you over (Fahad, 2026-12-11).
+const DESK_PINS = [144, 145, 146, 147, 148].map(c => [c, -14]);
+// THE RULER, its free end sticking out from under a book at the back of the
+// desk, lying flush with the desk top: walk onto it going right and it throws
+// you high, to just past the pins (game.js, rulerLanding). It runs from the
+// cable's top right up to the pins - seven tiles, longer than a running jump -
+// so there is no desk to jump from that clears it and lands on them.
+const SPRINGS = [137, 138, 139, 140, 141, 142, 143].map(c => [c, -13]);   // [col, row]
 // FLAGS OUT OF REACH OF THE PAIR THEY GUARD (review 2, finding 3): a flag
 // inside the gun's reach of the next pair meant every respawn began with a
 // free shot at it, and the pair never had to be approached. Each now sits
@@ -114,19 +204,31 @@ const THINGS  = [                                // [col, row, char]
   [78, 14, 't'],
   [94, 14, 'r'],
   [105, 12, 'k'], [109, 10, 'R'],
-  [121, 14, 'C'],
-  [126, 14, 's'],
-  [143, 12, 's'], [148, 14, 'r'],
-  [157, 14, 't'], [163, 14, 't'],
-  // The key ON the block, where the jump over it goes, and BEFORE flag 3,
+  // On the desk top: a flag, so a collapse up there does not mean the
+  // whole climb again (decision 13), and a spare key lying about.
+  [136, -14, 'C'], [157, -18, 'k'],
+  // THE LANDING. A running drop off the desk's far end comes down at col
+  // 179-180 (measured 2026-12-11; test-desk.js prints it): the flag is just
+  // past, where he runs on through it, and the pencils six columns on.
+  [182, 14, 'C'],
+  // THE PENCILS (Fahad, 2026-12-11): colour pencils lying loose on the floor,
+  // apart from the desk. Try to jump them and you come down on one, and it
+  // rocks you to and fro until you jump off it. Three columns apart, so each
+  // has room to rock without touching the next; four of them, so the group is
+  // longer than any jump.
+  [188, 14, 'o'], [191, 14, 'o'], [194, 14, 'o'], [197, 14, 'o'],
+  [211, 14, 's'],
+  [228, 12, 's'], [233, 14, 'r'],
+  [242, 14, 't'], [248, 14, 't'],
+  // The key ON the block, where the jump over it goes, and BEFORE flag 4,
   // so the flag records your wind with the key in it. On the floor behind a
   // block no bot ever took it (review 2, finding 1), and the flag recorded
   // whatever you arrived with; just past the flag, it was gone for every
   // respawn after the first, and a person-like bot looped there four times.
-  [166, 13, 'k'], [168, 14, 'C'],
-  [177, 14, 'r'],                                // a mouse on the near lip: waiting for the jack costs
-  [186, 14, 's'],                                // not 187: its box is wider than a tile, and the arena wall is at 188
-  [198, 14, 's'], [205, 14, 't'], [210, 14, 'r'], [215, 14, 'G'],
+  [251, 13, 'k'], [253, 14, 'C'],
+  [262, 14, 'r'],                                // a mouse on the near lip: waiting for the jack costs
+  [271, 14, 's'],                                // not 272: its box is wider than a tile, and the arena wall is at 273
+  [283, 14, 's'], [290, 14, 't'], [295, 14, 'r'], [300, 14, 'G'],
 ];
 
 // HARD BEATS (stage C item 2). The rules below are right for the floor of
@@ -135,10 +237,11 @@ const THINGS  = [                                // [col, row, char]
 // not listed still fails, and so does a listing that no longer breaks
 // anything - a stale exemption is a hole waiting for the next edit.
 const HARD_BEATS = [                             // [rule, col, why]
-  ['flag-in-range', 176, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 170-171 keeps it, and your line of fire, off flag 3'],
+  ['flag-in-range', 261, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 255-256 keeps it, and your line of fire, off flag 4'],
 ];
 
-const map = Array.from({ length: ROWS }, () => Array(COLS).fill('.'));
+// Indexed by row + UP: map[0] is row -UP, map[UP + 15] the floor.
+const map = Array.from({ length: ROWS + UP }, () => Array(COLS).fill('.'));
 const problems = [];
 const used = new Set();
 // A rule break, named so a hard beat can be listed against it.
@@ -153,25 +256,32 @@ function problem(rule, col, msg) {
 // vanishes under a key. Every pass after the floor goes through here, so every
 // combination is covered - including ones nobody has thought of yet.
 function put(c, r, ch, what) {
-  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) { problems.push(`${what} is outside the map at col ${c} row ${r}`); return; }
-  const was = map[r][c];
+  if (r < -UP || r >= ROWS || c < 0 || c >= COLS) { problems.push(`${what} is outside the map at col ${c} row ${r}`); return; }
+  const was = map[r + UP][c];
   if (was !== '.' && was !== ch) problems.push(`${what} at col ${c} row ${r} would erase the "${was}" already there`);
-  map[r][c] = ch;
+  map[r + UP][c] = ch;
 }
 
-for (let r = GROUND; r < ROWS; r++) for (let c = 0; c < COLS; c++) map[r][c] = '#';
-for (const [a, b] of PITS) for (let r = GROUND; r < ROWS; r++) for (let c = a; c <= b; c++) map[r][c] = '.';
+for (let r = GROUND; r < ROWS; r++) for (let c = 0; c < COLS; c++) map[r + UP][c] = '#';
+for (const [a, b] of PITS) for (let r = GROUND; r < ROWS; r++) for (let c = a; c <= b; c++) map[r + UP][c] = '.';
 for (const [r, a, b] of SHELVES) for (let c = a; c <= b; c++) put(c, r, '=', 'a shelf');
 for (const [r, a, b] of BLOCKS)  for (let c = a; c <= b; c++) put(c, r, '#', 'a block stack');
 for (const [r0, r1, a, b] of WALLS) for (let r = r0; r <= r1; r++) for (let c = a; c <= b; c++) put(c, r, '#', 'a wall');
 for (const [r, a, b] of BOOKS)   for (let c = a; c <= b; c++) put(c, r, 'B', 'the bookcase');
+for (const [r, a, b] of PILES)   for (let c = a; c <= b; c++) put(c, r, 'K', 'a book in a pile');
 for (const c of TACKS) put(c, GROUND - 1, '^', 'a tack');
+for (const [c, r] of DESK_PINS) put(c, r, '^', 'a pin on the desk');
+for (const [c, r] of SPRINGS) put(c, r, 'z', 'the ruler springboard');
+for (const [c, r0, r1] of CLIMBS) for (let r = r0; r <= r1; r++) put(c, r, 'H', 'a climbable');
+for (const [c, r0, r1] of CABLES) for (let r = r0; r <= r1; r++) put(c, r, 'L', 'the cable');
+for (const [r, a, b] of CUSHIONS) for (let c = a; c <= b; c++) put(c, r, 'u', 'the cushion');
 for (const [c, r, ch] of THINGS) put(c, r, ch, `"${ch}"`);
 
 const rows = map.map(r => r.join(''));
-const at = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : rows[r][c];
-const solid = ch => ch === '#' || ch === 'B';
-const stands = ch => solid(ch) || ch === '=';
+const at = (c, r) => (r < -UP || r >= ROWS || c < 0 || c >= COLS) ? '.' : rows[r + UP][c];
+const solid = ch => ch === '#' || ch === 'B' || ch === 'z' || ch === 'K';
+const stands = ch => solid(ch) || ch === '=' || ch === 'u';
+const climbable = ch => ch === 'H' || ch === 'L';
 
 // ====================== rules, checked before anything ships =================
 const count = ch => rows.join('').split(ch).length - 1;
@@ -187,7 +297,9 @@ for (const [c, r, ch] of THINGS) {
 
 // the jump arc: no shelf higher above the ground beneath it than a jump clears
 const surfaceAt = (c, fromRow) => { for (let r = fromRow; r < ROWS; r++) if (stands(at(c, r))) return r; return ROWS; };
+const climbReaches = (r, a, b) => { for (let c = a - 1; c <= b + 1; c++) for (let rr = r - 1; rr <= r + 1; rr++) if (climbable(at(c, rr))) return true; return false; };
 for (const [r, a, b] of SHELVES) {
+  if (climbReaches(r, a, b)) continue;
   // check each column, not the shelf as a whole: one tall support under one end
   // must not vouch for the far end.
   for (let c = a; c <= b; c++) {
@@ -248,11 +360,20 @@ for (const [a, b] of PITS) {
 // than PAIR_REACH tiles before it starts, and no stretch runs longer than
 // CHECK_SPACING without one.
 const checkCols = THINGS.filter(t => t[2] === 'C').map(t => t[0]).sort((x, y) => x - y);
-if (checkCols.length < 2 || checkCols.length > 3) problems.push(`${checkCols.length} checkpoints; stage C asks for two or three`);
+// Up to FOUR since the desk (decision 13): the fourth is on the desk top, so a
+// collapse up there does not send you back to climb the whole desk again.
+if (checkCols.length < 2 || checkCols.length > 4) problems.push(`${checkCols.length} checkpoints; two to four are allowed`);
 // 35, not 25: with the flags moved out of aim range of the pairs (review 2),
 // "two soldiers" sits 33 tiles past flag 2 - under four seconds of running.
-const PAIR_REACH = 35;
-const CHECK_SPACING = 70;
+// 50, not 35, since the desk: the landing flag sits where a drop off the desk
+// comes down, and "two soldiers" is 46 tiles on - about five seconds' run.
+// 60, not 50, since the pencils (2026-12-11): the landing flag sits before
+// them, where a drop off the desk comes down, and "two soldiers" is 57 on.
+const PAIR_REACH = 60;
+// 90, not 70, since the desk: flag 1 must stay out of the gun's reach of the
+// soldier across the gap, and the next is on the desk top, past the climb -
+// 90 tiles, the climb itself most of them.
+const CHECK_SPACING = 90;
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
   if (c - prev > CHECK_SPACING) {
@@ -314,12 +435,12 @@ for (const [c, r, ch] of THINGS) {
 // gap by its floor, a tack, a shelf. "New" is an idea no earlier section
 // held. Two new at once is the old level's fault - everything sprinkled
 // evenly from start to finish - and fails here.
-const IDEAS = { t: 'soldier', r: 'mouse', s: 'jack', '^': 'tack', '=': 'shelf' };
+const IDEAS = { t: 'soldier', r: 'mouse', s: 'jack', '^': 'tack', '=': 'shelf', 'H': 'climb', 'L': 'climb', 'u': 'cushion', 'z': 'springboard', 'o': 'pencil' };
 const sectionIdeas = SECTIONS.map(([from], i) => {
   const to = i + 1 < SECTIONS.length ? SECTIONS[i + 1][0] - 1 : COLS - 1;
   const has = new Set();
   for (let c = from; c <= to; c++) {
-    for (let r = 0; r < GROUND; r++) if (IDEAS[at(c, r)]) has.add(IDEAS[at(c, r)]);
+    for (let r = -UP; r < GROUND; r++) if (IDEAS[at(c, r)]) has.add(IDEAS[at(c, r)]);
     if (at(c, GROUND) !== '#') has.add('gap');
   }
   return { from, to, has };
@@ -332,7 +453,7 @@ SECTIONS.forEach(([from, name], i) => {
   if (fresh.length > 1) problems.push(`section "${name}" (col ${from}) brings in ${fresh.length} new ideas at once: ${fresh.join(', ')}`);
   // A pair is two threats in one section, and it must come after both were
   // met alone. (The shelf is terrain, not a threat.)
-  const threats = [...has].filter(x => x !== 'shelf');
+  const threats = [...has].filter(x => !['shelf', 'climb', 'springboard', 'pencil', 'cushion'].includes(x));
   curve.push(`${String(from).padStart(3)} ${name}: ${[...has].join(' + ') || 'nothing'}` + (fresh.length ? `  (new: ${fresh[0]})` : ''));
   fresh.forEach(x => metSoFar.add(x));
   if (threats.length >= 2) {
@@ -363,6 +484,53 @@ for (const [c, r, ch] of THINGS) {
   for (let d = 1; d <= 3; d++) if (solid(at(c - d, GROUND - 1)) && !solid(at(c - d, GROUND - 2))) {
     problem('key-under-jump', c, `the key at col ${c} is ${d} tile(s) past a one-tile block - the jump over the block carries you over it`);
     break;
+  }
+}
+
+// THE DESK'S PINS start right where the ruler ends - no desk between to stop
+// on and face them - and the ruler is longer than a running jump from the desk
+// before it, so it cannot be jumped and the pins landed on. Its throw comes
+// down two tiles past them (rulerLanding in game.js).
+const NEAR = Math.min(...SPRINGS.map(([c]) => c)), FAR = Math.max(...SPRINGS.map(([c]) => c));
+const PIN0 = Math.min(...DESK_PINS.map(([c]) => c)), PIN_END = Math.max(...DESK_PINS.map(([c]) => c));
+const LAND = PIN_END + 2;                         // the column the throw comes down on
+{
+  if (SPRING_K <= 1) problems.push('game.js has no SPRING_K above 1: the ruler would not spring');
+  if (!/function rulerLanding/.test(gameSrc)) problems.push('game.js has no rulerLanding: the throw has nowhere to go');
+  if (PIN0 !== FAR + 1) problems.push(`the pins start at col ${PIN0}, not right after the ruler's end at ${FAR}`);
+  if (NEAR - 1 + REACH_FAR > FAR) problems.push(`a running jump from col ${NEAR - 1} reaches col ${NEAR - 1 + REACH_FAR}, past the ruler's end at ${FAR} - onto the pins`);
+  if (!stands(at(LAND, SPRINGS[0][1]))) problems.push(`the ruler's throw comes down at col ${LAND}, which is not desk`);
+}
+// THE RULER IS FOR THE PINS (Fahad, 2026-12-11: "only meant to cross the
+// sharp thumb pins"): everywhere its throw can come down past them is plain
+// surface - no pencil, no book, no glass - so it carries you over the pins and
+// sets you down, and the next thing is reached on foot.
+{
+  const row = SPRINGS[0][1];
+  for (let c = FAR + 1; c <= LAND + 1; c++) for (let r = row - SPRING_RISE - 1; r < row; r++) {
+    const ch = at(c, r);
+    if (ch !== '.' && ch !== '^') { problems.push(`"${ch}" at col ${c} row ${r} is inside the ruler's throw (to col ${LAND + 1}) - it would spring you onto it`); c = COLS; break; }
+  }
+}
+// THE PENCILS (Fahad, 2026-12-11): on the floor, apart from the desk; each
+// with room to rock (ROCK_RANGE in game.js, either way) clear of the next and
+// of anything solid; the group longer than a running jump, so trying to jump
+// them puts you on one; and out of every toy's sight - being rocked is not a
+// place to be shot.
+{
+  const ROCK_RANGE = +(gameSrc.match(/ROCK_RANGE\s*=\s*(\d+)/) || [0, 0])[1];
+  const pens = THINGS.filter(t => t[2] === 'o').map(t => t[0]).sort((x, y) => x - y);
+  if (!ROCK_RANGE) problems.push('game.js has no ROCK_RANGE: the pencils would not rock');
+  for (const [c, r, ch] of THINGS) if (ch === 'o' && r !== GROUND - 1) problems.push(`the pencil at col ${c} is not on the floor (row ${r})`);
+  const room = 2 * ROCK_RANGE + 16 + 4;                  // both rocking toward each other, and 4 px between
+  for (let i = 1; i < pens.length; i++) if ((pens[i] - pens[i - 1]) * TILE < room) problems.push(`the pencils at cols ${pens[i - 1]} and ${pens[i]} are too close to rock clear of each other (need ${room} px)`);
+  for (const c of pens) for (let x = c - 2; x <= c + 2; x++) if (solid(at(x, GROUND - 1))) problems.push(`a solid tile at col ${x} is in the way of the pencil at col ${c} rocking`);
+  if (pens.length && (pens[pens.length - 1] - pens[0] + 1) * TILE <= REACH_PX) problems.push(`the pencils span ${pens[pens.length - 1] - pens[0] + 1} tiles - one jump clears them all`);
+  const SIGHT_X = Math.ceil(FIRE_RANGE / TILE) + 2;
+  for (const [c, r, ch] of THINGS) {
+    if (!'trs'.includes(ch)) continue;
+    const [a, b] = ch === 's' ? [c, c] : patrolOf(c, r);
+    for (const p of pens) if (Math.min(Math.abs(p - a), Math.abs(p - b)) < SIGHT_X || (p >= a && p <= b)) problems.push(`"${ch}" at col ${c} can see the pencil at col ${p}`);
   }
 }
 
@@ -398,22 +566,45 @@ function pathOpen(c1, r1, c2, r2) {
   return true;
 }
 
-function reachable() {
-  const key = (c, r) => c + ',' + r;
-  const isStand = new Set();
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (stands(at(c, r)) && !stands(at(c, r - 1))) isStand.add(key(c, r - 1));   // the tile you stand ON
-  }
-  const start = THINGS.find(t => t[2] === 'P');
+const key = (c, r) => c + ',' + r;
+const isStand = new Set();
+for (let r = -UP; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  if (stands(at(c, r)) && !stands(at(c, r - 1))) isStand.add(key(c, r - 1));   // the tile you stand ON
+}
+// A climbable run at column c holding row r: its top and bottom rows.
+// As in the game: a run that ends under a shelf comes out on top of it.
+function climbRun(c, r) {
+  const ch = at(c, r);
+  if (!climbable(ch)) return null;
+  let top = r, bot = r;
+  while (at(c, top - 1) === ch) top--;
+  while (at(c, bot + 1) === ch) bot++;
+  if (at(c, top - 1) === '=' || at(c, top - 1) === 'u') top--;
+  return [top, bot];
+}
+function reachable(from) {
+  const start = from || THINGS.find(t => t[2] === 'P');
   const goal = THINGS.find(t => t[2] === 'G');
   const seen = new Set([key(start[0], start[1])]);
   const queue = [[start[0], start[1]]];
   while (queue.length) {
     const [c, r] = queue.shift();
+    // CLIMBING: standing where a climbable is (his body spans this row and
+    // the one above), every foothold within a column of its run, from one
+    // above its top to one below its bottom, is in reach.
+    // THE SPRINGBOARD: standing on it, it throws you to one place, LAND, on
+    // the same surface - as the game does.
+    if (at(c, r + 1) === 'z' && isStand.has(key(LAND, r)) && !seen.has(key(LAND, r))) { seen.add(key(LAND, r)); queue.push([LAND, r]); }
+    const run = climbRun(c, r) || climbRun(c, r - 1);
+    if (run) {
+      for (let nc = c - 1; nc <= c + 1; nc++) for (let nr = run[0] - 1; nr <= run[1] + 1; nr++) {
+        if (isStand.has(key(nc, nr)) && !seen.has(key(nc, nr))) { seen.add(key(nc, nr)); queue.push([nc, nr]); }
+      }
+    }
     for (let dc = -REACH_FAR; dc <= REACH_FAR; dc++) {
-      for (let dr = -MAX_CLIMB; dr <= ROWS; dr++) {
+      for (let dr = -MAX_CLIMB; dr <= ROWS + UP; dr++) {
         const nc = c + dc, nr = r + dr;
-        if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+        if (nc < 0 || nc >= COLS || nr < -UP || nr >= ROWS) continue;
         if (!isStand.has(key(nc, nr))) continue;
         if (seen.has(key(nc, nr))) continue;
         // climbing costs horizontal reach; falling is free
@@ -432,6 +623,39 @@ for (const [c, r, ch] of THINGS) {
   if (!'RkC'.includes(ch)) continue;
   if (!reach.seen.has(c + ',' + r)) problems.push(`"${ch}" at col ${c} row ${r} cannot be reached from the start`);
 }
+// EVERY HIGH PLACE HAS A WAY ON (room plan, R3a): from every foothold above
+// the floor that can be reached at all, the exit can still be reached - by
+// climbing down, jumping or dropping - without a collapse to do it.
+{
+  const stuck = [];
+  for (const k of reach.seen) {
+    const [c, r] = k.split(',').map(Number);
+    if (r >= GROUND - 1) continue;
+    if (!reachable([c, r]).ok) stuck.push(k);
+    if (stuck.length > 3) break;
+  }
+  if (stuck.length) problems.push(`no way on from ${stuck.join(' ')} (col,row) - a high place you can only leave by collapsing`);
+}
+// CLIMBING IS A PAUSE BETWEEN FIGHTS (review 1 of the room plan, finding 4):
+// no toy can see any climbable tile, or the three tiles where a climb comes
+// out at the top, by the game's own sight (FIRE_RANGE across, 90 px up or
+// down). A climber cannot fire, so a toy that saw him there would be a
+// shooting gallery.
+{
+  const SIGHT_X = FIRE_RANGE / TILE, SIGHT_Y = 90 / TILE;
+  for (const [cc, r0, r1] of [...CLIMBS, ...CABLES]) {
+    const cells = [];
+    for (let r = r0; r <= r1; r++) cells.push([cc, r]);
+    for (let d = -1; d <= 1; d++) cells.push([cc + d, r0 - 1]);
+    for (const [c, r, ch] of THINGS) {
+      if (!'trs'.includes(ch)) continue;
+      const [a, b] = ch === 's' ? [c, c] : patrolOf(c, r);
+      if (cells.some(([x, y]) => Math.min(Math.abs(x - a), Math.abs(x - b), (x >= a && x <= b) ? 0 : 1e9) < SIGHT_X && Math.abs(y - r) < SIGHT_Y)) {
+        problem('sight-on-climb', cc, `"${ch}" at col ${c} row ${r} can see the climb at col ${cc}`);
+      }
+    }
+  }
+}
 
 HARD_BEATS.forEach(([rule, col, why], i) => {
   if (!used.has(i)) problems.push(`hard beat "${rule}" at col ${col} is listed but breaks nothing - remove it (${why})`);
@@ -440,18 +664,23 @@ if (process.argv.includes('--curve')) console.error(curve.join('\n'));
 if (problems.length) { console.error('PROBLEMS:\n - ' + problems.join('\n - ')); process.exit(1); }
 
 // ============================================================================
-const text = rows.map(r => '    "' + r + '",').join('\n');
+// The screen's rows, 0-17, as they always were; the rows above, -1 first.
+const text = rows.slice(UP).map(r => '    "' + r + '",').join('\n');
+const upperText = rows.slice(0, UP).reverse().map(r => '    "' + r + '",').join('\n');
 
 if (process.argv.includes('--check')) {
-  const m = gameSrc.replace(/\r\n/g, '\n').match(/map: \[\n([\s\S]*?)\n  \],/);
-  if (!m) { console.error('could not find the map block in game.js'); process.exit(1); }
-  if (m[1].replace(/\r/g, '') !== text) {
+  const src = gameSrc.replace(/\r\n/g, '\n');
+  const m = src.match(/map: \[\n([\s\S]*?)\n  \],/), u = src.match(/upper: \[\n([\s\S]*?)\n  \],/);
+  if (!m || !u) { console.error('could not find the map and upper blocks in game.js'); process.exit(1); }
+  if (m[1].replace(/\r/g, '') !== text || u[1].replace(/\r/g, '') !== upperText) {
     console.error('game.js map does NOT match build-level.js - regenerate it');
     process.exit(1);
   }
   console.log('game.js map matches build-level.js');
+} else if (process.argv.includes('--upper')) {
+  console.log(upperText);
 } else {
   console.log(text);
 }
-console.error(`ok: ${COLS}x${ROWS}, ${PITS.length} gaps, ${SHELVES.length} shelves, ${checkCols.length} checkpoints, ` +
+console.error(`ok: ${COLS}x${ROWS} (+${UP} above), ${PITS.length} gaps, ${CLIMBS.length} climbs, ${SHELVES.length} shelves, ${checkCols.length} checkpoints, ` +
               `jump clears ${MAX_RISE.toFixed(0)}px / ${MAX_CLIMB} tiles up, gaps up to ${GAP_MAX} tiles`);

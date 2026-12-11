@@ -474,6 +474,7 @@ const Soldier = (() => {
     // One eye, a row of daylight above it, a thinner moustache lifted clear of
     // the mouth, and the cheek on the side you can actually see.
     info.mark('headTop', headX + 4, headY);
+    info.mark('eye', headX + 6, headY + 3);                       // the game draws a grimace off it
     p.round(headX, headY, HEAD_W, HEAD_H, C.face);
     p.rect(headX + 1, headY + 1, HEAD_W - 2, 1, C.face.light);   // the forehead
     p.rect(headX + 1, headY + 5, HEAD_W - 2, 1, C.face.shade);   // the jaw

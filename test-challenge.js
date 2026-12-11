@@ -41,11 +41,19 @@ function runChallengeTests() {
   // in the way. Copied rather than shared because that function also drives
   // the inputs, and these bots drive them differently.
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
-  const solidAhead = () => tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
-  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return ch !== '#' && ch !== '='; };
-  const tackAhead = () => tileAhead(player.x + player.w + 12, -4) === '^' || tileAhead(player.x + player.w + 12, 1) === '^';
+  // Solid by the game's rule, so a book in a pile is a step to jump like a block.
+  const solidAhead = () => solidTile(tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)));
+  // Solid by the game's own rule: a hole is anything you cannot stand on. It
+  // read '#' alone, so the ruler set flush into the desk looked like a gap and
+  // every bot jumped it - onto the pins it is there to throw you over.
+  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && ch !== '='; };
+  // A tack, or a thumb pin on the desk.
+  const pinAt = ch => ch === '^';
+  const tackAhead = () => pinAt(tileAhead(player.x + player.w + 12, -4)) || pinAt(tileAhead(player.x + player.w + 12, 1));
   const toyAhead = () => enemies.some(e => e.alive && e.x > player.x && e.x - player.x < 70 && Math.abs(e.y - player.y) < 40);
-  const wantsJump = () => solidAhead() || gapAhead() || tackAhead() || toyAhead();
+  // A loose pencil just ahead on the same floor: try to jump it, as anyone would.
+  const pencilAhead = () => rollers.some(r => r.x > player.x && r.x - (player.x + player.w) < 40 && Math.abs(r.y + r.h - (player.y + player.h)) < 20);
+  const wantsJump = () => solidAhead() || gapAhead() || tackAhead() || toyAhead() || pencilAhead();
 
   // THE CAREFUL BOT'S EYES. A toy it should stop for: alive, not behind a
   // shut lid, inside the hero's aim and with a clear line. It reads the same
@@ -88,7 +96,7 @@ function runChallengeTests() {
       // bot that held an empty trigger for ever would be the walker with
       // extra steps, not a player; the careful bot because that is the
       // decision the spring asks for.
-      let reload = false, empties = 0, wasEmpty = false;
+      let reload = false, empties = 0, wasEmpty = false, climbPress = false, cushionTick = 0;
       // TWO CAREFUL BOTS (review 2, finding 7). 'careful' stops on the very
       // frame a toy becomes hittable: the ceiling of playing the gun well,
       // and the bot gate B compares the sprayer with. 'person' is the same
@@ -136,6 +144,25 @@ function runChallengeTests() {
           keys.jump = wantsJump();
           if (!tg && !jack) wait = 0;
         }
+        // THE CLIMBING HABIT (stage R3a), every bot alike: standing on something
+        // climbable that goes up, press jump - a fresh press, so it lets go a
+        // frame between tries - and once climbing, hold it to the top.
+        {
+          const crun = climbAt(player);
+          if (player.climb) { keys.left = keys.right = keys.fire = false; keys.jump = true; }
+          else if (crun && (player.onGround || player.coyote > 0) && player.y + player.h > crun.topY + 4) {
+            keys.left = keys.right = keys.fire = false; keys.jump = !climbPress;
+          }
+          climbPress = keys.jump;
+        }
+        // ON A PENCIL (Fahad, 2026-12-11): it rocks you, and walking does nothing,
+        // so jump off it, forward - letting go first: a jump held onto it is spent.
+        if (player.onRoller) { keys.fire = false; keys.right = true; keys.left = false; keys.jump = !player.rollHeld; }
+        // THE CUSHION (Fahad, 2026-12-11): sunk in it, a held direction goes
+        // nowhere, so tap it - pressed three frames in eight, two presses well
+        // inside the game's TAP2.
+        if (onCushion(player) && keys.right) { keys.right = (cushionTick % 8) < 3; keys.jump = false; }
+        cushionTick++;
         update(1 / 60); t += 1 / 60;
         trouble.assist = false;                               // the level, not the safety net
         for (const e of enemies) if (e.alive && (e.wind > 0 || e.gather > 0 || e.state === 'judder')) seen.add(e);
@@ -473,24 +500,37 @@ function runChallengeTests() {
     }
 
     // ------------------------------------------- stage C: can you see it? --
-    // CONTRAST AGAINST THE REAL WALL, both stripes of it, read off the game's
-    // own frame - not against a colour typed in here. A pixel counts when it
-    // is 3 : 1 or better against the lighter AND the darker stripe, so it
-    // reads wherever the toy stands. The drawings are read from their atlas,
+    // CONTRAST AGAINST THE REAL ROOM, read off the game's own frame - not
+    // against a colour typed in here. A pixel counts when it is 3 : 1 or
+    // better against the backdrop's dark AND its light, so it reads wherever
+    // the toy stands. The drawings are read from their atlas,
     // so what is measured is the picture the game blits.
     {
       const lum = (r, g, b) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
       const ratio = (x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-      // A stretch of bare wall at toy height: no toys, no keys, no flags.
-      // Between the start and the first block: nothing stands there, no flag
-      // and no key - the first try sampled beside a checkpoint and measured
-      // its pencil. The hero is moved well out of the way.
-      calm(); pickups.forEach(p => p.taken = true); player.x = 100 * TILE;
-      const bare = LEVEL.map[14].indexOf('P') + 5;
-      cam.x = 0; draw();
-      const wallPx = ctx.getImageData(Math.round(bare * TILE - cam.x), floorY - 64, 60, 48).data;
-      let wDark = 1, wLight = 0;
-      for (let i = 0; i < wallPx.length; i += 4) { const L = lum(wallPx[i], wallPx[i + 1], wallPx[i + 2]); wDark = Math.min(wDark, L); wLight = Math.max(wLight, L); }
+      // WHAT STANDS BEHIND THE TOY, at every place that kind of toy starts,
+      // with every toy put away, from two cameras (the room scrolls behind
+      // it), at the height the toy covers. Since the room was built
+      // (ROOM-PLAN.md, R1) that is mostly the skirting board, and under the
+      // bed the dark beneath it - no longer one stretch of striped wall. The
+      // backdrop's dark and light are its 10th and 90th percentile
+      // luminance: its common tones, not a one-pixel highlight on the
+      // moulding, which nothing could beat at 3 : 1 and nothing sits on.
+      const backdrop = kind => {
+        const L = [];
+        reset();
+        const spots = enemies.filter(e => e.kind === kind).map(e => ({ x: e.x, y: e.y, w: e.w, h: e.h }));
+        for (const sp of spots) for (const shift of [0, 128]) {
+          calm(); pickups.forEach(p => p.taken = true); player.x = -9999;
+          cam.x = Math.max(0, Math.min(WORLD_W - W, sp.x - 200 - shift)); cam.look = 0;
+          draw(); draw();
+          const px = ctx.getImageData(Math.round(sp.x - cam.x), Math.round(sp.y), sp.w, sp.h).data;
+          for (let i = 0; i < px.length; i += 4) L.push(lum(px[i], px[i + 1], px[i + 2]));
+        }
+        L.sort((p, q) => p - q);
+        return { dark: L[Math.floor(L.length * 0.1)], light: L[Math.floor(L.length * 0.9)], spots: spots.length };
+      };
+      let wDark, wLight;
       const readable = (sheet, pose, rows) => {
         const i = sheet.index[pose], f = sheet.frame;
         const d = sheet.canvas.getContext('2d').getImageData(i * f.w, 0, f.w, f.h).data;
@@ -503,18 +543,20 @@ function runChallengeTests() {
         }
         return n;
       };
+      const jb = backdrop('s'); wDark = jb.dark; wLight = jb.light;
       const lid = readable(Jack.sheet, 'shut1', 2), box = readable(Jack.sheet, 'shut1');
       // And the BOX, not only its lid: brass corners (review 2, finding 5) -
       // the rim alone left every readable pixel in one row at floor height.
       rec('readable', 'the shut jack reads against the wall: a dozen lid pixels and thirty in all at 3 : 1',
           wLight > wDark && lid >= 12 && box >= 30,
-          `wall stripes ${wDark.toFixed(3)}-${wLight.toFixed(3)} (luminance) at col ${bare}; ${lid} lid pixels at 3 : 1 ` +
+          `behind its ${jb.spots} spots, luminance ${wDark.toFixed(3)}-${wLight.toFixed(3)}; ${lid} lid pixels at 3 : 1 ` +
           `and ${box} in the whole box (the old navy lid had none: 1.91 : 1 at best)`);
+      const rb = backdrop('t'); wDark = rb.dark; wLight = rb.light;
       const winds = Rusty.clips.wind.frames.map(([p]) => readable(Rusty.sheet, p));
       const rest = Math.max(...['stand', 'stand2', 'stand3'].concat(Rusty.clips.march.frames.map(([p]) => p)).map(p => readable(Rusty.sheet, p)));
       rec('readable', 'the rusty soldier\'s wind-up stands out: every frame of it ten pixels brighter than any march or stand',
           winds.length === 7 && Math.min(...winds) >= rest + 10,
-          `pixels at 3 : 1 - winding ${winds.join(', ')}; most in any march or stand ${rest}`);
+          `behind his ${rb.spots} spots, luminance ${wDark.toFixed(3)}-${wLight.toFixed(3)}; pixels at 3 : 1 - winding ${winds.join(', ')}; most in any march or stand ${rest}`);
       reset();
     }
 
@@ -631,14 +673,20 @@ function runChallengeTests() {
     // setting the walker ends cornered by the guards, and which loop it
     // ends in is timing, not what stagger costs. Stagger's own check above
     // measures it directly.
+    //
+    // Judged on WIND lost to the toys, not collapses (Fahad, 2026-12-11).
+    // Collapses went the same way: since the desk was reworked, both settings
+    // collapse once per seed, at the guarded toy box at the very end - where
+    // the bot arrives is timing, not what the aim costs it. The collapses are
+    // still printed.
     {
       const keep = settings.planted;
       let free;
       try { settings.planted = false; free = SEEDS.slice(0, 3).map(s => run('sprayer', s)); }
       finally { settings.planted = keep; }
       const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0), pl = spray.slice(0, 3);
-      rec('toggle', 'planted aim costs the sprayer more than aim=free (seeds 1-3)',
-          keep === true && sum(pl, 'deaths') > sum(free, 'deaths') && sum(pl, 'byToys') > sum(free, 'byToys'),
+      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3)',
+          keep === true && sum(pl, 'byToys') > sum(free, 'byToys'),
           `planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
           `aim=free: collapses ${sum(free, 'deaths')}, ${Math.round(sum(free, 'byToys'))}, ${sum(free, 'secs').toFixed(1)}s`);
     }

@@ -118,6 +118,9 @@ function runTests() {
   { const row = LEVEL.map.findIndex(r => r.includes('=')), col = LEVEL.map[row].indexOf('=');
     ledgeToy.x = (col + 1) * TILE; ledgeToy.y = row * TILE - ledgeToy.h; ledgeToy.cool = 99; }
   standAtX(ledgeToy.x - 90); player.facing = 1;
+  // The camera with him: since stage R3a the gun aims only at toys on
+  // screen, and a hero moved here by hand leaves the camera at the start.
+  cam.x = Math.max(0, Math.min(WORLD_W - W, player.x - 260));
   bullets.length = 0; player.cool = 0; keys.fire = true; step(2); clear();
   const b1 = shot();
   rec('aim', 'aims up at a toy on a shelf', !b1.missing && b1.vy < -60 && b1.vx > 40,
@@ -417,12 +420,17 @@ function runTests() {
   // far as the guarded toy box. It used to ask him to FINISH: since stage C
   // the box needs its guards stopped, and the gun aims itself only while he
   // stands, which a player holding every button never does.
+  // Since the desk (room plan, stage R3a) it gets him as far as the climb:
+  // a climb starts on a fresh press of jump (decision 6), which a player who
+  // never lets go never makes. So the game must tell him, at the foot of it,
+  // to press - not "hold", which is the jump's advice and the wrong one here.
   {
     const r = playBot(120, { jump: 'always', fire: true });
-    const guardX = Math.min(...enemies.filter(e => e.guard).map(e => e.x)) - 200;
-    rec('playthrough', 'holding every button down still gets you to the toy box', r.far >= guardX,
-        `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s (guards from x ${Math.round(guardX + 200)}), ` +
-        `collapses ${r.deaths}, cleared ${r.cleared}`);
+    const foot = Math.min(...LEVEL.map.map(row => row.indexOf('H')).filter(c => c >= 0)) - 1;
+    rec('playthrough', 'holding every button down gets you to the desk, and you are told to press to climb',
+        r.far >= foot * TILE - 10 && r.hints.some(h => /CLIMB/.test(h)),
+        `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s (the climb starts at col ${foot + 1}); ` +
+        `said: ${r.hints.map(h => '"' + h + '"').join(', ') || 'nothing'}; collapses ${r.deaths}`);
   }
   // "And finish it without dying" was here. It held while the level could
   // not be lost; since stage C this crude bot, which stops to shoot but
@@ -883,7 +891,7 @@ function playBot(maxSecs, opts = {}) {
   reset();
   const startDeaths = 0;
   keys.left = keys.right = keys.jump = keys.fire = false;
-  let far = 0, lastProgress = 0, stuckAt = null, t = 0, deathsSeen = 0, sawHint = null;
+  let far = 0, lastProgress = 0, stuckAt = null, t = 0, deathsSeen = 0, sawHint = null, hints = [];
   // Since stage C the gun points itself only while he stands, so a firing
   // bot stops on the ground for a toy the gun can see, as a person would -
   // except the one holding every button, which by definition never lets go.
@@ -893,16 +901,28 @@ function playBot(maxSecs, opts = {}) {
   // rewinds with the button up. A firing bot lets go when it clicks empty
   // and holds again once it is full - the habit the game's own hint asks
   // for. Holding an empty trigger for ever is the walker, not this bot.
-  let reload = false;
+  let reload = false, climbPress = false, cushionTick = 0;
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
-  const solidAhead = () => tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)) === '#';
-  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return ch !== '#' && ch !== '='; };
-  const tackAhead = () => tileAhead(player.x + player.w + 12, -4) === '^' || tileAhead(player.x + player.w + 12, 1) === '^';
+  // Solid by the game's rule, so a book in a pile is a step to jump like a block.
+  const solidAhead = () => solidTile(tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)));
+  // Solid by the game's own rule: a hole is anything you cannot stand on. It
+  // read '#' alone, so the ruler set flush into the desk looked like a gap and
+  // every bot jumped it - onto the pins it is there to throw you over.
+  const gapAhead = () => { const ch = tileAhead(player.x + player.w + 16, 6); return !solidTile(ch) && ch !== '='; };
+  // A tack, or a thumb pin on the desk.
+  const pinAt = ch => ch === '^';
+  const tackAhead = () => pinAt(tileAhead(player.x + player.w + 12, -4)) || pinAt(tileAhead(player.x + player.w + 12, 1));
   const toyAhead = () => enemies.some(e => e.alive && e.x > player.x && e.x - player.x < 70 && Math.abs(e.y - player.y) < 40);
+  // A loose pencil just ahead on the same floor: try to jump it, as anyone would.
+  const pencilAhead = () => rollers.some(r => r.x > player.x && r.x - (player.x + player.w) < 40 && Math.abs(r.y + r.h - (player.y + player.h)) < 20);
 
   while (t < maxSecs && state === 'play') {
     // At most 6s on one sighting, so a toy it cannot hit does not hold it for ever.
-    const seen = stops && player.onGround ? aimTarget() : null;
+    // Standing: on the ground OR within coyote time - onGround alone flickers
+    // off every other frame while he stands, so the bot acted on half of them
+    // (the challenge bots learned this in review 2).
+    const grounded = player.onGround || player.coyote > 0;
+    const seen = stops && grounded ? aimTarget() : null;
     const tg = seen && stood < 6 ? seen : null;
     if (seen) stood += 1 / 60; else stood = 0;
     keys.right = !tg; keys.left = false;
@@ -910,22 +930,47 @@ function playBot(maxSecs, opts = {}) {
     // for it, as a person at a shut toy box would.
     // Only on the same stretch of floor: across a gap it turned for the
     // mouse on the far lip and stood there pressing back towards the hole.
+    let turning = false;
     const sameFloor = e => { const a = Math.floor(Math.min(cx(e), cx(player)) / TILE), z = Math.floor(Math.max(cx(e), cx(player)) / TILE);
       for (let c = a; c <= z; c++) if (tileAt(c, GROUND_ROW) !== '#') return false; return true; };
-    if (stops && player.onGround && !seen) {
+    if (stops && grounded && !seen) {
       const behind = enemies.find(e => e.alive && !sealed(e) && Math.sign(cx(e) - cx(player)) === -player.facing &&
         Math.abs(cx(e) - cx(player)) < AIM_RANGE && Math.abs(cy(e) - cy(player)) < 60 &&
         clearShot(cx(player), cy(player) - 2, cx(e), cy(e)) && sameFloor(e));
-      if (behind) { keys.right = false; keys[cx(behind) > cx(player) ? 'right' : 'left'] = true; }
+      if (behind) { keys.right = false; keys[cx(behind) > cx(player) ? 'right' : 'left'] = true; turning = true; }
     }
     if (tg && Math.sign(cx(tg) - cx(player)) !== player.facing) keys[cx(tg) > cx(player) ? 'right' : 'left'] = true;
     if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
     keys.fire = firing && !reload;
     keys.jump = jumpMode === 'always' ? true
               : jumpMode === 'never' ? false
-              : (solidAhead() || gapAhead() || tackAhead() || toyAhead());
+              // Only while it is heading right: its jump rule looks to its right, and
+              // turned round for a toy behind it with a block ahead, it jumped on the
+              // frame it should have stood and aimed - and turned and hopped at col 250
+              // for good (about 1 run in 10, seen 2026-12-11).
+              : keys.right && !turning && (solidAhead() || gapAhead() || tackAhead() || toyAhead() || pencilAhead());
+    // THE CLIMBING HABIT (stage R3a), every bot alike: standing on something
+    // climbable that goes up, press jump - a fresh press, so it lets go a
+    // frame between tries - and once climbing, hold it to the top.
+    if (jumpMode !== 'always') {           // holding every button never lets go to grab
+      const crun = climbAt(player);
+      if (player.climb) { keys.left = keys.right = keys.fire = false; keys.jump = true; }
+      else if (crun && (player.onGround || player.coyote > 0) && player.y + player.h > crun.topY + 4) {
+        keys.left = keys.right = keys.fire = false; keys.jump = !climbPress;
+      }
+      climbPress = keys.jump;
+    }
+    // ON A PENCIL (Fahad, 2026-12-11): it rocks you, and walking does nothing,
+    // so jump off it, forward - letting go first: a jump held onto it is spent.
+    if (player.onRoller) { keys.fire = false; keys.right = true; keys.left = false; keys.jump = !player.rollHeld; }
+    // THE CUSHION (Fahad, 2026-12-11): sunk in it, a held direction goes
+    // nowhere, so tap it - pressed three frames in eight, two presses well
+    // inside the game's TAP2.
+    if (onCushion(player) && keys.right) { keys.right = (cushionTick % 8) < 3; keys.jump = false; }
+    cushionTick++;
     update(1 / 60); t += 1 / 60;
     if (hint && !sawHint) sawHint = hint.text;
+    if (hint && !hints.includes(hint.text)) hints.push(hint.text);
     if (opts.noAssist) trouble.assist = false;      // prove the level, not the safety net
     if (player.x > far) { far = player.x; lastProgress = t; }
     // a respawn sends you backwards; that is not the same as being stuck
@@ -934,5 +979,5 @@ function playBot(maxSecs, opts = {}) {
     if (t - lastProgress > 12) break;
   }
   keys.left = keys.right = keys.jump = keys.fire = false;
-  return { cleared: state === 'clear', far, secs: t, deaths: stats.deaths, rescues: stats.rescues, stuckAt, sawHint };
+  return { cleared: state === 'clear', far, secs: t, deaths: stats.deaths, rescues: stats.rescues, stuckAt, sawHint, hints };
 }

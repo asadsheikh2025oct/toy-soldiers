@@ -503,15 +503,26 @@ function runJackTests() {
   // Not against the wallpaper swatch and not against itself. The soldier
   // was painted inside nine luma of the floor he stands on and three
   // reviews went by before anyone measured it on a real frame.
-  reset();
-  for (let i = 0; i < 30; i++) { const h = tick(1/60); draw(); afterDraw(1/60, h); }
+  //
+  // WHAT IS BEHIND THE JACK, not the whole frame. Since the room was built
+  // (ROOM-PLAN.md, R1) the frame at the start holds a doorway, a lit hall and
+  // a tall skirting board, and the floor tiles' pale studs climbed into the
+  // whole frame's eight commonest colours - against which the head "failed",
+  // though no jack's head is ever seen against the floor. So: every jack's
+  // own spot, with every toy put away, the rectangle its crate and its risen
+  // head cover, from two cameras (the room scrolls behind it).
   const gc = ctx.canvas.getContext('2d', { willReadFrequently: true });
-  const frame = gc.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
   const tally = new Map();
-  for (let i = 0; i < frame.length; i += 4) {
-    const h = hexAt(frame, i);
-    tally.set(h, (tally.get(h) || 0) + 1);
+  reset();
+  const spots = enemies.filter(e => e.kind === 's').map(e => ({ x: e.x, y: e.y, w: e.w, h: e.h }));
+  for (const sp of spots) for (const shift of [0, 128]) {
+    reset(); enemies.forEach(e => { e.alive = false; }); player.x = -9999;
+    cam.x = Math.max(0, Math.min(WORLD_W - W, sp.x - 200 - shift)); cam.look = 0;
+    draw(); draw();
+    const px = gc.getImageData(Math.round(sp.x - cam.x), Math.round(sp.y) - 20, sp.w, sp.h + 20).data;
+    for (let i = 0; i < px.length; i += 4) { const h = hexAt(px, i); tally.set(h, (tally.get(h) || 0) + 1); }
   }
+  reset();
   const big = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0]);
   const crate = LUMA(Jack.palette.box.body), head = LUMA(Jack.palette.cream.body);
   const nearest = (v) => big.reduce((best, h) =>
@@ -520,7 +531,7 @@ function runJackTests() {
   const headGap  = Math.abs(LUMA(nearest(head)) - head);
   rec('contrast', 'the crate and the head each separate from the room BY VALUE',
       crateGap >= 20 && headGap >= 20,
-      `crate body luma ${crate.toFixed(1)}, nearest of the frame's 8 commonest is ` +
+      `crate body luma ${crate.toFixed(1)}, nearest of the 8 commonest behind the ${spots.length} jacks is ` +
       `${nearest(crate)} at ${LUMA(nearest(crate)).toFixed(1)} (gap ${crateGap.toFixed(1)}); ` +
       `head ${head.toFixed(1)} vs ${nearest(head)} (gap ${headGap.toFixed(1)})`);
 

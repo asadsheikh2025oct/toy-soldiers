@@ -22,33 +22,131 @@ const GRAV = 1500, RUN = 190, JUMP = 430;
 const LEVEL = {
   name: 'The Bedroom Floor',
   map: [
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "............................................................................................................................................................................................................................",
-    "..........................................................................................................................................................................................................................##",
-    "..........................................................................................................................................................................................................................##",
-    ".............................................................................................................R............................................................................................................##",
-    "..........................................................................................................=====...................................................................................BBBBBBBB................##",
-    ".........................................................................................................k.....................................s..................................................BBBBBBBB................##",
-    "........................................................................................................=======.............................=======......#............k...................................................##",
-    "...P..................##......t.....##.................C..^...k...............t.....##........r.....##............^......C....s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
-    "###############################################..#####################...###########################################################################################################...#####################################",
-    "###############################################..#####################...###########################################################################################################...#####################################",
-    "###############################################..#####################...###########################################################################################################...#####################################",
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................=============####....................................................................................................................................................................",
+    "............................................................................................................................H#..........#####....................................................................................................................................................................",
+    "............................................................................................................................H#..........#####....................................................................................................................................................................",
+    "............................................................................................................................H#..........#####..................................................................................................................................................................##",
+    "............................................................................................................................H#..........#####..................................................................................................................................................................##",
+    ".............................................................................................................R..............H#..........#####..................................................................................................................................................................##",
+    "..........................................................................................................=====............KK#..........#####..........................................................................................................................................BBBBBBBB................##",
+    ".........................................................................................................k.................KK#..........#####.......................................................................................s..................................................BBBBBBBB................##",
+    "........................................................................................................=======..........KKKK#..........#####....................................................................................=======......#............k...................................................##",
+    "...P..................##......t.....##.................C..^...k...............t.....##........r.....##............^......KKKK#..........#####.........................................C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "###############################################..#####################...################################################################################################################################################################################################...#####################################",
+    "###############################################..#####################...################################################################################################################################################################################################...#####################################",
+    "###############################################..#####################...################################################################################################################################################################################################...#####################################",
+  ],
+  // Rows above the screen, row -1 first (stage R3a): built by build-level.js.
+  upper: [
+    "............................................................................................................................H............####....................................................................................................................................................................",
+    "............................................................................................................................H==uuuuuuu===####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L.####....................................................................................................................................................................",
+    ".......................................................................................................................................L#zzzzzzz#########################........................................................................................................................................",
+    "........................................................................................................................................C.......^^^^^...KKKKKKK.##...............................................................................................................................................",
+    "..........................................................................................................................................................KKKKKK##...............................................................................................................................................",
+    "...........................................................................................................................................................KKKK.##...............................................................................................................................................",
+    "............................................................................................................................................................KKKK##...............................................................................................................................................",
+    ".............................................................................................................................................................k...................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
+    ".................................................................................................................................................................................................................................................................................................................",
   ],
 };
 
 const COLS = LEVEL.map[0].length, ROWS = LEVEL.map.length;
 const WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE;
+// ROWS ABOVE THE SCREEN (room plan, stage R3a). LEVEL.upper holds rows -1,
+// -2, ... above row 0, so the floor is still row 15 and no row number in the
+// game or its tests changed meaning when the world grew upward.
+const UPPER = (LEVEL.upper || []).length, WORLD_TOP = -UPPER * TILE;
 
-const tileAt = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : LEVEL.map[r][c];
-const solidTile = ch => ch === '#' || ch === 'B';
-const shelfTile = ch => ch === '=';
+const tileAt = (c, r) => (r < -UPPER || r >= ROWS || c < 0 || c >= COLS) ? '.' : (r < 0 ? LEVEL.upper[-r - 1][c] : LEVEL.map[r][c]);
+// Climbing (decision 6). Up at a speed where the longest climb, 260 px, takes
+// two seconds; let go and he slides; down on a keyboard slides him faster.
+const CLIMB_UP = 130, CLIMB_SLIDE = 60, CLIMB_FAST = 260;
+// THE DESK'S TOYS (Fahad, 2026-12-11: "the desk needs more depth").
+// The ruler springboard throws him at SPRING_K times a jump: 1.6 is 2.6
+// times the height and 1.6 times as far, which build-level.js holds against
+// the pins it is there to clear (1.45 fell a tile short of them).
+const SPRING_K = 1.6;
+// THE PENCILS (Fahad, 2026-12-11): loose on the floor. Land on one and it rocks
+// you to and fro, ROCK_RANGE px either way of where it lay, once every
+// ROCK_SECS; walking does nothing, a jump gets you off. Left alone it rolls
+// home at ROCK_HOME and lies still.
+const ROCK_RANGE = 18, ROCK_SECS = 1.1, ROCK_HOME = 90, ROCK_TELL = 0.4;
+// The ruler's twang after it throws him: drawn only.
+let rulerTwang = 0;
+// WHERE THE RULER THROWS HIM: the middle of the second tile past the pins
+// beyond its free end - the same spot from wherever on it he was thrown, so a
+// throw from its near end does not come down on the pins (review, 2026-12-11).
+// Read off the map: the ruler's tiles, then the pins on the row above them.
+function rulerLanding(c, r) {
+  while (tileAt(c, r) === 'z') c++;
+  while (tileAt(c, r - 1) === '^') c++;
+  return (c + 1) * TILE + TILE / 2;
+}
+// The climbable run his body is on, or null: the column under his middle
+// first, then the columns under either edge of him - standing on the books
+// with any part of him over the chair leg, he can catch it.
+// Rows are searched feet first, so on the chair's rung, where one run ends
+// and the next begins above it, the run under his feet is the one he is on.
+// A run that ends under a shelf - the leg under the rung - comes out ON the
+// shelf: he climbs up through it and stands on it, as through the seat.
+// 'L' is the lamp's cable: climbed exactly like 'H', and it swings.
+const climbable = ch => ch === 'H' || ch === 'L';
+function climbAt(o) {
+  const cols = [Math.floor(cx(o) / TILE), Math.floor(o.x / TILE), Math.floor((o.x + o.w - 1) / TILE)];
+  for (const c of cols) for (let r = Math.floor((o.y + o.h - 1) / TILE); r >= Math.floor(o.y / TILE); r--) {
+    let rr = r;
+    if (shelfTile(tileAt(c, r)) && climbable(tileAt(c, r + 1))) rr = r + 1;
+    const ch = tileAt(c, rr);
+    if (!climbable(ch)) continue;
+    let top = rr, bot = rr;
+    while (tileAt(c, top - 1) === ch) top--;
+    while (tileAt(c, bot + 1) === ch) bot++;
+    if (shelfTile(tileAt(c, top - 1))) top--;
+    return { c, ch, topY: top * TILE, botY: (bot + 1) * TILE };
+  }
+  return null;
+}
+const solidTile = ch => ch === '#' || ch === 'B' || ch === 'z' || ch === 'K';
+// 'u' is the cushion on the chair's seat: stood on like the seat it lies on.
+const shelfTile = ch => ch === '=' || ch === 'u';
+// THE CUSHION (Fahad, 2026-12-11): he sinks into it, and a held direction
+// goes nowhere. Two quick taps - two presses within TAP2 - wade him forward
+// WADE_SECS at WADE; two quick taps of jump jump as normal, one does not.
+const TAP2 = 0.35, WADE = 150, WADE_SECS = 0.2;
+// Standing in the cushion: feet on its top, not rising. (onGround alone
+// flickers every other frame standing still - see COYOTE.)
+function onCushion(o) {
+  const feet = o.y + o.h, r = Math.floor((feet + 1) / TILE);
+  return o.vy >= 0 && feet >= r * TILE - 2 && tileAt(Math.floor(cx(o) / TILE), r) === 'u';
+}
+// THE CABLE'S SWING (Fahad, 2026-12-11): climbing it sets it swaying, more the
+// lower down it he is, and it settles once he is off. Drawn only: the climb
+// itself is the same as any other.
+const cable = { amp: 0, phase: 0, c: -1, top: 0, bot: 0 };
 // Shelves are thin: you stand on them but bullets and sight lines pass through.
 const blocksShot = (x, y) => solidTile(tileAt(Math.floor(x / TILE), Math.floor(y / TILE)));
 
@@ -58,10 +156,11 @@ const blocksShot = (x, y) => solidTile(tileAt(Math.floor(x / TILE), Math.floor(y
 // the splash screen is still the moment sound is switched on.
 
 // ---------------------------------------------------------------- input ----
-const keys = { left: false, right: false, jump: false, fire: false };
+const keys = { left: false, right: false, jump: false, fire: false, down: false };
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
                  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump',
-                 KeyJ: 'fire', KeyZ: 'fire', ShiftLeft: 'fire' };
+                 KeyJ: 'fire', KeyZ: 'fire', ShiftLeft: 'fire',
+                 ArrowDown: 'down', KeyS: 'down' };              // slide down a climb faster
 addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k) { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup',   e => { const k = KEYMAP[e.code]; if (k) { keys[k] = false; e.preventDefault(); } });
 
@@ -77,7 +176,7 @@ document.querySelectorAll('.pad').forEach(btn => {
 // `shake` used to live here as a bare countdown and draw() turned it into a
 // 4px jitter. It is Fx's now, with an amplitude, because a kill and a face
 // full of tin have to feel different and a flag can only ever say yes.
-let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, spawn, state, grace, trouble, hint;
+let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, spawn, state, grace, trouble, hint, rollers = [];
 
 // A short line across the top of the screen, used sparingly.
 function say(text) { hint = { text, until: stats.time + 4.5 }; }
@@ -358,11 +457,11 @@ const sealed = e => e.kind === 's' && (e.state === 'hide' || e.state === 'judder
 const room = (e, dir) => (dir > 0 ? e.max - e.x : e.x - e.min);
 
 function parseLevel() {
-  enemies = []; pickups = []; rescues = [];
+  enemies = []; pickups = []; rescues = []; rollers = [];
   let start = { x: 60, y: 200 }, goal = null;
   const checks = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = LEVEL.map[r][c], x = c * TILE, y = r * TILE;
+  for (let r = -UPPER; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const ch = tileAt(c, r), x = c * TILE, y = r * TILE;
     // Trigger boxes are deliberately tall. A player who hops past the exit or
     // the checkpoint must still set them off - a floor-height box is missed by
     // anyone in the air, which strands them past the exit with no way back.
@@ -372,8 +471,14 @@ function parseLevel() {
     // first frame, it shoved him 20px back sideways instead.
     if (ch === 'P') start = { x: x + 2, y: y + TILE - Soldier.box.h };
     else if (ch === 'G') goal = { x: x - 6, y: y - TILE * 3, w: TILE * 2 + 12, h: TILE * 4 };
-    else if (ch === 'C') checks.push({ x: x - TILE / 2, y: y - TILE * 3, w: TILE * 2, h: TILE * 4, flagX: x });
+    // standY: the surface under the flag. A flag on the desk top brings you
+    // back on the desk top, not on the floor below it (stage R3a).
+    // Its trigger reaches to the top of the world: a running drop off the
+    // desk passes high over the flag below it, and was never touched.
+    else if (ch === 'C') checks.push({ x: x - TILE / 2, y: WORLD_TOP, w: TILE * 2, h: y + TILE - WORLD_TOP, flagX: x, standY: y + TILE });
     else if (ch === 'k') pickups.push({ x: x + 4, y: y + 4, w: 12, h: 14, taken: false });
+    // A loose colour pencil lying across the floor, seen end on: 16 px across.
+    else if (ch === 'o') rollers.push({ x0: x + 2, y0: y + TILE - 14, x: x + 2, y: y + TILE - 14, w: 16, h: 14, vx: 0, ph: 0, dir: 1, spin: 0, hue: rollers.length });
     else if (ch === 'R') rescues.push({
       x: x + 2, y: y - 2, w: Rescue.box.w, h: Rescue.box.h, freed: false,
       anim: new Pose.Anim(Rescue.sheet, Rescue.clips, 'slump'),
@@ -449,12 +554,14 @@ function reset() {
   // The art owns the character's size: soldier.js is where he is drawn and
   // where his dimensions are decided, and the physics asks it rather than
   // keeping a second copy that can drift out of step with the drawing.
-  player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1,
+  player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1, rideT: 0, rollHeld: false, thrown: false, throwVx: 0,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, stagger: 0, coyote: 0, jumpBuf: 0,
              spring: SPRING, rewind: 0, dry: false, dryFor: 0, glint: 0,
-             lastGroundX: null, bestX: L.start.x, stuck: 0 };
+             lastGroundX: null, bestX: L.start.x, stuck: 0,
+             rightWas: false, leftWas: false, tapDir: 0, tapAgo: 9, jumpAgo: 9, wade: 0, wadeDir: 0, strain: 0 };
+  Object.assign(cable, { amp: 0, phase: 0, c: -1 });
   bullets = []; ebullets = []; corpses = [];
-  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0 };
+  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0, y: 0, ty: 0 };
   Fx.clear();
   // Debris lands on floorboards and on shelves. Injected rather than
   // imported: fx.js has no idea this game has tiles.
@@ -492,10 +599,15 @@ function clearShot(ax, ay, bx, by) {
 // The toy the gun would point at, or null. Split out of aimAt so that the
 // challenge bots in test-challenge.js stop for exactly the toys the gun can
 // hit, rather than for a second opinion about which ones those are.
+// On screen, in both axes - the screen as the camera holds it this frame.
+const onScreen = (o, m = 0) => o.x + o.w >= cam.x - m && o.x <= cam.x + W + m && o.y + o.h >= cam.y - m && o.y <= cam.y + H + m;
 function aimTarget() {
   let best = null, bestD = 1e9;
   for (const e of enemies) {
     if (!e.alive || sealed(e)) continue;
+    // Only at a toy on screen (stage R3a): from a climb or the desk top the
+    // gun could otherwise lock onto a toy below the bottom of the frame.
+    if (!onScreen(e)) continue;
     const dx = cx(e) - cx(player), dy = cy(e) - cy(player), d = Math.hypot(dx, dy);
     if (d > AIM_RANGE) continue;
     if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;
@@ -564,6 +676,7 @@ function unwind(amount, fromX = null) {
   // The spread gun lasts until you are hit (stage B, decision 6), not ten
   // seconds - so keeping the rescue toy's reward is a skill, not a timer.
   player.spread = 0;
+  player.climb = false;                 // a hit on a climb makes him let go
   if (settings.stagger) player.stagger = STAGGER_SECS;
   const knock = fromX === null ? 0 : (cx(player) < fromX ? -1 : 1);
   Fx.shake(4, 0.2, knock, 0.35);
@@ -638,11 +751,14 @@ function ledgeAfter(x) {
 // the spread gun you earned stays yours. Dying undoes nothing either way.
 function respawn() {
   const c = spawn.at >= 0 ? spawn.checks[spawn.at] : null;
-  const s = c ? { x: c.flagX + 2, y: GROUND_ROW * TILE - player.h } : spawn.start;
+  const s = c ? { x: c.flagX + 2, y: c.standY - player.h } : spawn.start;
   // At the wind you had when you touched that checkpoint, not at 100. A
   // collapse used to be a full refill, so falling in was a heal and a
   // checkpoint was a refill station. It costs now.
-  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: spawn.wind, invuln: 1.2, down: 0, stagger: 0,
+  // The pencils go back where they lay, or a collapse past the spill would
+  // leave you no way over it but through it.
+  for (const r of rollers) Object.assign(r, { x: r.x0, y: r.y0, vx: 0, ph: 0, spin: 0 });
+  Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: spawn.wind, invuln: 1.2, down: 0, stagger: 0, onRoller: null, thrown: false, rollHeld: false, rideT: 0, wade: 0, strain: 0, tapAgo: 9, jumpAgo: 9,
                          spring: SPRING, rewind: 0, dry: false, dryFor: 0 });
   ebullets.length = 0;
   grace = GRACE;
@@ -670,15 +786,95 @@ function update(dt) {
     player.vx = dir * RUN;
     if (dir) player.facing = dir;
 
+    // CLIMBING (stage R3a, decision 6). A FRESH press of jump grabs the
+    // climbable his body is on - a held one would grab a desk leg in the
+    // middle of a jump over a tack beside it. Holding jump climbs; letting go
+    // slides him slowly down (down slides faster on a keyboard); left or
+    // right steps off. At the top he steps out onto what it holds up. He
+    // cannot fire while he climbs: climbing is a pause between fights.
+    const fresh = keys.jump && !player.jumpWas;
+    player.jumpWas = keys.jump;
+    const run = climbAt(player);
+    if (!player.climb && ctl && fresh && run) {
+      player.climb = true; player.jumpBuf = 0; player.vx = 0;
+      player.x = run.c * TILE + TILE / 2 - player.w / 2;
+    }
+    // Slid down onto the ground at its foot, he is standing, not climbing.
+    if (player.climb && player.onGround && !(ctl && keys.jump)) player.climb = false;
+    if (player.climb) {
+      if (!run || dir) player.climb = false;
+      else {
+        player.vx = 0;
+        player.vy = ctl && keys.jump ? -CLIMB_UP : (keys.down ? CLIMB_FAST : CLIMB_SLIDE);
+        // This frame's move, not last frame's position: on the chair's leg
+        // the next run starts right above the rung, and a frame late he is
+        // already on it and climbs straight past.
+        if (player.vy < 0 && player.y + player.h + player.vy * dt <= run.topY + 1) {
+          player.climb = false; player.y = run.topY - player.h; player.vy = -60;
+          // ...ON what it holds up. The chair's back leg and the cable run up
+          // BESIDE the seat and the desk, not under them: centred on the
+          // column he stood on air and fell back down the whole climb
+          // (independent review, 2026-12-11). Step him out onto the side
+          // that is there to stand on.
+          const fr = Math.floor(run.topY / TILE), standOn = ch => solidTile(ch) || shelfTile(ch);
+          if (!standOn(tileAt(run.c, fr))) {
+            if (standOn(tileAt(run.c + 1, fr))) { player.x = (run.c + 1) * TILE + 1; player.facing = 1; }
+            else if (standOn(tileAt(run.c - 1, fr))) { player.x = run.c * TILE - player.w - 1; player.facing = -1; }
+          }
+          // ...and comes out STANDING: the jump he climbed with is spent, so
+          // holding it does not hop him on the spot (the rung, the seat).
+          player.climbHeld = true;
+        }
+      }
+    }
+
+    // THE CUSHION. A tap is a fresh press; two of one direction inside TAP2
+    // wade him forward; two of jump let the jump below happen.
+    const sunk = !player.climb && !player.onRoller && onCushion(player);
+    const tapR = ctl && keys.right && !player.rightWas, tapL = ctl && keys.left && !player.leftWas;
+    player.rightWas = keys.right; player.leftWas = keys.left;
+    player.tapAgo += dt; player.jumpAgo += dt;
+    if (tapR || tapL) {
+      const d = tapR ? 1 : -1;
+      if (sunk && player.tapDir === d && player.tapAgo < TAP2) { player.wade = WADE_SECS; player.wadeDir = d; player.tapAgo = 9; }
+      else { player.tapDir = d; player.tapAgo = 0; }
+    }
+    let softJump = !sunk;
+    if (ctl && fresh) {
+      if (sunk && player.jumpAgo < TAP2) { softJump = true; player.jumpAgo = 9; }
+      else player.jumpAgo = 0;
+    }
+    if (player.wade > 0) { player.wade -= dt; if (sunk) player.vx = player.wadeDir * WADE; }
+    else if (sunk) player.vx = 0;
+    player.strain = sunk && (dir || player.wade > 0) ? 0.15 : Math.max(0, player.strain - dt);
+    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; say('SOFT!  TAP  ▶ ▶  QUICKLY'); }
+
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
-    player.jumpBuf = ctl && keys.jump ? 0.12 : Math.max(0, player.jumpBuf - dt);
-    if (player.jumpBuf > 0 && player.coyote > 0) {
+    if (!keys.jump) player.climbHeld = player.rollHeld = false;
+    // A jump held, or pressed in the air, does not carry through the cushion
+    // or a pencil: holding jump and right crossed both without ever meeting
+    // them (independent review, 2026-12-11). Sunk, only the two quick presses
+    // jump; on a pencil, only a fresh press.
+    player.jumpBuf = ctl && keys.jump && !player.climb && !player.climbHeld && !player.rollHeld && (!sunk || softJump) ? 0.12
+                   : sunk || player.rollHeld ? 0 : Math.max(0, player.jumpBuf - dt);
+    if (!player.climb && player.jumpBuf > 0 && player.coyote > 0) {
       player.vy = -JUMP; player.onGround = false; player.coyote = 0; player.jumpBuf = 0; Sfx.jump();
     }
-    if (!keys.jump && player.vy < -140) player.vy = -140;
+    // (Not off the springboard: that throw is the ruler's, not his jump.)
+    if (!player.climb && !player.sprung && !keys.jump && player.vy < -140) player.vy = -140;
+    // ON A PENCIL he balances rather than walks: it rocks him, and a jump is
+    // the way off. Told once, after he has been on one ROCK_TELL seconds - not
+    // on a touch he is already leaving.
+    if (player.onRoller && !player.climb) {
+      player.vx = 0; player.rideT += dt;
+      if (player.rideT > ROCK_TELL && !trouble.toldRock) { trouble.toldRock = true; say('IT ROLLS!  JUMP  ▲  OFF'); }
+    } else player.rideT = 0;
+    // THROWN BY THE RULER he goes where it throws him, to just past the pins
+    // (rulerLanding), whatever he presses on the way.
+    if (player.thrown) { player.vx = player.throwVx; player.facing = 1; }
 
     player.cool -= dt;
-    firing = ctl && keys.fire && player.cool <= 0 && player.spring > 0;
+    firing = ctl && keys.fire && player.cool <= 0 && player.spring > 0 && !player.climb;
     // Grace ends on the first shot. It exists so a new player can find the
     // buttons before anything shoots, and a player who is firing has.
     if (firing) grace = 0;
@@ -700,9 +896,63 @@ function update(dt) {
     if (player.invuln > 0) player.invuln -= dt;
   }
 
-  player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
+  if (!player.climb) player.vy = Math.min(player.vy + GRAV * dt, TERMINAL_VY);
   const wasAir = !player.onGround;
+  // The pencils rock first, and carry whoever is on one: to and fro about
+  // where it lay, starting the way he came; left alone, home and still.
+  for (const r of rollers) {
+    const x0 = r.x;
+    if (player.onRoller === r) {
+      if (!r.ridden) {                                   // just landed: rock on from where it is
+        r.ridden = true; r.dir = player.facing || 1;
+        r.ph = Math.asin(Math.max(-1, Math.min(1, (r.x - r.x0) / (ROCK_RANGE * r.dir))));
+      }
+      r.ph += dt * 2 * Math.PI / ROCK_SECS;
+      r.x = r.x0 + r.dir * ROCK_RANGE * Math.sin(r.ph);
+    } else {
+      r.ridden = false;
+      const d = r.x0 - r.x, step = ROCK_HOME * dt;
+      r.x = Math.abs(d) <= step ? r.x0 : r.x + Math.sign(d) * step;
+    }
+    r.vx = (r.x - x0) / dt;
+    r.spin += (r.x - x0) / 7;                            // it rolls: radius 7
+    if (player.onRoller === r) player.x += r.x - x0;
+  }
   moveBody(player, dt);
+  // Standing on a pencil - or stepping up onto one, a 14 px step - and the
+  // RULER: landing on its free end throws him SPRING_K times a jump.
+  const wasOnRoller = player.onRoller;
+  player.onRoller = null;
+  if (player.onGround) player.thrown = false;
+  if (!player.climb && player.vy >= 0 && player.down <= 0) {
+    const feet = player.y + player.h;
+    for (const r of rollers) {
+      const over = player.x + player.w > r.x + 3 && player.x < r.x + r.w - 3;
+      if (over && feet >= r.y - 1 && feet <= r.y + r.h + 1) {
+        if (!wasOnRoller) { player.rollHeld = true; player.jumpBuf = 0; }   // he has to let go and press again
+        player.y = r.y - player.h; player.vy = 0; player.onGround = true; player.onRoller = r; break;
+      }
+    }
+    // Only going right (review, 2026-12-11): walking back across it, he is
+    // not thrown off the desk the way he came.
+    const zc = Math.floor(cx(player) / TILE), zr = Math.floor((feet + 1) / TILE);
+    if (player.onGround && !player.onRoller && player.facing > 0 && tileAt(zc, zr) === 'z') {
+      player.vy = -JUMP * SPRING_K; player.onGround = false; player.coyote = 0; player.sprung = true; Sfx.jump();
+      player.thrown = true;
+      player.throwVx = Math.max(0, (rulerLanding(zc, zr) - cx(player)) / (2 * JUMP * SPRING_K / GRAV));
+      rulerTwang = 0.45;
+    }
+  }
+  if (player.vy >= 0) player.sprung = false;
+  rulerTwang = Math.max(0, rulerTwang - dt);
+  {
+    const run = player.climb ? climbAt(player) : null;
+    if (run && run.ch === 'L') {
+      Object.assign(cable, { c: run.c, top: run.topY, bot: run.botY });
+      cable.amp = Math.min(1, cable.amp + dt * 1.5);
+    } else cable.amp = Math.max(0, cable.amp - dt * 0.6);
+    cable.phase += dt * Math.PI * 2 / 1.5;
+  }
   // The shot leaves AFTER the move, from where the gun will actually be
   // drawn. It used to leave before, so the flash was placed at the pre-move
   // x while draw() blitted the rifle at the post-move one - one frame of
@@ -744,18 +994,20 @@ function update(dt) {
   // This is the catch-all: if they stop making progress, say the thing again.
   if (player.down <= 0) {
     if (player.x > player.bestX + 4) { player.bestX = player.x; player.stuck = 0; }
-    // On the ground OR within coyote time of it. Standing still, onGround
-    // flickers off every other frame, so counting onGround alone ran this
-    // timer at half speed and the "ten second" reminder came after twenty.
-    // The old wall check in test-game.js only passed because a mouse kept
-    // running into him there until he collapsed; stage A's wider sight
-    // changed who reached that wall, and the check went red on the real bug.
+    // (It once counted only time on the ground, and since onGround flickers
+    // off every other frame while standing, the "ten second" reminder came
+    // after twenty. It now counts all time without progress - below.)
     // Not at a guarded toy box: standing there is waiting for the guards,
     // and "hold jump" was the wrong thing to say (review 2, finding 2).
     else if (spawn.goal && hit(player, spawn.goal) && guarded()) player.stuck = 0;
-    else if (player.onGround || player.coyote > 0) player.stuck += dt;
+    // Any time without progress, in the air or not, except on a climb: a
+    // player hopping on the spot at the foot of the desk, holding jump and
+    // never pressing it fresh, is as stuck as one standing (stage R3a).
+    else if (!player.climb) player.stuck += dt;
     if (player.stuck > STUCK_SECS) {
-      say('HOLD  ▲  TO JUMP');
+      // At the foot of a climb the advice is different: a climb starts on a
+      // fresh PRESS of jump (decision 6), and holding it down never will.
+      say(onCushion(player) ? 'SOFT!  TAP  ▶ ▶  QUICKLY' : player.onRoller ? 'IT ROLLS!  JUMP  ▲  OFF' : climbAt(player) ? 'PRESS  ▲  TO CLIMB' : 'HOLD  ▲  TO JUMP');
       player.stuck = 0;
     }
   }
@@ -807,8 +1059,8 @@ function update(dt) {
     trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   }
 
-  // tacks
-  if (player.down <= 0) {
+  // tacks, and the thumb pins on the desk
+  if (player.down <= 0 && !player.onRoller) {
     const c = Math.floor(cx(player) / TILE), r = Math.floor((player.y + player.h - 3) / TILE);
     if (tileAt(c, r) === '^') unwind(25);
   }
@@ -843,7 +1095,9 @@ function update(dt) {
     if (!e.alive) continue;
     // Toys wake only when they are on screen, so nothing is already running at
     // you when you arrive, and nothing is fighting you out of sight.
-    if (e.x + e.w < cam.x - 40 || e.x > cam.x + W + 40) {
+    // ...in BOTH axes (stage R3a): the camera now goes up a desk, and toys on
+    // the floor 556 px below must sleep, not patrol and wind unseen.
+    if (!onScreen(e, 40)) {
       // Culled, not paused. A jack frozen mid-pop would still be standing up
       // when you came back, spending the surprise it exists for.
       if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
@@ -902,7 +1156,7 @@ function update(dt) {
         // same tail as `over()` on the way up and the same tail that made
         // the soldier's wind-up 22 ticks behind a 21-tick drawing.
         e.cool = down(e.cool, dt);
-        if (e.cool <= 0 && sees) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
+        if (e.cool <= 0 && sees && onScreen(e)) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
         if (e.t > 2.4) { e.state = 'drop'; e.t = 0; }
       } else if (e.state === 'drop') {
         if (over(e.t, DROP)) { e.state = 'hide'; e.t = 0; }
@@ -1003,7 +1257,7 @@ function update(dt) {
           // 281-301px, on shots nobody could see leave. If the wind runs
           // out with him outside the picture, the spring pays out with no
           // shot: he wound, and you had gone.
-          if (e.x + e.w >= cam.x && e.x <= cam.x + W) fireAt(e, aim.dx, aim.dy, RUSTY_SHOT);
+          if (onScreen(e)) fireAt(e, aim.dx, aim.dy, RUSTY_SHOT);
           e.aim = null;
           e.cool = 1.5 + Math.random() * 0.7;
           e.fired = 0.25;
@@ -1229,6 +1483,21 @@ function update(dt) {
   const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
   cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
   cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W * CAM_ANCHOR()));
+  // UP AND DOWN (stage R3a). His feet are kept between a line 120 px from
+  // the top of the screen and the floor line, 300: on the floor, the camera
+  // never moves in y, exactly as before. Up the desk it rises with him.
+  // FALLING FAST, it drops ahead of him and holds him 60 px from the top of
+  // the screen, unsmoothed, so the most of what is below him - where he will
+  // land - is on screen as soon as it can be. Trailing a 556 px drop at the
+  // easing rate, the floor came into view as he reached it.
+  const feet = player.y + player.h, falling = player.vy > 300 && !player.climb && !player.onGround;
+  if (feet < cam.ty + 120) cam.ty = feet - 120;
+  if (feet > cam.ty + 300) cam.ty = feet - 300;
+  if (falling) cam.ty = Math.max(cam.ty, feet - 60);
+  cam.ty = Math.max(WORLD_TOP, Math.min(0, cam.ty));
+  if (falling) cam.y = cam.ty;
+  else cam.y += (cam.ty - cam.y) * Math.min(1, 10 * dt);
+  if (Math.abs(cam.ty - cam.y) < 0.5) cam.y = cam.ty;
 }
 
 // How a toy comes apart. Phase 2's headline: the single biggest missing
@@ -1421,11 +1690,16 @@ function draw() {
   const k = Fx.offset(), sx = k.x, sy = k.y;
   drawRoom(sy);
   ctx.save();
-  ctx.translate(-Math.round(cam.x) + sx, sy);
+  ctx.translate(-Math.round(cam.x) + sx, -Math.round(cam.y) + sy);
 
   drawLamplight();
+  drawChairFar();
   drawTiles();
+  drawBooks();
+  drawRuler();
+  drawCables();
   for (const p of pickups) if (!p.taken) drawKey(p);
+  for (const r of rollers) drawPencil(r);
   for (const t of rescues) drawRescue(t);
   if (spawn.goal) drawToyBox(spawn.goal);
   spawn.checks.forEach((c, i) => drawFlag(c, i <= spawn.at));
@@ -1451,7 +1725,16 @@ function draw() {
     ctx.fillRect(bx - 2, by - 1, 5, 3); ctx.fillRect(bx - 1, by - 2, 3, 5);
   }
 
-  drawPlayer();
+  {
+    const sx = player.climb && cable.c >= 0 && climbAt(player) && climbAt(player).ch === 'L' ? cableSway(player.y + player.h / 2) : 0;
+    ctx.save(); ctx.translate(Math.round(sx), 0); drawPlayer(); ctx.restore();
+  }
+  // Sunk in the cushion: its near edge in front of his boots.
+  if (onCushion(player) && player.down <= 0) {
+    const fy = Math.round(player.y + player.h);
+    ctx.fillStyle = '#a8545e'; ctx.fillRect(Math.round(player.x) - 3, fy - 4, player.w + 6, 4);
+    ctx.fillStyle = '#c86f73'; ctx.fillRect(Math.round(player.x) - 3, fy - 4, player.w + 6, 1);
+  }
   // Last, so a muzzle flash is in front of the rifle that made it and a
   // spark is in front of the toy it came off.
   Fx.draw(ctx);
@@ -1470,30 +1753,51 @@ let wallGrad = null, lampGrad = null;
 // the skirting and the floor: three pixels, nine at 3x, on every landing.
 // Round 3's shake oscillated and the gap flickered shut on half the frames;
 // a monotonic one held it open, which is how this surfaced.
+// THE ROOM (ROOM-PLAN.md, stages R1 and R1b) is baked once by room.js into
+// three layers the length of the level, and a frame is one drawImage of each.
+// The wall's paint holds still through a shake, as the old wallpaper did;
+// its skirting board, the furniture and the things on the floor stand on the
+// floor and travel with it.
+let roomLayers = null;
+function roomSlice(layer, f) {
+  // Whole pixels, and never past either end of the layer.
+  return Math.max(0, Math.min(layer.width - W, Math.round(cam.x * f)));
+}
 function drawRoom(sy = 0) {
-  if (!wallGrad) {
-    wallGrad = ctx.createLinearGradient(0, 0, 0, H);
-    wallGrad.addColorStop(0, '#2d3550'); wallGrad.addColorStop(1, '#4a4360');
+  if (!roomLayers) {
+    // The desk greybox (stage R3a) is a big thing on screen that is not part
+    // of the baked room: its extent goes in with the room's landmarks, so the
+    // coverage check counts it.
+    let a = COLS, b = -1;
+    for (let r = -UPPER; r < 0; r++) for (let c = 0; c < COLS; c++) if (tileAt(c, r) !== '.') { a = Math.min(a, c); b = Math.max(b, c); }
+    const play = b >= a ? [{ x0: a * TILE, x1: (b + 1) * TILE, what: 'the desk (greybox)' }] : [];
+    roomLayers = Room.build({ W, H, worldW: WORLD_W, floorY: GROUND_ROW * TILE, TILE, play });
   }
-  ctx.fillStyle = wallGrad; ctx.fillRect(0, 0, W, H);
-
-  ctx.save();
-  ctx.globalAlpha = 0.10; ctx.fillStyle = '#ffffff';
-  const off = -(cam.x * 0.25) % 64;
-  for (let x = off - 64; x < W + 64; x += 64) ctx.fillRect(x, 0, 26, H);
-  ctx.restore();
-
-  // Skirting board, sitting on the floor line where a skirting board belongs.
-  // It scrolls with the room at the same rate as the wallpaper behind it.
-  ctx.fillStyle = '#5b5270';
-  ctx.fillRect(0, GROUND_ROW * TILE - 13 + sy, W, 13 + Math.max(0, -sy));
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, GROUND_ROW * TILE - 13 + sy, W, 2);
+  const room = roomLayers;
+  // Up the desk the room's layers slide down the screen, each by its own
+  // parallax; above them is the same evening paint, plain, as decision 9
+  // asks of the wall above the desk.
+  if (cam.y < 0) { ctx.fillStyle = '#2d3550'; ctx.fillRect(0, 0, W, H); }
+  room.layers.forEach((L, i) => {
+    const x = roomSlice(L.canvas, L.f), dy = Math.round(-cam.y * L.f);
+    ctx.drawImage(L.canvas, x, 0, W, H, 0, dy + (i === 0 ? 0 : sy), W, H);
+    if (i === 0 && sy) {
+      const st = room.skirtTop, sh = GROUND_ROW * TILE - st;
+      ctx.drawImage(L.canvas, x, st, W, sh, 0, dy + st + sy, W, sh);
+    }
+  });
 }
 
 // The lamp hangs over one end of the room, so its pool of light has to stay
-// put in the world rather than following the camera about.
+// put in the world rather than following the camera about. The open door at
+// the start lets the hall's light in across the boards (stage R1).
+let doorGrad = null;
 function drawLamplight() {
+  if (!doorGrad) {
+    doorGrad = ctx.createRadialGradient(0, GROUND_ROW * TILE, 10, 0, GROUND_ROW * TILE, 260);
+    doorGrad.addColorStop(0, 'rgba(255,207,138,0.22)'); doorGrad.addColorStop(1, 'rgba(255,207,138,0)');
+  }
+  if (cam.x < 300) { ctx.fillStyle = doorGrad; ctx.fillRect(0, 0, 300, H); }
   const LAMP_X = 34 * TILE;
   if (!lampGrad) {
     lampGrad = ctx.createRadialGradient(0, 40, 10, 0, 40, 320);
@@ -1506,10 +1810,169 @@ function drawLamplight() {
   ctx.restore();
 }
 
+// How far the cable is swung out at height y: nothing at its top, where it
+// hangs from the desk, most at its bottom end.
+function cableSway(y) {
+  if (cable.c < 0 || cable.amp <= 0) return 0;
+  const k = Math.max(0, Math.min(1, (y - cable.top) / Math.max(1, cable.bot - cable.top)));
+  return Math.sin(cable.phase) * 5 * cable.amp * k;
+}
+// THE CHAIR'S FAR SIDE (Fahad, 2026-12-11: "more depth to the chair"): its
+// other two legs and the far edge of its seat, drawn behind the play, up and
+// along a little and darker, so the chair is a thing with sides and not a
+// cut-out. Found from the seat: the shelf row that holds the cushion.
+function drawChairFar() {
+  for (let r = -UPPER; r < 0; r++) {
+    let a = -1, b = -1;
+    for (let c = 0; c < COLS; c++) if (tileAt(c, r) === 'u') { if (a < 0) a = c; b = c; }
+    if (a < 0) continue;
+    while (shelfTile(tileAt(a - 1, r))) a--;
+    while (shelfTile(tileAt(b + 1, r))) b++;
+    const seatY = r * TILE, floorY = GROUND_ROW * TILE, dx = 7, dy = -6;
+    const x0 = (a - 1) * TILE, x1 = b * TILE;
+    if (x1 + TILE < cam.x - 20 || x0 > cam.x + W + 20) return;
+    ctx.fillStyle = '#3e3024';
+    ctx.fillRect(x0 + 9 + dx, seatY + dy, 4, floorY - seatY);         // far back leg
+    ctx.fillRect(x1 + 9 + dx, seatY + dy, 4, floorY - seatY);         // far front leg
+    ctx.fillRect(x0 + 9 + dx, seatY + dy, x1 - x0 + 4, 4);            // far edge of the seat
+    ctx.fillStyle = '#4c3b2c';
+    ctx.fillRect(x1 + 7, seatY + 5, 6, floorY - seatY - 5);           // near front leg, behind the rung
+    // the far stretcher, at the near one's height
+    for (let rr = r + 1; rr < GROUND_ROW; rr++) if (shelfTile(tileAt(a, rr))) { ctx.fillStyle = '#3e3024'; ctx.fillRect(x0 + 9 + dx, rr * TILE + dy, x1 - x0 + 4, 3); break; }
+    return;
+  }
+}
+// THE BOOK PILES (Fahad, 2026-12-11: "they look like stairs"). Each run of
+// 'K' along a row is one book lying flat, drawn a few pixels off its tiles at
+// either end - by a hash of where it is, so it is the same every frame - so
+// no edge lines up with the book above. Its top is exactly the tile's top,
+// where he stands. Some rows are two thinner books. A book shows its spine
+// or its pages to the front, and its top and right side go back into the
+// room, as the chair's far legs do.
+const BOOK_COVERS = ['#7a3b34', '#3f5a4a', '#5b4a7a', '#8a6a3a', '#45506e', '#6b3a52'];
+const bookHash = (a, b) => (Math.imul(a + 7, 73856093) ^ Math.imul(b + 99, 19349663)) >>> 0;
+function drawBooks() {
+  const c0 = Math.max(0, Math.floor(cam.x / TILE) - 2), c1 = Math.min(COLS - 1, c0 + Math.ceil(W / TILE) + 4);
+  for (let r = -UPPER; r < ROWS; r++) for (let c = c0; c <= c1; c++) {
+    if (tileAt(c, r) !== 'K' || tileAt(c - 1, r) === 'K') continue;
+    let b = c; while (tileAt(b + 1, r) === 'K') b++;
+    const h = bookHash(c, r), y = r * TILE;
+    const x0 = c * TILE + (h % 7) - 3, x1 = (b + 1) * TILE + ((h >> 3) % 7) - 3;
+    const open = tileAt(c, r - 1) !== 'K' || tileAt(b, r - 1) !== 'K';
+    // two thin books, or one thick
+    const parts = (h >> 6) % 3 === 0 ? [[0, 9, h >> 9], [9, 11, h >> 13]] : [[0, 20, h >> 9]];
+    parts.forEach(([dy, th, hh], i) => {
+      const sx = i ? ((hh % 5) - 2) : 0;                  // the lower thin book sits a little off the upper
+      const a = x0 + sx, w = x1 - x0 - (i ? (hh % 3) : 0);
+      const cover = BOOK_COVERS[hh % BOOK_COVERS.length];
+      const yy = y + dy;
+      if ((hh >> 4) % 2) {
+        // the spine: cloth, a band near each end, a title label
+        ctx.fillStyle = cover; ctx.fillRect(a, yy, w, th);
+        ctx.fillStyle = 'rgba(255,235,200,0.18)'; ctx.fillRect(a, yy, w, 1);
+        ctx.fillStyle = '#c9a65a'; ctx.fillRect(a + 4, yy + 2, 1, th - 4); ctx.fillRect(a + w - 5, yy + 2, 1, th - 4);
+        if (th > 10) { ctx.fillStyle = '#e8dcc0'; ctx.fillRect(a + Math.floor(w / 2) - 6, yy + Math.floor(th / 2) - 2, 12, 4); }
+      } else {
+        // the pages: a cover above and below, the paper between
+        ctx.fillStyle = cover; ctx.fillRect(a, yy, w, th);
+        ctx.fillStyle = '#e9dfc6'; ctx.fillRect(a + 1, yy + 2, w - 3, th - 4);
+        ctx.fillStyle = '#c9bea4'; for (let k = yy + 4; k < yy + th - 3; k += 2) ctx.fillRect(a + 1, k, w - 3, 1);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(a, yy + th - 1, w, 1);
+      // the right side going back, darker
+      ctx.fillStyle = cover; for (let k = 1; k <= 3; k++) ctx.fillRect(a + w - 1 + k, yy - k, 1, th);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 1; k <= 3; k++) ctx.fillRect(a + w - 1 + k, yy - k, 1, th);
+    });
+    if (open) {
+      // the top cover going back into the room, lit
+      const cover = BOOK_COVERS[(h >> 9) % BOOK_COVERS.length];
+      for (let k = 1; k <= 3; k++) {
+        ctx.fillStyle = cover; ctx.fillRect(x0 + k, y - k, x1 - x0, 1);
+        ctx.fillStyle = 'rgba(255,235,200,0.22)'; ctx.fillRect(x0 + k, y - k, x1 - x0, 1);
+      }
+    }
+  }
+}
+// THE RULER, its free end flush in the desk top: a pale strip with its
+// marks, its top going back into the room to the book that holds its other
+// end down. After it throws him it twangs: the free end shivers, for
+// rulerTwang seconds. Drawn only.
+function drawRuler() {
+  const c0 = Math.max(0, Math.floor(cam.x / TILE) - 2), c1 = Math.min(COLS - 1, c0 + Math.ceil(W / TILE) + 4);
+  for (let r = -UPPER; r < ROWS; r++) for (let c = c0; c <= c1; c++) {
+    if (tileAt(c, r) !== 'z' || tileAt(c - 1, r) === 'z') continue;
+    let b = c; while (tileAt(b + 1, r) === 'z') b++;
+    const x0 = c * TILE, x1 = (b + 1) * TILE, y = r * TILE;
+    // the book at the back, pinning its far end
+    ctx.fillStyle = '#4a3f66'; ctx.fillRect(x0 - 10, y - 15, 26, 9);
+    ctx.fillStyle = '#e9dfc6'; ctx.fillRect(x0 - 9, y - 13, 23, 5);
+    ctx.fillStyle = '#5b4a7a'; ctx.fillRect(x0 - 7, y - 17, 26, 3);
+    const wob = rulerTwang > 0 ? Math.round(Math.sin(rulerTwang * 60) * 2 * rulerTwang / 0.45) : 0;
+    for (let x = x0; x < x1; x++) {
+      const bend = Math.round(wob * (x - x0) / (x1 - x0));   // the free end moves most
+      // its top, going back
+      ctx.fillStyle = '#efe6c2'; for (let k = 1; k <= 5; k++) ctx.fillRect(x + k, y - k + bend, 1, 1);
+      // its front edge, 3 px of it
+      ctx.fillStyle = '#d9cfa4'; ctx.fillRect(x, y + bend, 1, 3);
+      ctx.fillStyle = '#a89c72'; ctx.fillRect(x, y + 3 + bend, 1, 1);
+      if ((x - x0) % 4 === 2) { ctx.fillStyle = '#7a6f4e'; ctx.fillRect(x + 1, y - 1 + bend, 1, (x - x0) % 8 === 2 ? 3 : 2); }
+    }
+  }
+}
+// THE PENCILS: colour pencils lying across the floor, seen end on. The near
+// end is painted - the colour, the wood, the lead - and the body goes back
+// into the room. The six-sided end, and the lit edges along it, turn as it rolls.
+const PENCIL_COLS = [['#a83a3a', '#d06a5e'], ['#3b66b0', '#6f97d6'], ['#7b4aa0', '#a77cc6'], ['#2c8a7e', '#5cb5a8']];
+function drawPencil(r) {
+  const [body, lit] = PENCIL_COLS[r.hue % PENCIL_COLS.length];
+  const cx0 = Math.round(r.x) + 8, cy0 = Math.round(r.y) + 7;
+  const hex = (x, y, rad, col) => {
+    ctx.fillStyle = col; ctx.beginPath();
+    for (let k = 0; k < 6; k++) { const a = r.spin + k * Math.PI / 3; ctx.lineTo(Math.round(x + rad * Math.cos(a)), Math.round(y + rad * Math.sin(a))); }
+    ctx.closePath(); ctx.fill();
+  };
+  // Back along the body LEN steps, into the room. (Its sharpened point is at
+  // the far end, hidden behind the body from here.)
+  const LEN = 22, back = k => [cx0 + k, cy0 - Math.round(k * 0.75)];
+  for (let k = LEN; k >= 1; k--) { const [x, y] = back(k); hex(x, y, 8, body); }
+  // the edges that catch the light, turning with it
+  for (let k = 0; k < 6; k++) {
+    const a = r.spin + k * Math.PI / 3, ey = Math.sin(a);
+    if (ey > -0.2) continue;                            // the upper edges only
+    const ex = Math.round(cx0 + 8 * Math.cos(a)), ey0 = Math.round(cy0 + 8 * ey);
+    ctx.fillStyle = lit; for (let j = 1; j <= LEN; j++) ctx.fillRect(ex + j, ey0 - Math.round(j * 0.75), 1, 1);
+  }
+  // the painted end: colour, wood, lead
+  hex(cx0, cy0, 8, body);
+  hex(cx0, cy0, 6, '#d8b48a');
+  ctx.fillStyle = body; ctx.fillRect(cx0 - 2, cy0 - 2, 4, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(r.x) + 2, Math.round(r.y) + r.h, r.w - 4, 1);
+}
+function drawCables() {
+  const c0 = Math.floor(cam.x / TILE) - 1, c1 = c0 + Math.ceil(W / TILE) + 2;
+  for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) for (let r = -UPPER; r < ROWS; r++) {
+    if (tileAt(c, r) !== 'L' || tileAt(c, r - 1) === 'L') continue;
+    let b = r; while (tileAt(c, b + 1) === 'L') b++;
+    const top = r * TILE, bot = (b + 1) * TILE, x = c * TILE + 9;
+    const mine = cable.c === c;
+    // GREYBOX: a lamp's flex, a pale grey line two pixels wide - dark, it vanished
+    // into the wall behind it - with its plug at the end.
+    for (let y = top; y < bot; y += 2) {
+      const sx = mine ? Math.round(Math.sin(cable.phase) * 5 * cable.amp * (y - top) / (bot - top)) : 0;
+      ctx.fillStyle = '#9d9ba8'; ctx.fillRect(x + sx, y, 2, 2);
+      ctx.fillStyle = '#d2d0da'; ctx.fillRect(x + sx, y, 1, 2);
+    }
+    const ex = mine ? Math.round(Math.sin(cable.phase) * 5 * cable.amp) : 0;
+    ctx.fillStyle = '#e8e2d2'; ctx.fillRect(x + ex - 3, bot - 6, 8, 6);
+    ctx.fillStyle = '#b9b2a0'; ctx.fillRect(x + ex - 3, bot - 1, 8, 1);
+    ctx.fillStyle = '#c9a24a'; ctx.fillRect(x + ex - 2, bot, 1, 3); ctx.fillRect(x + ex + 3, bot, 1, 3);
+  }
+}
 function drawTiles() {
   const c0 = Math.floor(cam.x / TILE) - 1, c1 = c0 + Math.ceil(W / TILE) + 2;
-  for (let r = 0; r < ROWS; r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) {
-    const ch = LEVEL.map[r][c], x = c * TILE, y = r * TILE;
+  const r0 = Math.max(-UPPER, Math.floor(cam.y / TILE) - 1), r1 = Math.min(ROWS - 1, Math.floor((cam.y + H) / TILE) + 1);
+  for (let r = r0; r <= r1; r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) {
+    const ch = tileAt(c, r), x = c * TILE, y = r * TILE;
     if (ch === '#') {
       // alphabet blocks
       const top = tileAt(c, r - 1) !== '#';
@@ -1518,6 +1981,25 @@ function drawTiles() {
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + TILE - 3, TILE, 3);
       ctx.fillStyle = 'rgba(255,235,200,0.22)'; ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
       if (top) { ctx.fillStyle = 'rgba(255,240,215,0.5)'; ctx.fillRect(x + 6, y + 6, 8, 8); }
+    } else if (ch === 'H') {
+      // GREYBOX (stage R3a): something to climb, drawn as nothing more than
+      // a climbable bar until stage R3b gives it art.
+      ctx.fillStyle = '#9b8a62'; ctx.fillRect(x + 7, y, 6, TILE);
+      ctx.fillStyle = '#c2b07e'; ctx.fillRect(x + 7, y, 2, TILE);
+      ctx.fillStyle = '#6e6244'; ctx.fillRect(x + 7, y + TILE - 2, 6, 1);
+    } else if (ch === 'u') {
+      // GREYBOX: the cushion on the seat - the seat's plank, and a soft pad
+      // puffed up above it that he sinks into.
+      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x, y, TILE, 5);
+      ctx.fillStyle = '#a8545e'; ctx.fillRect(x, y - 5, TILE, 6);
+      ctx.fillStyle = '#c86f73'; ctx.fillRect(x, y - 5, TILE, 2);
+      if (tileAt(c - 1, r) !== 'u') { ctx.fillStyle = '#7d3c46'; ctx.fillRect(x, y - 4, 2, 5); }
+      if (tileAt(c + 1, r) !== 'u') { ctx.fillStyle = '#7d3c46'; ctx.fillRect(x + TILE - 2, y - 4, 2, 5); }
+      if (c % 3 === 1) { ctx.fillStyle = '#7d3c46'; ctx.fillRect(x + 9, y - 2, 2, 2); }   // a button
+    } else if (ch === 'z') {
+      // the desk under the ruler; the ruler itself is drawRuler()'s
+      ctx.fillStyle = '#8d5c38'; ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + TILE - 3, TILE, 3);
     } else if (ch === 'B') {
       // THE BOOKCASE: book spines, not floor (review 2, finding 5). Its rule
       // is "walk under, never jump", and drawn as studded floor it read as
@@ -1699,6 +2181,22 @@ function drawPlayer() {
   // the flicker that says you cannot be hit again yet
   if (p.invuln > 0 && p.down <= 0 && Math.floor(stats.time * 14) % 2) return;
   Soldier.sheet.blit(ctx, pose, p.facing, p.x, p.y, shove, 0);
+  // THE GRIMACE (Fahad, 2026-12-11): wading through the cushion he screws up
+  // his face - the eye squeezed to a slit, the brow knitted down towards the
+  // nose, teeth gritted where the mouth was. Painted over the face, off the
+  // pose's own eye mark, so it sits on his face in every drawing.
+  if (p.strain > 0) {
+    const e = Soldier.sheet.mark(pose, 'eye', p.facing);
+    if (e) {
+      const f = p.facing, ex = Math.round(p.x + e.x + shove), ey = Math.round(p.y + e.y);
+      ctx.fillStyle = '#dcbb95'; ctx.fillRect(ex - 1, ey - 1, 3, 1);           // clear the daylight row
+      ctx.fillStyle = '#1d1a2e';
+      ctx.fillRect(f > 0 ? ex - 1 : ex, ey, 2, 1);                               // the eye, a slit
+      ctx.fillRect(ex - f, ey - 2, 1, 1); ctx.fillRect(ex, ey - 1, 1, 1);        // the brow, knitted
+      ctx.fillStyle = '#fffaf2'; ctx.fillRect(ex - 1, ey + 3, 3, 1);             // gritted teeth
+      ctx.fillStyle = '#8e6f52'; ctx.fillRect(ex, ey + 3, 1, 1);
+    }
+  }
   // THE RATCHET YOU CAN SEE: one click of the spring coming back is a pale
   // brass glint on his key, read off the pose's own key mark so it sits on
   // the key in every drawing. A cross of five whole pixels - no rotation,
@@ -2174,7 +2672,7 @@ function drawToyBox(g) {
 
 // A tall pencil standing on the floor, with a flag of paper on it.
 function drawFlag(c, on) {
-  const x = c.flagX + 8, base = GROUND_ROW * TILE;
+  const x = c.flagX + 8, base = c.standY;
   ctx.fillStyle = '#9aa3b0'; ctx.fillRect(x, base - 54, 3, 54);
   ctx.fillStyle = on ? '#4cd38a' : '#6b7280';
   ctx.beginPath(); ctx.moveTo(x + 3, base - 54); ctx.lineTo(x + 20, base - 48); ctx.lineTo(x + 3, base - 42); ctx.closePath(); ctx.fill();
