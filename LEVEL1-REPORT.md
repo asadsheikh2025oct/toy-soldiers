@@ -39,7 +39,8 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
-| 7 | 354 / 354 | 0/6 clear, unchanged | unchanged | unchanged | 6/6, 58.6 s med (53.5–69.2), collapses 4 2 3 3 4 4; ranks D C C C D C (median 45.8) | 267 ×6, 285 ×3, 277 ×3, 268, 281, 283, 301, 302 | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | *(review pending)* | 0 of 2 | 19 |
+| 8 | 354 / 354 | unchanged from round 7 | unchanged | unchanged | unchanged from round 7 | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.30 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | *(review pending)* | 0 of 2 | 19 |
+| 7 | 354 / 354 | 0/6 clear, unchanged | unchanged | unchanged | 6/6, 58.6 s med (53.5–69.2), collapses 4 2 3 3 4 4; ranks D C C C D C (median 45.8) | 267 ×6, 285 ×3, 277 ×3, 268, 281, 283, 301, 302 | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | 1 should-fix, 6 nits: 1 + 5 fixed, 1 no action | 0 of 2 | 19 |
 | 6 | 350 / 350 | — (a review round; nothing built) | | | | | | | | | | 0 blockers, 4 should-fix, 10 nits | 0 of 2 | 16 |
 | 5 | 350 / 350 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 491 KB | 3 should-fix, 12 nits: 3 + 7 fixed, 2 to the parking lot, 3 to Fahad; the melody rewritten | 0 of 2 | 16 |
 | 4 | 342 / 342 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 481 KB | 2 should-fix, 7 nits: 2 + 5 fixed, 2 to Fahad or the parking lot | 0 of 2 | 12 |
@@ -543,12 +544,51 @@ committed alone as `l1-r6`.
   That's the bot's jump rule meeting the pin's new place, not a teaching
   change.
 
+### Round 8: round 7's review, and the parking lot (2026-12-14)
+
+**Round 7's review** (`REVIEW-L1-R7.md`; lens: new player) closed S2–S4,
+and S1 except one word. It found no blocker, one should-fix and six nits.
+The walker, sprayer and careful bot are identical to round 6, and the person
+bot's median is still a C.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| S | The climb hint says PRESS, but a tap only lifts him 13 px and he slides back: the climb needs jump held | should-fix | **Fixed.** "LET GO OF → · HOLD SPACE TO CLIMB", and the check requires HOLD. |
+| N1 | The rescue check can't tell "once" from every frame (it collected distinct texts) | nit | **Fixed.** It counts every `say()` as it is said. |
+| N2 | The pin's move put the first key just past it, and a full jump over the pin missed the key on 2 of 6 tries | nit | **Fixed.** The key moved from col 62 to 58, before the pin, where a run from the flag takes it. The bots are unchanged. |
+| N3 | The respawn check copies the respawn formula | nit | **Fixed.** It reads where `respawn()` puts him. |
+| N4 | "Touch it" reads as "tap" on a phone, and "it" is unclear with two yellow things on screen | nit | **Fixed.** "A TOY ON THE RULER HAS RUN DOWN · BUMP INTO IT". |
+| N5 | The card's time line names full marks (45 s), not where time starts to count | nit | **Fixed.** Over 90 s: "a run under 90s - time counts from there"; under it, the full-marks line. |
+| N6 | The rescue hint shows 3.5 s before the climb hint replaces it | nit | **No action**, as the review says. |
+
+**From the parking lot:**
+- **The playthrough bot is seeded.** `test-game.js`'s `playBot` replaces
+  the game's random numbers for its run, as the challenge bots do, so a
+  pass or a fail means the same thing every time. It had failed about one
+  full run in ten, three rounds running.
+- **"The level can be finished with no help at all"** now asks seeds 1, 2
+  and 3 to clear, not one unseeded run. They clear with 2, 2 and 3
+  collapses.
+
+**Proved:**
+- 354 of 354 checks.
+- **Three deliberate breaks**, each failing its own check:
+  - PRESS back in the climb hint;
+  - the rescue hint said every frame;
+  - `respawn()` putting him 50 px on.
+- **The bots** are identical to round 7.
+
+**Still in the parking lot:** the desk suite's one failure after the teach
+suite in the same page. Its cause is not found. One lead, not confirmed:
+the teach suite's synthetic key presses launch the game from the splash,
+which sets `started` for the rest of the page.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
 by priority.
 
-- **`test-game.js`'s no-help playthrough is unseeded** (`playBot` uses
+- ~~**`test-game.js`'s no-help playthrough is unseeded**~~ *Done in round 8: seeded, three seeds.* (`playBot` uses
   the game's own `Math.random`). It failed once in about eleven runs in
   round 1, so a pass or fail is partly luck. Seeding it, or running it over
   a few fixed seeds, would make the check mean the same thing every time.

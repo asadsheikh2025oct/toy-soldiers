@@ -36,7 +36,7 @@ const LEVEL = {
     "..........................................................................................................=====............KKccccccccccccDDDD...........................D..............................................................................................................BBBBBBBB................##",
     ".........................................................................................................k.................KKccccccccccccDDDD...........................D...........................................................s..................................................BBBBBBBB................##",
     "........................................................................................................=======..........KKKKccccccccccccDDDD...........................D........................................................=======......#............k...................................................##",
-    "...P..................##......t.....##.................C....^.k...............t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "...P..................##......t.....##.................C..k.^.................t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
@@ -314,8 +314,10 @@ const KEYNAME = { ArrowLeft: '←', KeyA: 'A', ArrowRight: '→', KeyD: 'D', Spa
                   KeyJ: 'J', KeyZ: 'Z', ShiftLeft: 'SHIFT' };
 function nameKey(k, code) { if (input.keys[k] !== undefined && KEYNAME[code]) input.keys[k] = KEYNAME[code]; }
 const btn = k => (input.touch ? WORDS.pads : input.keys)[k];
-// How to climb, in the device's words: let go of the arrow, press jump.
-const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  PRESS  ${btn('jump')}  TO CLIMB`;
+// How to climb, in the device's words: let go of the arrow, HOLD jump. A
+// press only grabs: a tap lifts him 13 px and he slides back down, and the
+// climb to the top takes jump held (REVIEW-L1-R7, should-fix).
+const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  HOLD  ${btn('jump')}  TO CLIMB`;
 if (settings.touch) document.documentElement.classList.add('touch-ui');
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
@@ -1046,7 +1048,9 @@ function update(dt) {
     // game says what it is.
     if (!told.rescue) {
       const t = rescues.find(r => !r.freed && onScreen(r) && Math.abs(cx(r) - cx(player)) < RESCUE_TELL);
-      if (t) { told.rescue = true; say('A TOY HAS RUN DOWN  ·  TOUCH IT TO WIND IT'); }
+      // "Touch" read as "tap" on a phone, and two yellow things were on the
+      // screen for "it" (REVIEW-L1-R7): where it is, and what to do.
+      if (t) { told.rescue = true; say('A TOY ON THE RULER HAS RUN DOWN  ·  BUMP INTO IT'); }
     }
     if (player.invuln > 0) player.invuln -= dt;
   }
@@ -3591,7 +3595,9 @@ function rankLever(r) {
   const P = r.parts, toys = enemies.length, left = toys - stats.kills;
   const gains = [
     ['toys', 40 - P.toys, `stop the ${left} ${left === 1 ? 'toy' : 'toys'} still going`],
-    ['time', 25 - P.time, `a quicker run - full marks for time at ${RANK_FAST}s`],
+    // Time counts only under RANK_SLOW: a slow first clear needs to hear that
+    // number, not the one for full marks (REVIEW-L1-R7).
+    ['time', 25 - P.time, stats.time >= RANK_SLOW ? `a run under ${RANK_SLOW}s - time counts from there` : `a quicker run - full marks for time at ${RANK_FAST}s`],
     ['collapses', 25 - P.collapses, 'fewer collapses'],
     ['rescued', 10 - P.rescued, 'wind up the run-down toy'],
   ].sort((a, b) => b[1] - a[1]);

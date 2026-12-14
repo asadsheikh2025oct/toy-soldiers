@@ -498,8 +498,8 @@ async function runTeachTests() {
       const atFoot = !!climbAt(player);
       hint = null; for (let i = 0; i < 30; i++) { keys.left = true; steps(1); } clear(); for (let i = 0; i < 30; i++) { keys.right = true; steps(1); } clear();
       const again = hint && hint.text;
-      rec('climb', 'at the foot of the first climb, pushing into it, he is told at once: let go of the arrow and press jump - and only once',
-          atFoot && at !== null && at < 0.6 && text.includes(btn('right')) && text.includes(btn('jump')) && /LET GO/.test(text) && !again,
+      rec('climb', 'at the foot of the first climb, pushing into it, he is told at once: let go of the arrow and HOLD jump (a press only grabs) - and only once',
+          atFoot && at !== null && at < 0.6 && text.includes(btn('right')) && text.includes(btn('jump')) && /LET GO/.test(text) && /HOLD/.test(text) && !again,
           `at col ${foot.c}: told "${text}" after ${at === null ? '-' : at.toFixed(2)}s of pushing in; at a climb ${atFoot}; back again: ${again ? '"' + again + '"' : 'nothing'}`);
     }
     // THE RUN-DOWN TOY IS SAID FOR WHAT IT IS (S2), once, passing near it;
@@ -508,8 +508,13 @@ async function runTeachTests() {
       const near = freed => {
         calm(); const t = rescues[0]; t.freed = freed;
         player.x = cx(t) - 400; player.y = GROUND_ROW * TILE - player.h; player.vx = player.vy = 0; steps(2);
-        hint = null; const said = [];
-        for (let i = 0; i < 70; i++) { player.x += 8; player.wind = 100; player.invuln = 99; steps(1); if (hint && !said.includes(hint.text)) said.push(hint.text); }
+        // Every say() counted as it is said (REVIEW-L1-R7: collecting the
+        // distinct texts could not tell once from every frame).
+        hint = null; const said = [], realSay = say;
+        // eslint-disable-next-line no-global-assign
+        say = function (txt) { said.push(txt); return realSay.apply(this, arguments); };
+        try { for (let i = 0; i < 70; i++) { player.x += 8; player.wind = 100; player.invuln = 99; steps(1); } }
+        finally { /* eslint-disable-next-line no-global-assign */ say = realSay; }
         clear(); return said;
       };
       const unwound = near(false), wound = near(true);
@@ -522,12 +527,15 @@ async function runTeachTests() {
     // puts him, running on, no pin in the first 0.4 s - at flag 1 there was
     // one 40 px off, a fifth of a second, and a respawn is when you look ahead.
     {
-      const rows = spawn.checks.map(c => {
-        const x = c.flagX + 2 + player.w, r = Math.floor(c.standY / TILE) - 1;
+      // Where respawn() itself puts him (REVIEW-L1-R7: the formula was copied).
+      const rows = spawn.checks.map((c, i) => {
+        reset(); spawn.at = i; respawn();
+        const x = player.x + player.w, r = Math.floor((player.y + player.h) / TILE) - 1;
         let d = Infinity;
         for (let col = Math.floor(x / TILE); col < Math.floor(x / TILE) + 20; col++) if (tileAt(col, r) === '^') { d = col * TILE - x; break; }
         return { at: Math.floor(c.flagX / TILE), d };
       });
+      reset();
       const safe = RUN * 0.4;
       rec('respawn', `from every flag, running on, the first pin is more than 0.4 s away (${safe.toFixed(0)} px at a run)`,
           rows.every(q => q.d > safe), rows.map(q => `flag at col ${q.at}: ${q.d === Infinity ? 'no pin in 20 tiles' : q.d + 'px to the first pin'}`).join('; '));
@@ -536,10 +544,12 @@ async function runTeachTests() {
     // most points still to win.
     {
       const lever = o => rankLever(runScore(Object.assign({ kills: enemies.length, rescued: rescues.length, deaths: 0, time: 40 }, o)));
-      const slow = lever({ time: 200 }), few = lever({ kills: 3 }), lost = lever({ deaths: 6 }), alone = lever({ rescued: 0 });
+      // The lever reads stats.time for its wording, so the time is set there too.
+      const at = (o, tm) => { const k = stats.time; stats.time = tm; try { return lever(Object.assign({ time: tm }, o)); } finally { stats.time = k; } };
+      const slow = at({}, 200), soon = at({}, 70), few = at({ kills: 3 }, 40), lost = at({ deaths: 6 }, 40), alone = at({ rescued: 0 }, 40);
       rec('rank', 'the clear card names the part that would lift the rank most: time, toys, collapses or the run-down toy',
-          /quicker/.test(slow) && /stop the \d+ toys/.test(few) && /fewer collapses/.test(lost) && /run-down toy/.test(alone),
-          `all but time: "${slow}"; all but toys: "${few}"; all but collapses: "${lost}"; all but the rescue: "${alone}"`);
+          new RegExp(`under ${RANK_SLOW}s`).test(slow) && /quicker/.test(soon) && /stop the \d+ toys/.test(few) && /fewer collapses/.test(lost) && /run-down toy/.test(alone),
+          `all but time, 200s: "${slow}"; 70s: "${soon}"; all but toys: "${few}"; all but collapses: "${lost}"; all but the rescue: "${alone}"`);
     }
     // --------------------------------- the music and the pause (round 5) --
     // Pausing stops the music and going on starts it again (REVIEW-L1-R5,

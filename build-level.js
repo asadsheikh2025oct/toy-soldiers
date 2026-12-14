@@ -228,7 +228,10 @@ const SPRINGS = [137, 138, 139, 140, 141, 142, 143].map(c => [c, -13]);   // [co
 const THINGS  = [                                // [col, row, char]
   [3, 14, 'P'],
   [30, 14, 't'],
-  [55, 14, 'C'], [62, 14, 'k'],
+  // The key before the first pin, not just past it: with the pin moved to
+  // col 60 (REVIEW-L1-R6, S4), a full jump over it missed the key at 62 on 2
+  // of 6 tries (REVIEW-L1-R7). Here a run from the flag takes it.
+  [55, 14, 'C'], [58, 14, 'k'],
   [78, 14, 't'],
   [94, 14, 'r'],
   [105, 12, 'k'], [109, 10, 'R'],

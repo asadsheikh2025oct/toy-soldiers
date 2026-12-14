@@ -314,7 +314,9 @@ function runTests() {
   // 180s, the careful bots' budget: since review 2 moved the flags this crude
   // bot - which stands six seconds at any toy it can see, hittable or not -
   // took 59-117s over seeds 1-8, and 120 was a coin toss at the top end.
-  const withoutAssist = playBot(180, { jump: 'smart', fire: true, noAssist: true });
+  // Over three seeds, all of which must clear, now that a seed is a run.
+  const helpless = [1, 2, 3].map(seed => playBot(180, { jump: 'smart', fire: true, noAssist: true, seed }));
+  const withoutAssist = { cleared: helpless.every(r => r.cleared), deaths: helpless.map(r => r.deaths).join('/') };
   // Finished, not finished unhurt: "and without a collapse" was the old
   // level's ceiling, and stage C's is supposed to be losable. The bar for
   // fair is test-challenge.js's careful bot, which clears every seed.
@@ -894,7 +896,17 @@ function runTests() {
 
 // A crude player. Not meant to play well - only to prove the level can be
 // finished, and to try the input habits a real person actually has.
+// SEEDED (LEVEL1-REPORT parking lot; it failed about one full run in ten,
+// in three rounds running): the game's random numbers are replaced for the
+// run, from opts.seed (1 unless given), and put back, as test-challenge.js's
+// bots do. A pass or a fail now means the same thing every time.
 function playBot(maxSecs, opts = {}) {
+  const rnd = Math.random;
+  let sd = (opts.seed || 1) | 0;
+  Math.random = () => { sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { return playBotRun(maxSecs, opts); } finally { Math.random = rnd; }
+}
+function playBotRun(maxSecs, opts) {
   const jumpMode = opts.jump || 'smart', firing = opts.fire !== false;
   reset();
   const startDeaths = 0;
