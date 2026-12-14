@@ -24,6 +24,11 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    it; does the cushion feel soft; does anything look like a step that isn't.
 2. **A frame on a real phone.** On this laptop `draw()` takes 0.3 ms median,
    0.9 ms p95. On a phone, does it hold a smooth 60?
+2b. **The floor (gate R2, part 1).** Walk the level: oak boards, a blue rug
+   from the radiator to the chair, alphabet blocks, and the bookcase now one
+   big book on two stacks of blocks at the back. Does the book read as
+   resting on the stacks, with him walking in front of them? Do the blocks
+   still read as things to jump?
 3. **Listening (phase 4 round 1).** The footstep, the shot and the
    minor-chord voices. The footstep and the rewind are the quietest sounds by
    about 9 dB.
@@ -57,13 +62,14 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    floor is cleared at its best. It makes no promise of a level 2. Is that
    what you want it to say?
 
-4. **Should taking hits count in the rank?** (REVIEW-L1-R2, finding 1.)
-   - The bot that holds fire and runs through outscores the slower, careful
-     one: both stop about 5 of 13 toys, and the runner collapses less and
-     finishes sooner. On the four measures stage D names, it did better.
-   - What it does worse is get hit: it loses more wind to toys. Counting
-     wind lost would put it below the careful player.
-   - It never ranks above a C either way.
+4. **The rank's weights** (REVIEW-L1-R2 finding 1, as ruled by REVIEW-L1-R3).
+   - The run-and-spray bot outranks the slower reacting one. That's fair:
+     it stops as many toys, collapses less, finishes sooner and loses less
+     wind.
+   - What's left is that ten toys are worth exactly three collapses and
+     22 s. A clean dash past most toys would score as well as a scrappy run
+     that stops them all. No bot can play that way, so it's theoretical.
+   - Do you want stopping toys to count for more?
 5. **One click for four jobs** (REVIEW-L1-R2, finding 12). The ratchet,
    the clear screen's lines and the gun's rewind all use the same click.
    Round 5 (sound) can give the ratchet its own, if you'd like that.

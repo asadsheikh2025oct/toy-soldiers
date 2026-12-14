@@ -2286,19 +2286,14 @@ function drawCables() {
   }
 }
 function drawTiles() {
+  drawFloor();
   const c0 = Math.floor(cam.x / TILE) - 1, c1 = c0 + Math.ceil(W / TILE) + 2;
   const r0 = Math.max(-UPPER, Math.floor(cam.y / TILE) - 1), r1 = Math.min(ROWS - 1, Math.floor((cam.y + H) / TILE) + 1);
   for (let r = r0; r <= r1; r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) {
     const ch = tileAt(c, r), x = c * TILE, y = r * TILE;
-    if (ch === '#') {
-      // alphabet blocks
-      const top = tileAt(c, r - 1) !== '#';
-      ctx.fillStyle = top ? '#b4784a' : '#8d5c38';
-      ctx.fillRect(x, y, TILE, TILE);
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + TILE - 3, TILE, 3);
-      ctx.fillStyle = 'rgba(255,235,200,0.22)'; ctx.fillRect(x + 1, y + 1, TILE - 2, 2);
-      if (top) { ctx.fillStyle = 'rgba(255,240,215,0.5)'; ctx.fillRect(x + 6, y + 6, 8, 8); }
-    } else if (ch === 'H') {
+    if (ch === '#' && r >= GROUND_ROW) { /* the floor: baked, drawFloor() */ }
+    else if (ch === '#') drawAlphaBlock(c, r, x, y);
+    else if (ch === 'H') {
       // THE CHAIR'S BACK LEG, the one you climb: a beech post the width of a
       // real leg at this scale (4 cm), with its grain. Under the rung it runs
       // on down to the floor behind the books stacked against it.
@@ -2368,19 +2363,10 @@ function drawTiles() {
       // the desk top under the ruler; the ruler itself is drawRuler()'s
       drawDeskTile(c, r, x, y);
     } else if (ch === 'B') {
-      // THE BOOKCASE: book spines, not floor (review 2, finding 5). Its rule
-      // is "walk under, never jump", and drawn as studded floor it read as
-      // a ledge to jump onto. Five spines a tile, in the room's own muted
-      // tones, a dark gap between each, and on the bottom row the board
-      // they stand on.
-      const SPINES = ['#7a3b34', '#3f5a4a', '#5b4a7a', '#8a6a3a', '#45506e'];
-      for (let k = 0; k < 5; k++) {
-        ctx.fillStyle = SPINES[(c * 3 + r + k) % 5];
-        const tall = (c + k + r) % 3 === 0 ? 2 : 0;
-        ctx.fillRect(x + k * 4, y + tall, 3, TILE - tall);
-        ctx.fillStyle = 'rgba(255,235,200,0.25)'; ctx.fillRect(x + k * 4, y + tall + 4, 3, 1);
-      }
-      if (tileAt(c, r + 1) !== 'B') { ctx.fillStyle = '#8d5c38'; ctx.fillRect(x, y + TILE - 3, TILE, 3); }
+      // Drawn whole, once per frame, by drawBigBook (stage R2): from its
+      // top-left tile, or from the first column on screen when that is
+      // already inside it.
+      if ((tileAt(c - 1, r) !== 'B' || c === Math.max(0, c0)) && tileAt(c, r - 1) !== 'B') drawBigBook(c, r);
     } else if (ch === '=') {
       ctx.fillStyle = '#c28a52'; ctx.fillRect(x, y, TILE, 6);
       ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + 6, TILE, 2);
@@ -2390,6 +2376,232 @@ function drawTiles() {
       ctx.fillStyle = '#e15b4c'; ctx.beginPath(); ctx.arc(x + 10, y + TILE - 2, 4, 0, 7); ctx.fill();
     }
   }
+}
+
+// ------------------------------------------------ the floor (stage R2) --
+// FLOORBOARDS, SEEN FROM THE FRONT. The floor used to be the blocks' own
+// studded tile, so the ground and the things on it were one material. Now it
+// is oak boards: a lit edge where the surface meets the eye, the board's face
+// under it with its grain and a joint every few tiles, a second course below
+// in shadow, and the end grain where a board stops at a duct. The joints are
+// staggered by course and placed by a fixed hash, so the floor is the same
+// picture on every load.
+const OAK = { edge: '#d6a46c', top: '#b98252', face: '#9b6a40', grain: '#87582f', joint: '#5e3b20',
+              low: '#7a5030', lowGrain: '#68432a', deep: '#4a2f1d', end: '#c69564' };
+// THE RUG, under cols 65-155 (ROOM-PLAN R2, item 5): a cool blue-grey, so
+// the rusty soldiers standing on the boards' warmest stretch have something
+// that is not warm brown under their boots. It is the floor's top course
+// there - he stands on it, nothing about the floor changes - with its
+// woven edge and a fringe at each end.
+// Its colour is pinned from both sides, measured (test-room.js [floor],
+// test-mouse.js [contrast]):
+//  - at #66758c the rusty soldier's dark boots parted from it less than from
+//    bare oak (mean dE 38.0 against 41.3), the opposite of what it is for;
+//  - at #8b98ad they parted at 46.4, but the mouse, which runs on the rug at
+//    col 94, sat only 26 luma above it, under its 30;
+//  - #6f86b0, bluer: boots 48.1, the mouse 44 above it, the rusty soldier's
+//    body 66 below it - still on opposite sides of the floor they cross.
+const RUG = { c0: 65, c1: 155, top: '#8a9ec4', face: '#6f86b0', weave: '#627aa3', dark: '#4e6390', fringe: '#d6dbe3' };
+const hashN = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
+function drawBoard(c, r, x, y, g) {
+  const d = r - GROUND_ROW;
+  const gapL = tileAt(c - 1, r) !== '#', gapR = tileAt(c + 1, r) !== '#';
+  const rug = d === 0 && c >= RUG.c0 && c <= RUG.c1;
+  if (d === 0) {
+    if (rug) {
+      g.fillStyle = RUG.top; g.fillRect(x, y, TILE, 2);
+      g.fillStyle = RUG.face; g.fillRect(x, y + 2, TILE, 6);
+      g.fillStyle = RUG.weave; for (let k = (c & 1); k < TILE; k += 2) g.fillRect(x + k, y + 4, 1, 1);
+      g.fillStyle = RUG.dark; g.fillRect(x, y + 8, TILE, 1);
+      g.fillStyle = OAK.face; g.fillRect(x, y + 9, TILE, TILE - 9);
+    } else {
+      g.fillStyle = OAK.edge; g.fillRect(x, y, TILE, 1);
+      g.fillStyle = OAK.top; g.fillRect(x, y + 1, TILE, 2);
+      g.fillStyle = OAK.face; g.fillRect(x, y + 3, TILE, TILE - 3);
+    }
+    // the grain, a few long streaks
+    g.fillStyle = OAK.grain;
+    for (let k = 0; k < 3; k++) {
+      const gy = y + (rug ? 11 : 6) + Math.floor(hashN(c * 31 + k) * (rug ? 7 : 12));
+      const gx = Math.floor(hashN(c * 17 + k * 7) * 12);
+      g.fillRect(x + gx, gy, 6 + Math.floor(hashN(c + k * 3) * 6), 1);
+    }
+  } else {
+    g.fillStyle = d === 1 ? OAK.low : OAK.deep; g.fillRect(x, y, TILE, TILE);
+    if (d === 1) {
+      g.fillStyle = OAK.lowGrain;
+      for (let k = 0; k < 2; k++) g.fillRect(x + Math.floor(hashN(c * 13 + k) * 12), y + 4 + Math.floor(hashN(c * 29 + k) * 12), 7, 1);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x, y, TILE, 1);       // the line between the two courses
+    }
+  }
+  // A joint: boards are three to five tiles long, staggered by course.
+  if (d <= 1 && hashN(c * 7 + d * 101) < 0.26) { g.fillStyle = OAK.joint; g.fillRect(x, y + (d === 0 ? (rug ? 9 : 3) : 1), 1, TILE - (d === 0 ? (rug ? 9 : 3) : 1)); }
+  // The end grain where the board stops at a duct.
+  // Under the rug it starts below the rug's 9 px, and the rug itself ends
+  // there in its own dark woven edge, hanging a pixel over the cut, rather
+  // than in oak's end grain painted over blue (REVIEW-L1-R3, finding 5).
+  if (d <= 1 && (gapL || gapR)) {
+    const top = rug ? 9 : d === 0 ? 1 : 0;
+    g.fillStyle = OAK.end;
+    if (gapL) g.fillRect(x, y + top, 2, TILE - top);
+    if (gapR) g.fillRect(x + TILE - 2, y + top, 2, TILE - top);
+    g.fillStyle = OAK.joint;
+    if (gapL) for (let k = top + 2; k < TILE; k += 4) g.fillRect(x, y + k, 2, 1);
+    if (gapR) for (let k = top + 2; k < TILE; k += 4) g.fillRect(x + TILE - 2, y + k, 2, 1);
+    if (rug) {
+      g.fillStyle = RUG.dark;
+      if (gapL) g.fillRect(x - 1, y, 2, 9);
+      if (gapR) g.fillRect(x + TILE - 1, y, 2, 9);
+    }
+  }
+}
+// BAKED ONCE (ROOM-PLAN rule 1, "pre-rendered, never per frame"): the boards
+// drawn tile by tile took a frame's draw() from 0.3 to 0.5 ms median. The
+// floor never changes, so it is drawn once into its own canvas the level's
+// width, and a frame takes one slice of it. The gaps stay transparent, so
+// the room's dark under the floor shows through them as before.
+let floorBake = null;
+function drawFloor() {
+  if (!floorBake) {
+    floorBake = document.createElement('canvas');
+    floorBake.width = WORLD_W; floorBake.height = (ROWS - GROUND_ROW) * TILE;
+    const g = floorBake.getContext('2d');
+    for (let r = GROUND_ROW; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (tileAt(c, r) === '#') drawBoard(c, r, c * TILE, (r - GROUND_ROW) * TILE, g);
+    // The rug's fringes, in a pass of their own after every board: drawn
+    // with its end tile, the right one was painted over by the next board
+    // and never seen (REVIEW-L1-R3, finding 4).
+    g.fillStyle = RUG.fringe;
+    for (let k = 0; k < 7; k += 2) { g.fillRect(RUG.c0 * TILE - 3, 1 + k, 3, 1); g.fillRect((RUG.c1 + 1) * TILE, 1 + k, 3, 1); }
+  }
+  const x0 = Math.max(0, Math.floor(cam.x) - TILE), w = Math.min(WORLD_W - x0, W + 2 * TILE);
+  ctx.drawImage(floorBake, x0, 0, w, floorBake.height, x0, GROUND_ROW * TILE, w, floorBake.height);
+}
+
+// ALPHABET BLOCKS (ROOM-PLAN R2, item 1): painted wooden cubes, a letter on
+// the face, the grain on the top. Only consonants, so no stack and no row of
+// blocks spells a word. Each block's colour and letter come from its column
+// and row by a fixed hash, and neighbours never share a colour.
+const ABC = {
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+  J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
+};
+const ABC_KEYS = Object.keys(ABC);
+const BLOCK_PAINT = [['#b0473c', '#8a332b'], ['#3f6fa8', '#2f5482'], ['#3f8a5a', '#2e6a44'], ['#c99a2e', '#9e761c']];
+// LETTERS AND PAINTS, CHOSEN ONCE for every block in the level, in reading
+// order, each the first that suits from a start picked by a fixed hash:
+//  - not the letter or the paint of the block before it in its row or above
+//    it in its stack;
+//  - no pair that reads as something, either way round, across or down
+//    (REVIEW-L1-R3, finding 3: "BJ" stood at eye height by the toy box, and
+//    "DP" ran down three columns);
+//  - on the rug, not the blue paint (finding 7: blue on blue is the weakest
+//    pairing a block standing off the floor could have).
+// The hash start, not a step of the column, keeps pairs sixteen apart from
+// coming out the same block twice over (finding 6).
+const ABC_BANNED = ['BJ', 'DP', 'XP', 'FB', 'FK', 'KK', 'PP', 'DD', 'BB', 'ZZ', 'JJ', 'XX', 'FF'];
+const banned = (a, b) => ABC_BANNED.includes(a + b) || ABC_BANNED.includes(b + a);
+let blockPick = null;
+function pickBlocks() {
+  blockPick = new Map();
+  const pickOne = (c, r, salt) => {
+    const left = blockPick.get(`${c - 1},${r}`), up = blockPick.get(`${c},${r - 1}`);
+    const onRug = c >= RUG.c0 && c <= RUG.c1;
+    const L0 = Math.floor(hashN(c * 53 + r * 97 + 11 + salt * 7919) * ABC_KEYS.length), P0 = Math.floor(hashN(c * 31 + r * 17 + 5 + salt * 104729) * BLOCK_PAINT.length);
+    let L = 0, P = 0;
+    for (let k = 0; k < ABC_KEYS.length; k++) {
+      const i = (L0 + k) % ABC_KEYS.length, ch = ABC_KEYS[i];
+      if (left && (left.L === i || banned(ABC_KEYS[left.L], ch))) continue;
+      if (up && (up.L === i || banned(ABC_KEYS[up.L], ch))) continue;
+      L = i; break;
+    }
+    for (let k = 0; k < BLOCK_PAINT.length; k++) {
+      const i = (P0 + k) % BLOCK_PAINT.length;
+      if ((left && left.P === i) || (up && up.P === i) || (onRug && i === 1)) continue;
+      P = i; break;
+    }
+    blockPick.set(`${c},${r}`, { L, P });
+  };
+  // Row by row, a run of touching blocks at a time; a run that comes out the
+  // same letters and paints as an earlier one is picked again with another
+  // salt.
+  const seen = new Set();
+  for (let r = -UPPER; r < GROUND_ROW; r++) for (let c = 0; c < COLS; c++) {
+    if (tileAt(c, r) !== '#' || tileAt(c - 1, r) === '#') continue;
+    let e = c; while (tileAt(e + 1, r) === '#') e++;
+    for (let salt = 0; salt < 20; salt++) {
+      let sig = '';
+      for (let k = c; k <= e; k++) { pickOne(k, r, salt); const b = blockPick.get(`${k},${r}`); sig += ABC_KEYS[b.L] + b.P; }
+      if (e === c || !seen.has(sig)) { seen.add(sig); break; }
+    }
+  }
+}
+const blockColour = (c, r) => { if (!blockPick) pickBlocks(); const b = blockPick.get(`${c},${r}`); return b ? b.P : 0; };
+const blockLetter = (c, r) => { if (!blockPick) pickBlocks(); const b = blockPick.get(`${c},${r}`); return b ? b.L : 0; };
+function drawAlphaBlock(c, r, x, y) {
+  const [paint, edge] = BLOCK_PAINT[blockColour(c, r)];
+  const top = tileAt(c, r - 1) !== '#';
+  ctx.fillStyle = edge; ctx.fillRect(x, y, TILE, TILE);                       // the edges, a shade darker
+  ctx.fillStyle = paint; ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+  ctx.fillStyle = '#ecdfc2'; ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);  // the face's cream panel
+  const L = ABC[ABC_KEYS[blockLetter(c, r)]];
+  ctx.fillStyle = edge;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (L[j][i] === '1') ctx.fillRect(x + 8 + i, y + 7 + j, 1, 1);
+  if (top) {                                                                  // the top, end-on: bare wood
+    ctx.fillStyle = '#d9b27c'; ctx.fillRect(x + 1, y, TILE - 2, 2);
+    ctx.fillStyle = '#b98f58'; ctx.fillRect(x + 3 + (c % 5), y + 1, 5, 1);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + TILE - 2, TILE, 2); // the seat on what is under it
+}
+
+// THE BOOKCASE AS A BOOK (ROOM-PLAN R2, item 3). One big book lying flat,
+// its page edges towards us: the covers above and below, the cream page
+// block between. It is deep, front to back, and rests across two stacks of
+// alphabet blocks that stand at the BACK, against the skirting - behind the
+// line he walks on, so it overhangs his path and he passes under its front
+// edge, as before. The stacks are drawn smaller and in shadow, for the
+// distance (rule 5: one depth per object; rule 7: nothing in the play band
+// that looks climbable is not). Nothing about it as a solid has changed.
+function drawBigBook(c0, r0) {
+  while (tileAt(c0 - 1, r0) === 'B') c0--;
+  let c1 = c0; while (tileAt(c1 + 1, r0) === 'B') c1++;
+  let r1 = r0; while (tileAt(c0, r1 + 1) === 'B') r1++;
+  const x0 = c0 * TILE, x1 = (c1 + 1) * TILE, y0 = r0 * TILE, y1 = (r1 + 1) * TILE, w = x1 - x0;
+  // The two stacks at the back, under its ends: blocks at 0.6 (12 px, rule
+  // 7's depth, not 0.8 - REVIEW-L1-R3, finding 2), dimmed and cooled by the
+  // distance, edged in a mid-tone and not the bold dark of a block he can
+  // stand on. They go from the floor all the way up to the book's
+  // underside, the top one cut to fit, so the book rests on them rather than
+  // floating a band of wall above them (finding 1).
+  const floorY = GROUND_ROW * TILE, bw = 12;
+  for (const sx of [x0 + 12, x1 - 12 - bw]) {
+    for (let by = floorY - bw, k = 0; by + bw > y1; by -= bw, k++) {
+      const top = Math.max(by, y1), h = by + bw - top;
+      const [paint] = BLOCK_PAINT[(c0 + k + (sx > x0 + 20 ? 2 : 0)) % BLOCK_PAINT.length];
+      ctx.fillStyle = '#4a4c62'; ctx.fillRect(sx, top, bw, h);
+      ctx.fillStyle = paint; ctx.globalAlpha = 0.45; ctx.fillRect(sx + 1, top + 1, bw - 2, h - 2); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(40,46,74,0.35)'; ctx.fillRect(sx + 1, top + 1, bw - 2, h - 2);
+      if (h >= bw) { ctx.fillStyle = 'rgba(236,223,194,0.28)'; ctx.fillRect(sx + 3, top + 3, bw - 6, bw - 6); }
+    }
+  }
+  // Its underside, seen from the floor, and the shadow it throws back.
+  ctx.fillStyle = '#231c2c'; ctx.fillRect(x0 + 2, y1, w - 4, 2);
+  // The covers: a deep red board above and below, a pixel proud of the pages.
+  ctx.fillStyle = '#5e2a26'; ctx.fillRect(x0, y0, w, 5); ctx.fillRect(x0, y1 - 5, w, 5);
+  ctx.fillStyle = '#7d3a33'; ctx.fillRect(x0, y0, w, 3); ctx.fillRect(x0, y1 - 5, w, 3);
+  ctx.fillStyle = '#9a4c42'; ctx.fillRect(x0, y0, w, 1);
+  // The page block, set in a pixel from each end, its leaves as fine lines.
+  ctx.fillStyle = '#e3d7bc'; ctx.fillRect(x0 + 2, y0 + 5, w - 4, y1 - y0 - 10);
+  ctx.fillStyle = '#cdbf9f';
+  for (let yy = y0 + 7; yy < y1 - 6; yy += 2) ctx.fillRect(x0 + 2, yy, w - 4, 1);
+  ctx.fillStyle = 'rgba(80,60,40,0.25)'; ctx.fillRect(x0 + 2, y0 + 5, 4, y1 - y0 - 10); ctx.fillRect(x1 - 6, y0 + 5, 4, y1 - y0 - 10);
+  // A ribbon marker, hanging out of the pages.
+  ctx.fillStyle = '#3f5a8a'; ctx.fillRect(x0 + Math.round(w * 0.62), y1 - 5, 3, 9);
 }
 
 function tin(x, y, w, h, body, dark, light) {

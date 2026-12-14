@@ -286,11 +286,19 @@ function runMouseTests() {
     const h = hexAt(frame, i);
     tally.set(h, (tally.get(h) || 0) + 1);
   }
-  // The floor's two commonest colours, found rather than assumed.
-  const floorish = [...tally].filter(([h]) => {
-    const n = parseInt(h.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return r > g && g > b && r - b > 30;                     // warm, which the boards are
-  }).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  // The floor's two commonest colours, found rather than assumed - IN THE
+  // COURSE HE RUNS ON, under his own stretch of floor. Since stage R2 the
+  // floor is not one colour: boards in three courses, the lowest in shadow,
+  // and a blue-grey rug under cols 65-155, where this mouse runs. The whole
+  // frame's commonest warm colour became the bottom course, 40px under his
+  // feet, and the rug was not warm so it was never counted at all.
+  const band = new Map();
+  if (e0) {
+    const x0 = Math.max(0, Math.round(e0.x - cam.x) - 100), x1 = Math.min(W, Math.round(e0.x - cam.x) + 100);
+    const by = GROUND_ROW * TILE + 2, bd = ctx.getImageData(x0, by, x1 - x0, 6).data;
+    for (let i = 0; i < bd.length; i += 4) { const h = hexAt(bd, i); band.set(h, (band.get(h) || 0) + 1); }
+  }
+  const floorish = [...band].sort((a, b) => b[1] - a[1]).slice(0, 2);
   const mouseBody = LUMA(Mouse.palette.tin.body), mouseLight = LUMA(Mouse.palette.tin.light);
   const gaps = floorish.map(([h, n]) => ({ h, n, luma: LUMA(h) }));
   const worstGap = gaps.length ? Math.min(...gaps.map(g => Math.abs(mouseBody - g.luma))) : 999;

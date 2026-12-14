@@ -835,6 +835,39 @@ waits on Fahad.
 - the readability checks pass on the new floor and the rug;
 - Fahad plays it.
 
+**R2, part 1 (level-1 rounds, round 3; 2026-12-14).**
+- **The floor is oak boards seen from the front.** The top course has a lit
+  edge, a face with grain, and a joint every few tiles. The lower course is
+  in shadow, and there is end grain where a board stops at a duct. It is
+  drawn once into its own canvas (rule 1), and a frame takes one slice of
+  it: draw() went from 0.3 to 0.2 ms median, for 1.4 MB of memory.
+- **The rug, cols 65–155,** is the floor's top course there, with a woven
+  edge and a fringe at each end. Its blue is pinned from both sides,
+  measured:
+  - at the mid blue-grey first tried, the rusty soldier's boots parted from
+    it less than from bare oak;
+  - at a light one, the mouse running on it sat under its value bar;
+  - `#6f86b0`: his boots part at dE 48.1 against oak's 41.3, and the mouse
+    sits 44 luma above it with the rusty soldier 66 below, on opposite sides
+    still.
+- **Alphabet blocks.** A painted cube, a cream panel, a letter, and bare
+  wood on top. The letters are consonants only, and neighbouring blocks
+  never share a colour or a letter, so nothing spells a word.
+- **The bookcase is one big book lying flat,** its page edges towards us,
+  red covers and a ribbon. It rests across **two block stacks standing at
+  the back, against the skirting**: smaller and in shadow for the distance,
+  behind the line he walks on. So he still passes under its front edge, and
+  nothing in the play band looks like a step it isn't (rules 5 and 7).
+  Stacks at its ends, on his line, would be new solids, which this stage
+  does not add.
+
+**Gate R2, part 1:**
+- the bots match round 2 to the hundredth of a second;
+- the readability check's worst place is still the mouse at col 94, at 78%
+  (bar 70%).
+
+Fahad's play is queued in `FOR-FAHAD.md`.
+
 ### Stage R3b — The desk, drawn
 
 The greybox gets its art, at 1.0, in the play layer.

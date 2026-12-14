@@ -236,6 +236,126 @@ function runRoomTests() {
         `longest bare run ${longest}px` + (longest ? ` from camera x ${longestAt} (col ${Math.round((longestAt + 260) / TILE)})` : ''));
   }
 
+
+  // ------------------------------------------- the play layer (stage R2) --
+  // THE RUG: under cols ${RUG.c0}-${RUG.c1} the floor's top course is cool
+  // (blue over red), outside it warm - and the rusty soldier standing on it
+  // parts from it further than he would from the bare boards, which is what
+  // it is there for (ROOM-PLAN R2, item 5). His boots are read off the
+  // canvas: the frame with him, against the frame with him moved away.
+  {
+    const px = (x, y) => { const d = ctx.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; };
+    const course = c => { reset(); cam.x = Math.max(0, c * TILE - 200); cam.y = 0; player.x = -9999; enemies.forEach(e => { e.alive = false; }); draw();
+      return px(Math.round(c * TILE + 10 - cam.x), GROUND_ROW * TILE + 5); };
+    // The plan's columns, written here, not read back from the game: a check
+    // that asks the rug where it is agrees with any rug.
+    const P0 = 65, P1 = 155;
+    const edges = [P0 - 1, P0, P1, P1 + 1].map(course);
+    const cool = p => p[2] > p[0], warm = p => p[0] > p[2];
+    // The rusty soldier on the rug: his lowest drawn rows, as Lab, against
+    // the rug's face and the oak's.
+    reset();
+    const e = enemies.find(t => t.kind === 't' && t.x >= P0 * TILE && t.x <= P1 * TILE);
+    let gain = null;
+    if (e) {
+      enemies.forEach(t => { if (t !== e) t.alive = false; }); player.x = -9999;
+      cam.x = Math.max(0, e.x - 200); cam.y = 0; e.wind = 0;
+      const box = { x: Math.round(e.x - cam.x) - 2, y: Math.round(e.y + e.h - 8), w: e.w + 4, h: 8 };
+      draw(); const A = ctx.getImageData(box.x, box.y, box.w, box.h).data;
+      const keep = e.x; e.x += 400; draw(); const B = ctx.getImageData(box.x, box.y, box.w, box.h).data; e.x = keep;
+      const his = [];
+      for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 24) his.push(toLab(A[i], A[i + 1], A[i + 2]));
+      const hex = h => toLab(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
+      const meanD = ref => his.reduce((s, p) => s + dE(p, ref), 0) / Math.max(1, his.length);
+      gain = { n: his.length, rug: meanD(hex(RUG.face)), oak: meanD(hex(OAK.face)) };
+    }
+    reset();
+    rec('floor', 'the rug is cool and lies under its columns only, and the rusty soldier on it parts from it further than from bare boards',
+        warm(edges[0]) && cool(edges[1]) && cool(edges[2]) && warm(edges[3]) && !!gain && gain.n > 10 && gain.rug > gain.oak,
+        `top course at cols ${P0 - 1}/${P0}/${P1}/${P1 + 1}: ${edges.map(p => 'rgb(' + p.join(',') + ')').join(' ')}; ` +
+        (gain ? `the rusty soldier at col ${Math.floor(e.x / TILE)}: ${gain.n} boot pixels, mean dE ${gain.rug.toFixed(1)} from the rug against ${gain.oak.toFixed(1)} from oak` : 'no rusty soldier on the rug'));
+  }
+  // THE ALPHABET BLOCKS: no vowel among their letters, so nothing spells a
+  // word; no block shares its colour or its letter with the one beside it or
+  // on it; no touching pair reads as a known abbreviation, either way round,
+  // across or down (REVIEW-L1-R3, finding 3: "BJ", "DP", "XP" - the list is
+  // written here, not read from the game); no row of blocks repeats another
+  // letter for letter and paint for paint (finding 6); and none on the rug
+  // is the blue one (finding 7).
+  {
+    const NOT = ['BJ', 'DP', 'XP', 'FB', 'FK', 'KK'];
+    let pairs = 0; const same = [], reads = [], blueOnRug = [];
+    const L = (c, r) => ABC_KEYS[blockLetter(c, r)];
+    for (let c = 0; c < COLS; c++) for (let r = -UPPER; r < GROUND_ROW; r++) {
+      if (tileAt(c, r) !== '#') continue;
+      if (c >= 65 && c <= 155 && BLOCK_PAINT[blockColour(c, r)][0] === '#3f6fa8') blueOnRug.push(`${c},${r}`);
+      for (const [dc, dr] of [[1, 0], [0, 1]]) {
+        if (tileAt(c + dc, r + dr) !== '#' || r + dr >= GROUND_ROW) continue;
+        pairs++;
+        if (blockColour(c, r) === blockColour(c + dc, r + dr) || blockLetter(c, r) === blockLetter(c + dc, r + dr)) same.push(`${c},${r}`);
+        const two = L(c, r) + L(c + dc, r + dr);
+        if (NOT.includes(two) || NOT.includes(two[1] + two[0])) reads.push(`${two} at ${c},${r}`);
+      }
+    }
+    const runs = new Map(), stamped = [];
+    for (let r = -UPPER; r < GROUND_ROW; r++) for (let c = 0; c < COLS; c++) {
+      if (tileAt(c, r) !== '#' || tileAt(c - 1, r) === '#' || tileAt(c + 1, r) !== '#') continue;
+      let k = c, sig = ''; while (tileAt(k, r) === '#') { sig += L(k, r) + blockColour(k, r); k++; }
+      if (runs.has(sig)) stamped.push(`cols ${runs.get(sig)} and ${c}`); else runs.set(sig, c);
+    }
+    const vowels = ABC_KEYS.filter(k => 'AEIOUY'.includes(k));
+    rec('blocks', 'the alphabet blocks: no vowel, no neighbour alike, no pair that reads either way, no row stamped twice, none blue on the rug',
+        vowels.length === 0 && pairs > 10 && same.length === 0 && reads.length === 0 && stamped.length === 0 && blueOnRug.length === 0,
+        `letters ${ABC_KEYS.join('')}; ${pairs} touching pairs, ${same.length} alike, ${reads.length} reading as something${reads.length ? ' (' + reads.slice(0, 4).join(', ') + ')' : ''}; ` +
+        `${runs.size} rows of two or more, stamped twice: ${stamped.join('; ') || 'none'}; blue on the rug: ${blueOnRug.join(' ') || 'none'}`);
+  }
+  // THE RUG'S FRINGES, both of them, on the canvas (finding 4: the right one
+  // was painted over by the next board).
+  {
+    const fr = [];
+    for (const fx of [65 * TILE - 2, 156 * TILE + 1]) {
+      reset(); player.x = -9999; enemies.forEach(e => { e.alive = false; }); cam.x = Math.max(0, fx - 300); cam.y = 0; draw();
+      const d = ctx.getImageData(Math.round(fx - cam.x), GROUND_ROW * TILE + 1, 1, 1).data;
+      fr.push('#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join(''));
+    }
+    reset();
+    rec('floor', 'the rug has its fringe at both ends',
+        fr.every(h => h === RUG.fringe), `at the left end ${fr[0]}, at the right ${fr[1]} (fringe ${RUG.fringe})`);
+  }
+  // THE BOOK is drawn whole wherever the camera starts, inside it included:
+  // its top cover runs unbroken from the screen's edge to its far end.
+  {
+    let c0 = -1, r0 = 0;
+    for (let c = 0; c < COLS && c0 < 0; c++) for (let r = 0; r < GROUND_ROW; r++) if (tileAt(c, r) === 'B') { c0 = c; r0 = r; break; }
+    let c1 = c0; while (tileAt(c1 + 1, r0) === 'B') c1++;
+    const rows2 = [];
+    for (const start of [c0 * TILE - 100, c0 * TILE + 50, (c0 + c1) / 2 * TILE]) {
+      reset(); player.x = -9999; enemies.forEach(e => { e.alive = false; }); cam.x = start; cam.y = 0; draw();
+      const from = Math.max(0, Math.round(c0 * TILE - cam.x)), to = Math.min(W, Math.round((c1 + 1) * TILE - cam.x));
+      const d = ctx.getImageData(from, r0 * TILE + 1, to - from, 1).data;
+      let reds = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[2 + i] + 30 && d[i] > d[i + 1] + 20) reds++;
+      rows2.push({ start, span: to - from, reds });
+    }
+    // ...and what holds it up: its two stacks, every rectangle drawn for
+    // them caught as it is drawn, are blocks at 0.6 (rule 7's depth) and go
+    // from the floor to the book's underside with no gap (REVIEW-L1-R3,
+    // findings 1 and 2).
+    const rects = [], realFR = ctx.fillRect;
+    ctx.fillRect = function (x, y, w, h) { rects.push({ x, y, w, h, c: ctx.fillStyle }); return realFR.apply(this, arguments); };
+    try { reset(); cam.x = c0 * TILE - 100; drawBigBook(c0, r0); } finally { ctx.fillRect = realFR; }
+    reset();
+    let r1 = r0; while (tileAt(c0, r1 + 1) === 'B') r1++;
+    const under = (r1 + 1) * TILE, floorY = GROUND_ROW * TILE;
+    const stacks = rects.filter(q => q.y >= under - 1 && q.y < floorY && q.c === '#4a4c62');
+    const xs = [...new Set(stacks.map(q => q.x))];
+    const reach = xs.map(x => { const mine = stacks.filter(q => q.x === x); let y = floorY; for (const q of mine.sort((a, b) => b.y - a.y)) { if (q.y + q.h >= y) y = Math.min(y, q.y); } return y; });
+    const sizes = [...new Set(stacks.filter(q => q.h === q.w).map(q => q.w))];
+    rec('book', 'the bookcase is drawn as a whole book wherever the camera starts, and rests on two stacks of 0.6 blocks that reach its underside',
+        c0 >= 0 && rows2.every(r => r.span > 0 && r.reds >= r.span - 2) && xs.length === 2 && reach.every(y => y <= under) && sizes.length === 1 && sizes[0] <= Math.round(TILE * 0.6),
+        rows2.map(r => `camera at x ${r.start}: ${r.reds} of ${r.span} cover pixels`).join('; ') +
+        `; stacks at x ${xs.join(', ')}, blocks ${sizes.join('/')}px (a play block is ${TILE}), reaching y ${reach.join(', ')} under the book's underside at ${under}`);
+  }
+
   Sfx.muted = wasMuted;
   const failures = out.filter(r => !r.pass);
   const lines = out.map(r => `${r.pass ? 'ok  ' : 'FAIL'} [${r.area}] ${r.name} — ${r.detail}`);

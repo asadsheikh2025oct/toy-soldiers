@@ -38,7 +38,8 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
-| 2 | 334 / 334 (after its review's fixes) | unchanged | unchanged; ranks C ×6 | unchanged; ranks A ×6 | unchanged; ranks C C C C D C (median 45.2) | unchanged | unchanged | unchanged | 0.30 / 0.70 ms | 22.6 MB in 13 canvases | 459 KB | 6 should-fix, 6 nits: 5 + 5 fixed, 1 partly true (disputed in part), 1 to Fahad | 0 of 2 | 9 |
+| 3 | 337 / 337 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.60 ms | 24.0 MB in 14 canvases | 470 KB | 3 should-fix, 9 nits, 1 blocker from before: 3 + 4 fixed, 1 to round 4, 1 to the parking lot, 4 no action | 0 of 2 | 10 |
+| 2 | 333 / 333 (after its review's fixes) | unchanged | unchanged; ranks C ×6 | unchanged; ranks A ×6 | unchanged; ranks C C C C D C (median 45.2) | unchanged | unchanged | unchanged | 0.30 / 0.70 ms | 22.6 MB in 13 canvases | 459 KB | 6 should-fix, 6 nits: 5 + 5 fixed, 1 partly true (disputed in part), 1 to Fahad | 0 of 2 | 9 |
 | 1 | 326 / 326 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | unchanged | 0.40 / 1.20 ms | 22.6 MB in 13 canvases | 449 KB | 2 should-fix, 5 nits: 2 + 4 fixed, 1 deferred to Fahad | 0 of 2 | 4 |
 
 **Round 0 notes.**
@@ -199,7 +200,7 @@ blocker, six should-fixes and six nits:
   Whether wind lost should count is Fahad's call, so it is in
   `FOR-FAHAD.md`. The next reviewer gets this dispute with its evidence.
 
-New and strengthened checks: the ratchet (now two), the rank's least clear,
+333 of 333 checks pass after the fixes. New and strengthened checks: the ratchet (now two), the rank's least clear,
 the clear's pixels below the rim, the skip's timing and sound, and the best's
 broken records and letters. Seven more deliberate breaks, each failing its
 own checks:
@@ -211,6 +212,90 @@ own checks:
 - the rank judged by score;
 - a ratchet on coming back.
 
+### Round 3: the floor, the rug, the blocks and the book (2026-12-14)
+
+**Built** (ROOM-PLAN R2, items 1, 3 and 5):
+- **Oak floorboards**, baked once into their own canvas.
+- **The rug**, cols 65–155. Its colour was measured against both the rusty
+  soldier and the mouse, and set at `#6f86b0`.
+- **Alphabet blocks**: consonants only, and neighbours never share a colour
+  or a letter.
+- **The bookcase as one big book**, resting on two block stacks at the back
+  against the skirting.
+
+**Proved:**
+- 336 of 336 checks. Three new ones in `test-room.js`:
+  - the rug's place and what it does for the rusty soldier;
+  - the blocks' letters and colours;
+  - the book drawn whole from any camera.
+- One check rewritten: `test-mouse.js` measured "the floor" as the frame's
+  commonest warm colour. That became the bottom course, 40 px under the
+  mouse, and the rug wasn't warm, so it was never counted. It now reads the
+  course the mouse runs on.
+- **Gate R2:** the bots match round 2 to the hundredth of a second. The
+  worst readability is the mouse at col 94, 78%, as before.
+- **The plan's claim was measured and needed a fix.** The plan's rug, a mid
+  blue-grey, made the rusty soldier's boots part from the floor *less* than
+  bare oak (dE 38.0 against 41.3). A light one fixed that and failed the
+  mouse (26 luma, bar 30). `#6f86b0` passes both.
+- **Seven deliberate breaks**, each failing its own check:
+  - the rug too dark;
+  - the rug too light;
+  - the rug too wide;
+  - a vowel;
+  - neighbours the same colour;
+  - the book cut at the screen's edge.
+
+  The first try at the too-wide break passed, because the check read the
+  rug's columns from the game. It now holds the plan's numbers.
+- **Draw cost**, after baking the floor: 0.20 / 0.60 ms. The boards drawn
+  per tile had taken it to 0.50 / 1.10.
+
+**The review** (`REVIEW-L1-R3.md`; lens: art and readability). It passed
+the gate: a fresh page gives the same bot results at `l1-r2` and now, and
+all 336 checks pass. It found three should-fixes, nine nits, and one blocker
+that predates this round.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | The book floats: its stacks stop 8 px short of its underside | should-fix | **Fixed.** The stacks go up to the underside, the top block cut to fit. |
+| 2 | The stacks are 0.8 scale and boldly outlined in the play band, not rule 7's 0.6 | should-fix | **Fixed.** 12 px blocks (0.6) with a mid-tone edge. |
+| 3 | Consonant pairs that read as abbreviations ("BJ" by the toy box, "DP" down three columns, "XP") | should-fix | **Fixed.** A banned-pairs list, read either way, across and down. The check holds its own list. |
+| 4 | The rug's right fringe is painted over | nit | **Fixed.** Fringes in a pass after the boards. |
+| 5 | The duct cuts the rug square, with end grain over the blue | nit | **Fixed.** The end grain starts below the rug, and the rug ends in its dark woven edge. |
+| 6 | The same block pair stamped every 16 columns | nit | **Fixed.** Letters and paints are picked once from a hash, and a row that repeats an earlier one is picked again. |
+| 7 | The only blocks on the rug are blue | nit | **Fixed.** No blue paint on the rug. |
+| 8 | Blocks and the book are drawn per frame | nit | **No action.** Every spot measured is cheaper than round 2. Baking them is in the parking lot. |
+| 9 | The hero gives up some contrast on the rug (dE 42.8 against oak's 51.5) | nit | **No action**, as the review says. Recorded here. |
+| 10 | Bot results depend on what ran before them in the page | nit | **Noted.** This report's bot figures are from a freshly loaded page with the harness alone, which is the condition the review found reproducible. |
+| 11 | One desk failure that didn't come back | nit | Already in the parking lot. |
+| 12 | "TOYS" printed on the toy box breaks the no-writing rule | blocker, from before this round | **To round 4**, which replaces the box. It must not survive round 4. |
+| 13 | The back-layer picture books behind the first rug blocks read as a staircase | nit, out of scope | **Parking lot.** |
+
+**Round 2's disputed finding** (the rank) was ruled partly upheld, mostly
+overturned:
+- **Overturned:** "doing nothing" can't clear, and the sprayer ranking
+  above the person bot is the rank working. It loses less wind than the
+  person bot too, which takes the question about counting hits off the
+  table.
+- **Upheld in part:** the least possible clear (59.2) scores above every
+  person-bot run, but no bot can play that way.
+
+Now a nit, for Fahad. The rank question in `FOR-FAHAD.md` is reworded to
+match.
+
+New checks: the stacks' size and reach (caught as they are drawn), the
+blocks' pairs, stamping and colour on the rug, and both fringes. Four more
+deliberate breaks, each failing its own check:
+- no banned pairs;
+- 16 px stacks;
+- the right fringe gone;
+- no re-pick of a stamped row.
+
+**Seen once:** `test-game.js`'s "a bot can finish the level" stalled at
+x 5002 (col 250), in the first full run after the art. Drawing can't move a
+bot, and that bot is unseeded (parking lot). It passed on the next run.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -221,6 +306,13 @@ by priority.
   round 1, so a pass or fail is partly luck. Seeding it, or running it over
   a few fixed seeds, would make the check mean the same thing every time.
   (Systems; nit.)
+- **Blocks and the book could be baked** into small sprites, if cost
+  matters on a phone. Every spot is already cheaper than round 2.
+  (REVIEW-L1-R3, finding 8; nit.)
+- **The R1 picture-book pile behind the first rug blocks** reads, with the
+  blocks in front of it, as a staircase rising from them. It isn't
+  climbable, so it's a rule 7 question, for the art pass. (REVIEW-L1-R3,
+  finding 13; nit.)
 - **`test-desk.js`'s "the cushion is drawn soft" failed once** in round 2's
   full run ("steepest step 7px" beside his boots). It ran just after a
   reload and after the teach suite. It then passed alone, after the teach
