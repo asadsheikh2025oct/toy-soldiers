@@ -12,15 +12,19 @@
 
     <div id="hud" class="hud"></div>
     <button id="mute-btn" class="icon" title="Sound">🔊</button>
+    <button id="pause-btn" class="icon pause" title="Pause (P)" aria-label="Pause"></button>
 
     <!-- Arrows left, actions right: the layout players expect from a controller -->
+    <!-- Each button is a tall, invisible hit area with its face at the
+         bottom, below the floor line: the thumb lands anywhere near it, and
+         nothing drawn covers the floor the soldier stands on. -->
     <div class="touch left">
-      <button class="pad" data-key="left">◀</button>
-      <button class="pad" data-key="right">▶</button>
+      <button class="pad" data-key="left"><span>◀</span></button>
+      <button class="pad" data-key="right"><span>▶</span></button>
     </div>
     <div class="touch right">
-      <button class="pad fire" data-key="fire">●</button>
-      <button class="pad jump" data-key="jump">▲</button>
+      <button class="pad fire" data-key="fire"><span>●</span></button>
+      <button class="pad jump" data-key="jump"><span>▲</span></button>
     </div>
 
     <button id="again-btn" class="again" style="display:none">Play again</button>
@@ -33,7 +37,21 @@
 
     <div id="splash" class="splash">
       <h1>TOY SOLDIERS</h1>
-      <p>Tap to start</p>
+      <!-- The three controls, in the words of the device (stage D). -->
+      <ul class="controls keys">
+        <li><kbd>←</kbd><kbd>→</kbd> move</li>
+        <li><kbd>SPACE</kbd> jump, and climb</li>
+        <li><kbd>J</kbd> fire</li>
+        <li><kbd>P</kbd> pause</li>
+      </ul>
+      <ul class="controls pads">
+        <li><i>◀</i><i>▶</i> move</li>
+        <li><i class="j">▲</i> jump, and climb</li>
+        <li><i class="f">●</i> fire</li>
+        <li><i class="p"></i> pause</li>
+      </ul>
+      <p class="go keys">Press any key to start</p>
+      <p class="go pads">Tap to start</p>
     </div>
   </div>
 <script src="pose.js"></script>

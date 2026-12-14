@@ -171,14 +171,21 @@ const DESK = [
   // The leg at its far end (stage R3b). Drawn, it has to be solid (rule 7):
   // the floor under the desk between it and the pedestal is closed off.
   [-12, 14, 168, 168],
+  // The pedestal's side, where the chair is pushed in under the desk, from
+  // the rung up to the seat (REVIEW-DESK-2, finding 2; Fahad, 2026-12-14).
+  // This was the chair's front leg, drawn just like the back leg he climbs,
+  // and solid but not climbable - which broke rule 7 at the rung's far end,
+  // the one place he was told "press jump on the leg". A flat desk panel
+  // does not invite a climb. Below the rung the front leg stays chair.
+  [-1, 4, 136, 136],
 ];
 // THE CHAIR (Fahad, 2026-12-11: "more depth to the chair"; drawn in R3b).
 // Its frame, solid: under the rung it is a boxed base, floor to rung - the
-// pocket under the seat that every bot once fell into, closed - and its
-// front leg, rung to seat, so he does not walk through a leg drawn there.
+// pocket under the seat that every bot once fell into, closed. Above the rung
+// the chair is pushed in under the desk: what he meets there is the desk's
+// pedestal (DESK), not a leg.
 const CHAIR = [                                  // [fromRow, toRow, fromCol, toCol]
   [6, 14, 125, 136],
-  [-1, 4, 136, 136],
 ];
 // ...its seat, 46 cm up - wood at each end, the cushion between (CUSHIONS) -
 // and the rung a third of the way up: the back leg is two climbs with the

@@ -487,6 +487,10 @@ function runChallengeTests() {
     // finding 4). Running right at full lead, where does a toy at the gun's
     // full reach land on the canvas? Review 2 measured the fire pad at
     // canvas x 494 and up on a 740x360 phone (screen 544, canvas at x 50).
+    // Since stage D the pads' faces sit below the floor line (test-teach.js
+    // measures them on the real page), so a toy on the floor is under none;
+    // the old circle's left edge, 494, is kept as the bar for where the
+    // camera puts him, which is still the reason he is held further left.
     {
       const keep = settings.touch;
       const probe = touch => {

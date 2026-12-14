@@ -22,11 +22,11 @@ const GRAV = 1500, RUN = 190, JUMP = 430;
 const LEVEL = {
   name: 'The Bedroom Floor',
   map: [
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
     "............................................................................................................................nnnnnnnnnnnnnDDDD...........................D........................................................................................................................................",
     "............................................................................................................................HccccccccccccDDDD...........................D........................................................................................................................................",
     "............................................................................................................................HccccccccccccDDDD...........................D........................................................................................................................................",
@@ -43,7 +43,7 @@ const LEVEL = {
   ],
   // Rows above the screen, row -1 first (stage R3a): built by build-level.js.
   upper: [
-    "............................................................................................................................H...........cDDDD...........................D........................................................................................................................................",
+    "............................................................................................................................H...........DDDDD...........................D........................................................................................................................................",
     "............................................................................................................................HnnuuuuuuunnnDDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
@@ -249,12 +249,16 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
                  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump',
                  KeyJ: 'fire', KeyZ: 'fire', ShiftLeft: 'fire',
                  ArrowDown: 'down', KeyS: 'down' };              // slide down a climb faster
-addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k) { keys[k] = true; e.preventDefault(); } });
+addEventListener('keydown', e => { input.touch = false; const k = KEYMAP[e.code]; if (k) { keys[k] = true; nameKey(k, e.code); e.preventDefault(); } });
 addEventListener('keyup',   e => { const k = KEYMAP[e.code]; if (k) { keys[k] = false; e.preventDefault(); } });
 
 document.querySelectorAll('.pad').forEach(btn => {
   const k = btn.dataset.key;
-  const down = e => { keys[k] = true;  btn.classList.add('down');    e.preventDefault(); };
+  // A tap that ends a pause only ends the pause (REVIEW-L1-R1, finding 2):
+  // it used to press the pad too, so a thumb resting on ▲ after a phone
+  // notification jumped him on the frame the game went on, and one on ◀ or
+  // ▶ could walk him off the desk. The keyboard already swallowed its key.
+  const down = e => { input.touch = true; e.preventDefault(); if (paused) { unpause(); return; } keys[k] = true; btn.classList.add('down'); };
   const up   = e => { keys[k] = false; btn.classList.remove('down'); e.preventDefault(); };
   btn.addEventListener('pointerdown', down);
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, up));
@@ -292,6 +296,23 @@ const settings = { stagger: !/[?&]stagger=0\b/.test(location.search),
 // under the fire pad - half of all on-screen toy-frames in a careful run on a
 // 740x360 phone were more than half covered, the box's soldier all of them.
 const CAM_ANCHOR = () => (settings.touch ? 0.3 : 0.5);
+// THE CONTROLS IN THE DEVICE'S OWN WORDS (challenge stage D). Every hint
+// names the button under the player's hand: "HOLD  SPACE  TO JUMP" on a
+// keyboard, "HOLD  ▲  TO JUMP" on touch - a keyboard has no ▲ key, and a
+// player looking for one was being told about the touch pads. Which words is
+// whichever was pressed last, so a laptop with a touch screen gets the words
+// of the thing it is being played with. The splash shows the same choice.
+const WORDS = { keys: { left: '←', right: '→', jump: 'SPACE', fire: 'J' },
+                pads: { left: '◀', right: '▶', jump: '▲', fire: '●' } };
+// On a keyboard, the key actually used: the game reads several for each
+// control, and a player firing with Z was told about J (REVIEW-L1-R1,
+// finding 5). Until one is pressed, the ones the splash shows.
+const input = { touch: settings.touch, keys: { ...WORDS.keys } };
+const KEYNAME = { ArrowLeft: '←', KeyA: 'A', ArrowRight: '→', KeyD: 'D', Space: 'SPACE', ArrowUp: '↑', KeyW: 'W',
+                  KeyJ: 'J', KeyZ: 'Z', ShiftLeft: 'SHIFT' };
+function nameKey(k, code) { if (input.keys[k] !== undefined && KEYNAME[code]) input.keys[k] = KEYNAME[code]; }
+const btn = k => (input.touch ? WORDS.pads : input.keys)[k];
+if (settings.touch) document.documentElement.classList.add('touch-ui');
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
 // itself back one shot every REWIND_STEP seconds - but only while the fire
@@ -324,6 +345,7 @@ const STUCK_SECS = 10;         // standing still this long earns a reminder
 // stop toys before they shoot is that the gun is free to hold down, not
 // the 20px. That is stage B.
 const FIRE_RANGE = 230;
+const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
 const AIM_RANGE = 260;
 // A long fall must never move so far in one frame that it skips a floor tile.
 // The frame clamp is 0.05s, so 700 covers 35px against 46px of body-plus-tile.
@@ -661,6 +683,7 @@ function reset() {
   grace = GRACE;
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
+  paused = false;                       // a fresh run is not a paused one
   // aimed / aimedHits are what the clear screen's accuracy is made of: only
   // shots fired with a toy in range count, and a shot counts as a hit once
   // however many of its pellets land. shots / hits stay as they were.
@@ -813,7 +836,7 @@ function noteFall(x) {
     // The player who needs this most is the one who has not worked out that
     // they must jump. Silent help alone would never tell them.
     // Generic on purpose: the same advice has to cover a gap and a wall.
-    say('HOLD  ▲  TO JUMP');
+    say(`HOLD  ${btn('jump')}  TO JUMP`);
   }
 }
 
@@ -936,7 +959,7 @@ function update(dt) {
     if (player.wade > 0) { player.wade -= dt; if (sunk) player.vx = player.wadeDir * WADE; }
     else if (sunk) player.vx = 0;
     player.strain = sunk && (dir || player.wade > 0) ? 0.15 : Math.max(0, player.strain - dt);
-    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; say('SOFT!  TAP  ▶ ▶  QUICKLY'); }
+    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT!  TAP  ${d} ${d}  QUICKLY`); }
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
     if (!keys.jump) player.climbHeld = player.rollHeld = false;
@@ -956,7 +979,7 @@ function update(dt) {
     // on a touch he is already leaving.
     if (player.onRoller && !player.climb) {
       player.vx = 0; player.rideT += dt;
-      if (player.rideT > ROCK_TELL && !trouble.toldRock) { trouble.toldRock = true; say('IT ROLLS!  JUMP  ▲  OFF'); }
+      if (player.rideT > ROCK_TELL && !trouble.toldRock) { trouble.toldRock = true; say(`IT ROLLS!  PRESS  ${btn('jump')}  TO JUMP OFF`); }
     } else player.rideT = 0;
     // THROWN BY THE RULER he goes where it throws him, to just past the pins
     // (rulerLanding), whatever he presses on the way.
@@ -981,7 +1004,17 @@ function update(dt) {
       }
     } else player.rewind = 0;
     player.dryFor = keys.fire && player.spring <= 0 ? player.dryFor + dt : 0;
-    if (player.dryFor > 0.6 && !trouble.toldRewind) { trouble.toldRewind = true; say('LET GO OF FIRE TO REWIND'); }
+    if (player.dryFor > 0.6 && !trouble.toldRewind) { trouble.toldRewind = true; say(`LET GO OF  ${btn('fire')}  TO REWIND`); }
+    // THE FIRST SHOT (stage D). Every other control has a hint for the
+    // moment it is needed; firing had none, and a player who skipped the
+    // splash stood in front of the first toy pressing everything but fire.
+    // A toy in range and on screen for 1.5s with no shot fired yet in the
+    // run: say which button. Once anything is fired it is never said again.
+    if (stats.shots === 0 && !trouble.toldFire) {
+      const near = enemies.some(e => e.alive && onScreen(e) && Math.abs(cx(e) - cx(player)) < FIRE_RANGE && Math.abs(cy(e) - cy(player)) < 80);
+      trouble.fireWait = near ? (trouble.fireWait || 0) + dt : 0;
+      if (trouble.fireWait > FIRE_TELL) { trouble.toldFire = true; say(`PRESS  ${btn('fire')}  TO FIRE`); }
+    }
     if (player.invuln > 0) player.invuln -= dt;
   }
 
@@ -1105,8 +1138,9 @@ function update(dt) {
       // under him to walk along (REVIEW-DESK-2, finding 1).
       const stood = player.lastGroundY === null ? player : { x: player.lastGroundX, y: player.lastGroundY, w: player.w, h: player.h };
       const back = !onCushion(player) && !player.onRoller && !climbAt(player) ? climbAlong(stood) : null;
-      say(onCushion(player) ? 'SOFT!  TAP  ▶ ▶  QUICKLY' : player.onRoller ? 'IT ROLLS!  JUMP  ▲  OFF' : climbAt(player) ? 'PRESS  ▲  TO CLIMB'
-        : back ? (back.ch === 'u' ? `${back.dir < 0 ? '◀' : '▶'}  ONTO THE CUSHION` : `${back.dir < 0 ? '◀' : '▶'}  PRESS  ▲  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : 'HOLD  ▲  TO JUMP');
+      const J = btn('jump'), way = d => btn(d < 0 ? 'left' : 'right');
+      say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? `PRESS  ${J}  TO CLIMB`
+        : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`);
       player.stuck = 0;
     }
   }
@@ -3045,11 +3079,23 @@ function drawHud() {
     const fade = Math.min(1, (hint.until - stats.time) / 0.6);
     ctx.save();
     ctx.globalAlpha = fade;
-    ctx.fillStyle = 'rgba(10,12,28,0.6)'; ctx.fillRect(W / 2 - 130, 44, 260, 26);
-    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    // Sized to the words: "←  PRESS  SPACE  ON THE CABLE" is wider than "▲".
+    ctx.font = 'bold 13px system-ui';
+    const hw = Math.max(260, Math.ceil(ctx.measureText(hint.text).width) + 28);
+    ctx.fillStyle = 'rgba(10,12,28,0.6)'; ctx.fillRect(W / 2 - hw / 2, 44, hw, 26);
+    ctx.fillStyle = '#ffd36e'; ctx.textAlign = 'center';
     ctx.fillText(hint.text, W / 2, 62);
     ctx.textAlign = 'left';
     ctx.restore();
+  }
+  // PAUSED: the world dimmed, and how to go on, in the device's words.
+  if (paused) {
+    ctx.fillStyle = 'rgba(16,18,28,0.62)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', W / 2, H / 2 - 8);
+    ctx.fillStyle = '#fff'; ctx.font = '14px system-ui';
+    ctx.fillText(input.touch ? 'tap to go on' : 'press any key to go on', W / 2, H / 2 + 20);
+    ctx.textAlign = 'left';
   }
   paintHud();
 }
@@ -3158,12 +3204,40 @@ function afterDraw(dt, held) {
 // the title for three minutes cleared as "time 199.2s", and the grace before
 // the first toy may shoot ran out before the player had pressed anything.
 let started = false;
+const pauseBtn = document.getElementById('pause-btn');
+// PAUSE (stage D). A phone takes the game away mid-climb for a notification,
+// a laptop for another window. Either way it stops where it is, every held
+// button is let go - a key whose keyup went to another window stayed down for
+// good, and he walked off the desk on his own - and it waits for a key or a
+// tap. Going back to the tab does not start it: the player may not be looking.
+// P or Esc pauses by hand, and so does the button beside the sound.
+let paused = false;
+function pause() {
+  if (!started || paused || state !== 'play') return;
+  paused = true;
+  if (pauseBtn) pauseBtn.classList.add('on');
+  for (const k in keys) keys[k] = false;
+  document.querySelectorAll('.pad.down').forEach(b => b.classList.remove('down'));
+}
+function unpause() { paused = false; if (pauseBtn) pauseBtn.classList.remove('on'); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', pause);
+// While paused every key is swallowed whole: the one that goes on does
+// nothing else - not walk, and not activate a focused button, which is how
+// Enter after a click on the pause button paused it again at once
+// (REVIEW-L1-R1, finding 1).
+addEventListener('keydown', e => {
+  if (paused) { e.preventDefault(); if (!e.repeat) { unpause(); for (const k in keys) keys[k] = false; } return; }
+  if (e.repeat) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') pause();
+});
+addEventListener('pointerdown', e => { if (paused && !(e.target && e.target.id === 'pause-btn')) unpause(); });
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
-  const held = started ? tick(dt) : false;
+  const held = started && !paused ? tick(dt) : false;
   draw();
-  afterDraw(dt, held);
+  if (!paused) afterDraw(dt, held);           // a toy going over stops going over too (REVIEW-L1-R1, finding 3)
   requestAnimationFrame(frame);
 }
 
@@ -3201,8 +3275,13 @@ if (muteBtn) {
     Sfx.muted = !Sfx.muted;
     try { localStorage.setItem('ts-muted', Sfx.muted ? '1' : '0'); } catch (e) { /* storage blocked */ }
     muteBtn.textContent = Sfx.muted ? '🔇' : '🔊';
+    muteBtn.blur();
   });
 }
+
+// Both buttons give the focus back when clicked, so a key pressed next goes
+// to the game and not to a button (REVIEW-L1-R1, finding 1).
+if (pauseBtn) pauseBtn.addEventListener('click', () => { if (paused) unpause(); else pause(); pauseBtn.blur(); });
 
 if (!splash) started = true;
 reset();

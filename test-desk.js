@@ -369,7 +369,8 @@ function runDeskTests() {
         let first = null;
         for (let i = 0; i < n; i++) { player.wind = 100; keys.jump = jump(i); steps(1); if (hint && first === null) first = { text: hint.text, air: !player.onGround && player.vy !== 0 }; }
         clear();
-        const want = `${end.s > 0 ? '◀' : '▶'}  PRESS  ▲  ON THE ${end.ch === 'L' ? 'CABLE' : 'LEG'}`;
+        // In the device's own words (stage D): whichever the game is using now.
+        const want = `${btn(end.s > 0 ? 'left' : 'right')}  PRESS  ${btn('jump')}  ON THE ${end.ch === 'L' ? 'CABLE' : 'LEG'}`;
         const stoodRow = Math.floor((player.lastGroundY + player.h + 1) / TILE);
         told.push({ ...end, how, text: first && first.text, air: first && first.air, ok: !!first && first.text === want && !player.climb && stoodRow === end.fr });
       }
@@ -391,7 +392,7 @@ function runDeskTests() {
       for (let i = 0; i < Math.ceil((STUCK_SECS + 1) * 60); i++) { player.wind = 100; steps(1); }
       const seatText = hint && hint.text; clear();
       rec('chair', 'on the seat short of the cushion he is pointed onto it, not at the cable beyond it',
-          uc >= 0 && onSeat && seatText === '▶  ONTO THE CUSHION',
+          uc >= 0 && onSeat && seatText === `${btn('right')}  ONTO THE CUSHION`,
           `on the seat at col ${uc - 2}, the cushion from col ${uc}: on the seat ${onSeat}, told "${seatText}"`);
     }
     // THE CUSHION: held, he goes nowhere and strains; quick double taps wade

@@ -420,6 +420,35 @@ stage D.
 
 **Gate D:** Fahad plays it on a phone from cold, with no explanation.
 
+**Stage D, part 1 (level-1 rounds, round 1; 2026-12-14).**
+- **The controls in the device's words.** Every hint names the button under
+  the player's hand: "HOLD SPACE TO JUMP" on a keyboard, "HOLD ▲ TO JUMP" on
+  touch. The words follow whatever was pressed last, so a laptop with a touch
+  screen gets the words of what it is being played with. The hint box is
+  sized to its words.
+- **The splash** lists the same three controls in the same words, as keys
+  on a keyboard and as the pad faces on touch, and says "Press any key" or
+  "Tap" to start.
+- **The first shot is asked for.** Every other control had a hint for the
+  moment it was needed, and firing had none. With a toy in range for 1.5 s
+  and nothing fired yet, the game says which button fires. Once a shot is
+  fired it is never said.
+- **The pads are clear of the floor.** Each face now sits in the band under
+  the floor line: the floor's own boards, and any letterbox. The button
+  around it is a tall, invisible hit area (84 × 120 px), so a thumb that
+  lands a little high still presses it. At 740 × 360 the faces' tops are at
+  y 306, against a floor line at 300.
+- **Pause.** Leaving the window or the tab pauses the game and lets go of
+  every held button. Before, a key whose keyup went to another window stayed
+  down for good. Coming back does not start it; a key or a tap does. P, Esc
+  and a button beside the sound pause it by hand.
+- **The chair's front leg** above the rung is now the desk's side
+  (REVIEW-DESK-2, finding 2; Fahad's choice). The rung's far end is a flat
+  green panel, not a leg drawn like the one he climbs.
+
+Six checks in a new suite, `test-teach.js` (`runTeachTests`). Each was
+broken on purpose, and each break failed its own check.
+
 ## 5. Decisions for Fahad
 
 **Answered 2026-12-10: Fahad accepted all seven recommendations as written.**

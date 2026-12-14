@@ -30,22 +30,46 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 
 .icon { position: absolute; top: 8px; right: 12px; width: 36px; height: 36px; border-radius: 50%;
   border: 1px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.45); color: #e8e8ea; font-size: 15px; }
+/* Pause: two bars drawn, not a glyph - the bar characters are missing from
+   some phones' fonts and came out as a box. */
+.icon.pause { right: 56px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0; }
+.icon.pause::before, .icon.pause::after { content: ''; width: 4px; height: 13px; background: #e8e8ea; border-radius: 1px; }
+/* Paused, it shows what a tap on it does: play (REVIEW-L1-R1, finding 3). */
+.icon.pause.on { border-color: #ffd36e; }
+.icon.pause.on::before { width: 0; height: 0; background: none; border-radius: 0;
+  border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #ffd36e; margin-left: 3px; }
+.icon.pause.on::after { display: none; }
 
-/* ===== Touch controls ===== */
-.touch { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 14px); display: none; gap: 14px; }
-.touch.left  { left: 14px; flex-direction: column; }
-.touch.right { right: 14px; align-items: flex-end; }
-.pad { width: 88px; height: 88px; border-radius: 50%; font-size: 2rem; color: #fff;
-  border: 2px solid rgba(255,255,255,0.45); background: rgba(10,12,40,0.45);
-  display: flex; align-items: center; justify-content: center; user-select: none;
+/* ===== Touch controls =====
+   CLEAR OF THE FLOOR (challenge stage D). The pads were 76-104 px circles
+   stacked up from the bottom corners, and on a 740x360 phone they covered
+   the floor he stands on and, with planted aim, the toy he had stopped to
+   shoot. Now each face sits in the band BELOW the floor line - the floor's
+   own boards, and any letterbox under the canvas - and the button around it
+   is a tall, invisible hit area, so a thumb that lands a little high still
+   presses it and nothing drawn covers the play.
+   --ch is the canvas's height on screen (it is 640x360, contained);
+   --below is everything under the floor line, which is the canvas's bottom
+   60 px of 360 plus the letterbox under it. */
+.stage { --ch: min(100vh, 56.25vw); --below: calc((100vh - var(--ch)) / 2 + var(--ch) / 6); }
+.touch { position: absolute; bottom: 0; display: none; gap: 14px; align-items: flex-end; }
+.touch.left  { left: max(6px, env(safe-area-inset-left)); }
+.touch.right { right: max(6px, env(safe-area-inset-right)); }
+.pad { width: 84px; height: 120px; padding: 0 0 calc(env(safe-area-inset-bottom) + 6px); margin: 0;
+  border: 0; background: transparent; color: #fff; font: inherit;
+  display: flex; align-items: flex-end; justify-content: center; user-select: none;
   /* stop the browser treating a thumb drag on a button as a scroll or a tap flash */
   touch-action: none; -webkit-tap-highlight-color: transparent; }
-.pad.jump { width: 104px; height: 104px; border-color: #ffd36e; }
-.pad.fire { border-color: #ff8a6e; }
-.pad:active, .pad.down { background: rgba(255,255,255,0.35); }
-@media (pointer: coarse) { .touch { display: flex; } }
+.pad span { width: 76px; height: min(56px, calc(var(--below) - 12px - env(safe-area-inset-bottom)));
+  min-height: 28px; border-radius: 16px; font-size: 1.4rem; line-height: 1;
+  border: 2px solid rgba(255,255,255,0.5); background: rgba(10,12,40,0.5);
+  display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.pad.jump { width: 100px; }
+.pad.jump span { width: 92px; border-color: #ffd36e; }
+.pad.fire span { border-color: #ff8a6e; }
+.pad:active span, .pad.down span { background: rgba(255,255,255,0.35); }
+.touch-ui .touch { display: flex; }
 .touch.away { display: none !important; }   /* nothing to press on the clear screen */
-@media (max-height: 400px) { .pad { width: 76px; height: 76px; } .pad.jump { width: 92px; height: 92px; } }
 
 /* Play again, on the clear screen. A keyboard shortcut is no use on a phone. */
 .again { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22%;
@@ -74,4 +98,22 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
   white-space: nowrap; text-shadow: 0 3px 0 rgba(0,0,0,0.45); }
 .splash p { margin: 0; opacity: 0.75; letter-spacing: 3px; font-size: 0.85rem;
   animation: blink 1.6s ease-in-out infinite; }
+/* The three controls, in the device's words: keys on a keyboard, the pad
+   faces on touch (stage D). */
+.controls { list-style: none; margin: 10px 0 8px; padding: 0; display: flex; gap: 22px;
+  font-size: 0.9rem; letter-spacing: 1px; color: #e8e8ea; }
+.controls li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.controls kbd { font: inherit; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+  border: 1px solid rgba(255,255,255,0.55); border-bottom-width: 3px; background: rgba(0,0,0,0.3); }
+.controls i { font-style: normal; display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 24px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.5);
+  background: rgba(10,12,40,0.5); font-size: 0.8rem; }
+.controls i.j { border-color: #ffd36e; }
+.controls i.f { border-color: #ff8a6e; }
+.controls i.p { width: 28px; gap: 3px; }
+.controls i.p::before, .controls i.p::after { content: ''; width: 3px; height: 10px; background: #e8e8ea; }
+.controls.pads, .go.pads { display: none; }
+.touch-ui .controls.keys, .touch-ui .go.keys { display: none; }
+.touch-ui .controls.pads, .touch-ui .go.pads { display: flex; }
+.touch-ui .go.pads { display: block; }
 @keyframes blink { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.9; } }
