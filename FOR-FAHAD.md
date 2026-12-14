@@ -74,6 +74,16 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    the clear screen's lines and the gun's rewind all use the same click.
    Round 5 (sound) can give the ratchet its own, if you'd like that.
 
+6. **The toy box stands on end** (round 4). The plan had a long, flat shop
+   box. It's upright because the ending has him hop in and pop up to the
+   waist, and a flat box would show him lying down. Its lid still slides
+   off sideways, and the soldier is printed on it. Upright, or would you
+   rather have it flat?
+
+7. **The soldier printed on the toy box** is his own drawing at his own
+   size, faded to 55%. At the goal there are two soldiers the same size,
+   facing the same way. A smaller print, or keep it?
+
 ## Overrides of your decisions
 
 None. The cap is two; each would be listed here with the one line that

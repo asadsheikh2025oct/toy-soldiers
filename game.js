@@ -691,6 +691,7 @@ function reset() {
   hint = null;
   paused = false;                       // a fresh run is not a paused one
   outro = null;
+  boxLid.slide = 0;
   ratchet.shown = -1; ratchet.next = 0; ratchet.armed = false;
   // aimed / aimedHits are what the clear screen's accuracy is made of: only
   // shots fired with a toy in range count, and a shot counts as a hit once
@@ -886,6 +887,7 @@ function respawn() {
 
 // --------------------------------------------------------------- update ----
 function update(dt) {
+  if (state === 'play') stepBoxLid(dt);
   if (state !== 'play') return;
   stats.time += dt;
   if (grace > 0) grace -= dt;
@@ -2287,6 +2289,7 @@ function drawCables() {
 }
 function drawTiles() {
   drawFloor();
+  drawGrille();
   const c0 = Math.floor(cam.x / TILE) - 1, c1 = c0 + Math.ceil(W / TILE) + 2;
   const r0 = Math.max(-UPPER, Math.floor(cam.y / TILE) - 1), r1 = Math.min(ROWS - 1, Math.floor((cam.y + H) / TILE) + 1);
   for (let r = r0; r <= r1; r++) for (let c = Math.max(0, c0); c <= Math.min(COLS - 1, c1); c++) {
@@ -2368,12 +2371,9 @@ function drawTiles() {
       // already inside it.
       if ((tileAt(c - 1, r) !== 'B' || c === Math.max(0, c0)) && tileAt(c, r - 1) !== 'B') drawBigBook(c, r);
     } else if (ch === '=') {
-      ctx.fillStyle = '#c28a52'; ctx.fillRect(x, y, TILE, 6);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + 6, TILE, 2);
+      drawRulerTile(c, r, x, y);
     } else if (ch === '^') {
-      ctx.fillStyle = '#d9dde6';                        // a drawing pin, point up
-      ctx.beginPath(); ctx.moveTo(x + 10, y + 4); ctx.lineTo(x + 15, y + TILE); ctx.lineTo(x + 5, y + TILE); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#e15b4c'; ctx.beginPath(); ctx.arc(x + 10, y + TILE - 2, 4, 0, 7); ctx.fill();
+      drawPin(c, x, y);
     }
   }
 }
@@ -2470,6 +2470,7 @@ function drawFloor() {
     // The rug's fringes, in a pass of their own after every board: drawn
     // with its end tile, the right one was painted over by the next board
     // and never seen (REVIEW-L1-R3, finding 4).
+    drawDucts(g);
     g.fillStyle = RUG.fringe;
     for (let k = 0; k < 7; k += 2) { g.fillRect(RUG.c0 * TILE - 3, 1 + k, 3, 1); g.fillRect((RUG.c1 + 1) * TILE, 1 + k, 3, 1); }
   }
@@ -2602,6 +2603,185 @@ function drawBigBook(c0, r0) {
   ctx.fillStyle = 'rgba(80,60,40,0.25)'; ctx.fillRect(x0 + 2, y0 + 5, 4, y1 - y0 - 10); ctx.fillRect(x1 - 6, y0 + 5, 4, y1 - y0 - 10);
   // A ribbon marker, hanging out of the pages.
   ctx.fillStyle = '#3f5a8a'; ctx.fillRect(x0 + Math.round(w * 0.62), y1 - 5, 3, 9);
+}
+
+// ----------------------------------------- the play objects (stage R2) --
+// THE SHELVES ARE RULERS (ROOM-PLAN R2, item 2). Nothing in the room really
+// holds them up where they are - the plan allows a drawn support only where
+// an object honestly does, and none does - so they stay free, as the planks
+// were. Rulers and not pencils: the loose pencils on the floor roll and
+// rock you off, and a pencil you can stand on would teach the opposite.
+// Three kinds, by where the run starts: boxwood, a clear blue plastic and
+// steel. Tick marks along the top edge, a long one every five; no numbers.
+// Two kinds, taken in turn along the level (REVIEW-L1-R4, finding 4: by a
+// hash all three runs came out steel, the pins' needle colour). Boxwood is
+// left out: it is the desk's springboard ruler, which throws you.
+const RULERS = [
+  { face: '#86b3d2', edge: '#5d8bad', lit: '#b9d6ea', tick: '#2d4a66' },
+  { face: '#c9a0c8', edge: '#9a7099', lit: '#e6c9e5', tick: '#553a55' },
+];
+let rulerRuns = null;
+function drawRulerTile(c, r, x, y) {
+  let a = c; while (tileAt(a - 1, r) === '=') a--;
+  let b = c; while (tileAt(b + 1, r) === '=') b++;
+  if (!rulerRuns) { rulerRuns = []; for (let rr = -UPPER; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) if (tileAt(cc, rr) === '=' && tileAt(cc - 1, rr) !== '=') rulerRuns.push(cc + ',' + rr); rulerRuns.sort((p, q) => +p.split(',')[0] - +q.split(',')[0]); }
+  const R = RULERS[Math.max(0, rulerRuns.indexOf(a + ',' + r)) % RULERS.length];
+  const x0 = c === a ? x + 1 : x, x1 = c === b ? x + TILE - 1 : x + TILE;
+  g2(R.edge, x0, y, x1 - x0, 6);
+  g2(R.face, x0, y + 1, x1 - x0, 4);
+  g2(R.lit, x0, y + 1, x1 - x0, 1);
+  ctx.fillStyle = R.tick;
+  for (let px = x0 + 2; px < x1 - 1; px++) {
+    const k = px - a * TILE;
+    if (k % 4 === 0) ctx.fillRect(px, y + 1, 1, k % 20 === 0 ? 3 : 2);
+  }
+  g2('rgba(0,0,0,0.22)', x0, y + 6, x1 - x0, 2);
+}
+const g2 = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+
+// THE DUCTS ARE OPEN (ROOM-PLAN R2, item 4): the gaps in the floor are
+// heating ducts with their grilles off - galvanised sides going down into the
+// dark, and a flange round the opening. Baked with the floor.
+function drawDucts(g) {
+  for (let c = 1; c < COLS; c++) {
+    if (tileAt(c, GROUND_ROW) === '#' || tileAt(c - 1, GROUND_ROW) !== '#') continue;
+    let e = c; while (e + 1 < COLS && tileAt(e + 1, GROUND_ROW) !== '#') e++;
+    const x0 = c * TILE, x1 = (e + 1) * TILE, h = (ROWS - GROUND_ROW) * TILE;
+    // the sides, lit nearest and fading into the dark
+    for (let y = 2; y < h; y++) {
+      const fade = 1 - y / h;
+      g.globalAlpha = 0.85 * fade;
+      g.fillStyle = '#8b95a2'; g.fillRect(x0, y, 3, 1); g.fillRect(x1 - 3, y, 3, 1);
+      g.fillStyle = '#b4bcc6'; g.fillRect(x0, y, 1, 1); g.fillRect(x1 - 1, y, 1, 1);
+    }
+    g.globalAlpha = 0.5;
+    g.fillStyle = '#5f6874'; g.fillRect(x0 + 3, 16, x1 - x0 - 6, 1);          // a seam in the duct, deep down
+    g.globalAlpha = 1;
+    // the flange, a lip of the same steel on the boards at each side
+    g.fillStyle = '#c3cad3'; g.fillRect(x0 - 3, 0, 4, 2); g.fillRect(x1 - 1, 0, 4, 2);
+    g.fillStyle = '#7e8793'; g.fillRect(x0 - 3, 2, 4, 1); g.fillRect(x1 - 1, 2, 4, 1);
+  }
+}
+// ...and the grille that came off one of them, leaning on the skirting
+// beside it (decision 11), at the back: 0.6 of a duct's size, dim and blue
+// for the distance, behind the line he walks on (rule 7: its slats look like
+// rungs, so they are drawn as far back as the rule asks).
+const GRILLE_COL = 268;
+// It leans on the skirting, so it moves with the skirting: at the wall's
+// parallax, 0.6, not the floor's (REVIEW-L1-R4, finding 3: drawn on the
+// play layer it slid along the board it was leaning on).
+const GRILLE = { w: 36, h: 20 };
+function grilleX() { return Math.round(cam.x) + Room.at(GRILLE_COL, 0.6, W, TILE) - Math.round(cam.x * 0.6); }
+function drawGrille() {
+  const x = grilleX(), base = GROUND_ROW * TILE, w = GRILLE.w, h = GRILLE.h;
+  if (x + w < cam.x || x > cam.x + W) return;
+  for (let k = 0; k < 4; k++) {                    // leaning: the top a pixel further back per band
+    const by = base - h + k * 5, lean = 3 - k;
+    ctx.fillStyle = '#4c5366'; ctx.fillRect(x + lean, by, w, 5);
+    ctx.fillStyle = '#6b7389'; for (let sx = x + lean + 3; sx < x + lean + w - 2; sx += 4) ctx.fillRect(sx, by + 1, 2, 3);
+  }
+  ctx.fillStyle = '#383e50'; ctx.fillRect(x, base - 1, w + 3, 1);
+}
+
+// THE KEY (ROOM-PLAN R2, item 6): a brass wind-up key, the one on his back,
+// in whole pixels - it was a stroked circle and two lines. It bobs a pixel
+// at a time.
+const KEY_ART = [
+  '.ooo..ooo.',
+  'oollooollo',
+  'ol..oo..lo',
+  'oo.oooo.oo',
+  '.ooo..ooo.',
+  '....oo....',
+  '....od....',
+  '...oood...',
+  '....od....',
+  '....od....',
+  '....odd...',
+  '....od....',
+  '....odd...',
+];
+function drawKeySprite(x, y) {
+  const C = { o: '#e3c04a', l: '#fff0a8', d: '#a07a20' };
+  for (let j = 0; j < KEY_ART.length; j++) for (let i = 0; i < KEY_ART[j].length; i++) {
+    const k = KEY_ART[j][i]; if (k === '.') continue;
+    ctx.fillStyle = C[k]; ctx.fillRect(x + i, y + j, 1, 1);
+  }
+}
+
+// A DRAWING PIN, point up, in whole pixels: the needle and its coloured head.
+const PIN_HEADS = [['#e15b4c', '#f28d7f', '#a8392e'], ['#4c7fd1', '#86aaea', '#2f5596'], ['#e3b13c', '#f3d47e', '#a87d1c'], ['#4fa36b', '#86c99b', '#2f7245']];
+function drawPin(c, x, y) {
+  const [head, lit, dark] = PIN_HEADS[Math.floor(hashN(c * 19 + 3) * PIN_HEADS.length)];
+  g2('#d9dde6', x + 9, y + 5, 2, 10); g2('#9aa1ad', x + 10, y + 5, 1, 10);
+  g2('#eef1f5', x + 9, y + 4, 1, 2);
+  g2(head, x + 4, y + 15, 12, 4); g2(dark, x + 4, y + 18, 12, 2); g2(lit, x + 5, y + 15, 9, 1);
+  g2(head, x + 6, y + 13, 8, 2); g2(lit, x + 7, y + 13, 3, 1);
+}
+
+// THE CHECKPOINT (ROOM-PLAN R2, item 6): a pencil stood in a rubber, with a
+// paper flag. Touched, the flag flies out; until then it is furled round the
+// pencil - a different SHAPE, not only a different colour, so it reads
+// without telling green from grey.
+function drawFlag(c, on) {
+  const x = c.flagX + 8, base = c.standY;
+  g2('#c97f8a', x - 5, base - 7, 13, 7); g2('#e8a0a8', x - 5, base - 7, 13, 2); g2('#a5616c', x - 5, base - 1, 13, 1);   // the rubber
+  g2('#e2b93b', x, base - 52, 3, 45); g2('#b8901f', x + 2, base - 52, 1, 45); g2('#f3d77a', x, base - 52, 1, 45);       // the pencil
+  g2('#e8cfa0', x, base - 56, 3, 4); g2('#3a3a42', x + 1, base - 58, 1, 2);                                              // its sharpened point
+  if (on) {
+    g2('#f4f1e8', x + 3, base - 52, 17, 11); g2('#d6d1c4', x + 3, base - 42, 17, 1);
+    for (let k = 0; k < 4; k++) g2('#4cd38a', x + 5, base - 50 + k, 8 - 2 * k, 1);                                       // a green pennant on the paper, not stripes that read as words
+    g2('#f4f1e8', x + 20, base - 50, 2, 7);
+  } else {
+    g2('#ddd8cb', x + 3, base - 52, 5, 20); g2('#b9b4a7', x + 7, base - 52, 1, 20); g2('#b9b4a7', x + 3, base - 33, 5, 1); // furled, hanging down
+  }
+}
+
+// THE TOY BOX (ROOM-PLAN R2, item 6): a cream-and-red shop box, the kind a
+// set of tin soldiers comes in, with the soldier printed on its lid - and
+// no writing on it (the word "TOYS" broke the room's rule against writing,
+// REVIEW-L1-R3, finding 12). When the last guard stops, its lid slides off
+// sideways and in behind the block wall beside it. Navy, and a lid that
+// rises, belong to the jack alone.
+//
+// It stands on end, not flat as the plan first had it: the clear sequence
+// (round 2) has him hop in and pop up to the waist, and its rim is the line
+// that hides him; a flat box would show him lying on the floor.
+// The lid moves in update() and the clear sequence, by the game's time;
+// drawing only reads it. Moved in draw(), two frames drawn back to back
+// differed by the lid alone, and a check comparing them counted the lid as
+// the hero.
+const boxLid = { slide: 0 };
+const BOX_SLIDE_SECS = 0.5;
+function stepBoxLid(dt) { boxLid.slide = guarded() ? 0 : Math.min(1, boxLid.slide + dt / BOX_SLIDE_SECS); }
+function drawToyBox(g) {
+  const x = g.x, top = g.y + 4, w = g.w, h = g.h - 4;
+  // The box: cream board, red bands, a shadow side, and the soldier printed
+  // on its front - smaller than he is and flattened into the print, clipped
+  // to the board (REVIEW-L1-R4, findings 7 and 8).
+  g2('#e9dcbf', x, top, w, h);
+  g2('#b8433a', x, top + 6, w, 4); g2('#b8433a', x, top + h - 8, w, 8);
+  g2('#8f3129', x + w - 3, top, 3, h);
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 3, top + 12, w - 8, h - 22); ctx.clip();
+  ctx.globalAlpha = 0.55;
+  Soldier.sheet.blit(ctx, Soldier.sheet.has('idle') ? 'idle' : Soldier.sheet.names[0], 1, x + Math.round((w - Soldier.box.w) / 2) - 6, top + 18);
+  ctx.globalAlpha = 1;
+  g2('rgba(233,220,191,0.4)', x + 3, top + 12, w - 8, h - 22);
+  ctx.restore();
+  // ITS LID IS ON TOP, where he goes in (REVIEW-L1-R4, finding 1: the lid
+  // came off the front, showing an inside that faced the camera, while he
+  // went in and came out over the top). Under it, the dark of the opening;
+  // the lid, a red cap, slides off sideways to the right and in behind the
+  // block wall.
+  g2('#2b2030', x + 3, top, w - 6, 6);
+  const wallX = (() => { let c = Math.floor((x + w) / TILE); while (c < COLS && !solidTile(tileAt(c, GROUND_ROW - 1))) c++; return c * TILE; })();
+  const ease = 1 - Math.pow(1 - boxLid.slide, 3);
+  const lx = Math.round(x - 2 + ease * (wallX - x + 2));
+  if (lx < wallX) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 3, top - 4, wallX - x + 3, 12); ctx.clip();
+    g2('#c24a3f', lx, top - 2, w + 4, 8); g2('#d9675b', lx, top - 2, w + 4, 2); g2('#8f3129', lx, top + 5, w + 4, 1);
+    ctx.restore();
+  }
 }
 
 function tin(x, y, w, h, body, dark, light) {
@@ -3198,13 +3378,7 @@ function drawFallen(kind, x, y, flash) {
 }
 
 function drawKey(p) {
-  ctx.strokeStyle = '#e3c04a'; ctx.lineWidth = 2;
-  const bob = Math.sin(stats.time * 4 + p.x) * 2;
-  ctx.beginPath();
-  ctx.arc(p.x + 6, p.y + 4 + bob, 4, 0, 7);
-  ctx.moveTo(p.x + 6, p.y + 8 + bob); ctx.lineTo(p.x + 6, p.y + 15 + bob);
-  ctx.moveTo(p.x + 6, p.y + 13 + bob); ctx.lineTo(p.x + 11, p.y + 13 + bob);
-  ctx.stroke();
+  drawKeySprite(Math.round(p.x + 1), Math.round(p.y + 1 + Math.sin(stats.time * 4 + p.x) * 2));
 }
 
 // A little toy whose spring has run down. Wind its key and it gets back up and
@@ -3236,18 +3410,6 @@ function drawRescue(t) {
   Rescue.sheet.blit(ctx, t.anim.pose(), 1, Math.round(t.x), Math.round(t.y));
 }
 
-function drawToyBox(g) {
-  // Shut while it is guarded; open, lid lifted off a dark inside, once
-  // the last guard stops.
-  const open = !guarded();
-  ctx.fillStyle = '#7b5aa6'; ctx.fillRect(g.x, g.y + 4, g.w, g.h - 4);
-  if (open) { ctx.fillStyle = '#2a1d3d'; ctx.fillRect(g.x + 2, g.y + 4, g.w - 4, 4); }
-  ctx.fillStyle = '#6a4b92'; ctx.fillRect(g.x, g.y - (open ? 5 : 0), g.w, 6);
-  ctx.fillStyle = open ? '#ffd36e' : '#b9a6d6';
-  ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('TOYS', g.x + g.w / 2, g.y + 18);
-  ctx.textAlign = 'left';
-}
 
 // ------------------------------------------------- the wind's ratchet --
 // See RATCHET_STEP. Driven by the game clock, so a test that steps update()
@@ -3351,6 +3513,7 @@ function outroHero(t) {
 function outroStep(dt) {
   if (!outro) beginOutro();
   const o = outro, t0 = o.t;
+  stepBoxLid(dt);
   o.t = Math.min(OUTRO.end, o.t + dt);
   const crossed = at => t0 < at && o.t >= at;
   const h = outroHero(o.t); player.x = h.x; player.y = h.y; player.vx = player.vy = 0;
@@ -3457,12 +3620,6 @@ function drawOutro() {
 }
 
 // A tall pencil standing on the floor, with a flag of paper on it.
-function drawFlag(c, on) {
-  const x = c.flagX + 8, base = c.standY;
-  ctx.fillStyle = '#9aa3b0'; ctx.fillRect(x, base - 54, 3, 54);
-  ctx.fillStyle = on ? '#4cd38a' : '#6b7280';
-  ctx.beginPath(); ctx.moveTo(x + 3, base - 54); ctx.lineTo(x + 20, base - 48); ctx.lineTo(x + 3, base - 42); ctx.closePath(); ctx.fill();
-}
 
 function drawHud() {
   if (state === 'clear') drawOutro();

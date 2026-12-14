@@ -38,6 +38,7 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
+| 4 | 342 / 342 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 481 KB | 2 should-fix, 7 nits: 2 + 5 fixed, 2 to Fahad or the parking lot | 0 of 2 | 12 |
 | 3 | 337 / 337 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.60 ms | 24.0 MB in 14 canvases | 470 KB | 3 should-fix, 9 nits, 1 blocker from before: 3 + 4 fixed, 1 to round 4, 1 to the parking lot, 4 no action | 0 of 2 | 10 |
 | 2 | 333 / 333 (after its review's fixes) | unchanged | unchanged; ranks C ×6 | unchanged; ranks A ×6 | unchanged; ranks C C C C D C (median 45.2) | unchanged | unchanged | unchanged | 0.30 / 0.70 ms | 22.6 MB in 13 canvases | 459 KB | 6 should-fix, 6 nits: 5 + 5 fixed, 1 partly true (disputed in part), 1 to Fahad | 0 of 2 | 9 |
 | 1 | 326 / 326 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | unchanged | 0.40 / 1.20 ms | 22.6 MB in 13 canvases | 449 KB | 2 should-fix, 5 nits: 2 + 4 fixed, 1 deferred to Fahad | 0 of 2 | 4 |
@@ -296,6 +297,66 @@ deliberate breaks, each failing its own check:
 x 5002 (col 250), in the first full run after the art. Drawing can't move a
 bot, and that bot is unseeded (parking lot). It passed on the next run.
 
+### Round 4: rulers, ducts, the grille, the key, pins, flags and the box (2026-12-14)
+
+**Built** (ROOM-PLAN R2, items 2, 4 and 6):
+- **The shelves are rulers**: three kinds, tick marks, no numbers, no
+  support drawn because nothing honestly holds them.
+- **The gaps are open ducts**, with a grille leaning at the back beside the
+  arena's duct.
+- **The key, the pins and the flags are whole-pixel sprites.** A flag's
+  state shows in its shape.
+- **The toy box is a cream-and-red shop box**, the soldier printed on its
+  lid. The lid slides off sideways behind the block wall when the guards
+  stop. The word "TOYS" is gone, which closes REVIEW-L1-R3's blocker.
+- **The box stands on end**, a change from the plan's flat box, so the
+  ending's hop in and pop up to the waist still works. It is in Fahad's
+  questions.
+
+**Proved:**
+- 342 of 342 checks. Five new ones in `test-room.js`:
+  - no text drawn anywhere along the level;
+  - the key, pins, flags and box drawn with no arc, stroke or path;
+  - the flag's state shown by shape;
+  - the lid on while guarded, off within a second, never over the wall;
+  - a duct reads as a hole, and the grille is 0.6 of it, dim, with
+    nothing to stand on.
+- **Six deliberate breaks**, each failing only its own check:
+  - "TOYS" back on the box;
+  - an arc in the key;
+  - the flag the same both ways;
+  - the lid unclipped;
+  - a bright bar on the grille;
+  - a duct filled in.
+- **Gate R2:** the bots match round 3 to the hundredth of a second.
+- **Draw cost** is 0.20 / 0.70 ms.
+- **Caught by a round 2 check:** the lid first moved inside `draw()`, so
+  two frames drawn back to back differed by the lid alone. Teach's "out of
+  sight below the rim" check counted that as 2135 pixels of him. The lid
+  now moves in `update()` and the clear sequence, by the game's time, and
+  drawing only reads it. After that, all four suites that touch it pass and
+  the bots are unchanged.
+
+**The review** (`REVIEW-L1-R4.md`; lens: art and readability). It
+passed the gate: the bots match `l1-r3` character for character in fresh
+pages, all 342 checks pass, and "TOYS" is gone. It found two should-fixes
+and seven nits.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| 1 | The box opens at the front, but he goes in and comes out over its top | should-fix | **Fixed.** The lid is a red cap on top, over the dark of the opening, and slides off sideways behind the wall. The soldier is printed on the front, which stays. Flat or upright remains Fahad's call. |
+| 2 | The duct check doesn't measure the grille (a 60 × 34 grille still passed, "36px") | should-fix | **Fixed.** It catches the grille's rectangles as drawn, for width and colour, and checks it moves at the wall's parallax. |
+| 3 | The grille is sized for 0.6 but scrolls with the floor | nit | **Fixed.** It's placed at the wall's parallax: −60 px on screen for a 100 px camera move. |
+| 4 | All three ruler runs come out steel, the pins' needle colour; boxwood would echo the springboard ruler | nit | **Fixed.** Two kinds, blue plastic and a lilac one, taken in turn. No boxwood, no steel. |
+| 5 | The radiator's pipe lines up behind a ruler's end and looks like a support | nit | **Parking lot.** It's a coincidence of parallax in a background prop. |
+| 6 | The touched flag's two green bars read as lines of writing | nit | **Fixed.** One small green pennant. |
+| 7 | The print hangs off the box's edge | nit | **Fixed.** The print is clipped inside the board. |
+| 8 | The print is a second hero at his own size | nit | **To Fahad**, as the review asks. It is now fainter (55%). |
+| 9 | Per-frame cost | nit | **No action.** Every spot is in the same range as before. |
+
+The two reworked checks were each broken on purpose: a full-size grille,
+the grille back on the floor's layer, and no lid cap all fail their checks.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -306,6 +367,9 @@ by priority.
   round 1, so a pass or fail is partly luck. Seeding it, or running it over
   a few fixed seeds, would make the check mean the same thing every time.
   (Systems; nit.)
+- **The radiator's valve pipe lines up behind a ruler's end** at cols
+  100–106 for a moment, and reads as a post holding it up. Moving the valve
+  a few pixels would clear it. (REVIEW-L1-R4, finding 5; nit.)
 - **Blocks and the book could be baked** into small sprites, if cost
   matters on a phone. Every spot is already cheaper than round 2.
   (REVIEW-L1-R3, finding 8; nit.)

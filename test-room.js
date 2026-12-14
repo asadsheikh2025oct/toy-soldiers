@@ -356,6 +356,114 @@ function runRoomTests() {
         `; stacks at x ${xs.join(', ')}, blocks ${sizes.join('/')}px (a play block is ${TILE}), reaching y ${reach.join(', ')} under the book's underside at ${under}`);
   }
 
+
+  // ------------------------------------- the play objects (stage R2, 2) --
+  const lumaOf = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const clean = () => { reset(); player.x = -9999; enemies.forEach(e => { e.alive = false; }); hint = null; cam.y = 0; };
+  // NO WRITING IN THE ROOM: every word the world draws is caught as it is
+  // drawn, along the whole level, the toy box included ("TOYS" was printed
+  // on it, REVIEW-L1-R3 finding 12). The HUD's own text is not the room's,
+  // and with no hint up it draws none.
+  {
+    const words = [], realFT = ctx.fillText;
+    ctx.fillText = function (t) { words.push(String(t)); return realFT.apply(this, arguments); };
+    try { for (let x = 0; x <= WORLD_W - W; x += W / 2) { clean(); cam.x = x; draw(); } } finally { ctx.fillText = realFT; }
+    reset();
+    rec('writing', 'nothing in the room is written on: no text drawn anywhere along the level, the toy box included',
+        words.length === 0, words.length ? `drawn: ${[...new Set(words)].map(w => '"' + w + '"').join(', ')}` : `${Math.ceil((WORLD_W - W) / (W / 2)) + 1} cameras, no text`);
+  }
+  // IN WHOLE PIXELS: the key, the pins, the flags and the box draw with no
+  // arc, stroke or path - rule 3 (the key was a stroked circle, the pin an
+  // arc and a triangle).
+  {
+    const calls = {}, real = {};
+    for (const k of ['arc', 'stroke', 'lineTo', 'fill']) { real[k] = ctx[k]; ctx[k] = function () { calls[k] = (calls[k] || 0) + 1; return real[k].apply(this, arguments); }; }
+    try {
+      clean(); const p = pickups[0]; drawKey(p);
+      let pc = -1, pr = 0; for (let c = 0; c < COLS && pc < 0; c++) for (let r = -UPPER; r < ROWS; r++) if (tileAt(c, r) === '^') { pc = c; pr = r; break; }
+      drawPin(pc, pc * TILE, pr * TILE);
+      drawFlag(spawn.checks[0], false); drawFlag(spawn.checks[0], true);
+      drawToyBox(spawn.goal);
+    } finally { for (const k in real) ctx[k] = real[k]; }
+    reset();
+    rec('pixels', 'the key, the pins, the flags and the toy box are whole pixels: no arc, stroke or path',
+        Object.keys(calls).length === 0, Object.keys(calls).length ? JSON.stringify(calls) : 'none');
+  }
+  // THE FLAG says touched by its SHAPE, not only its colour: furled, the
+  // paper hangs within a few pixels of the pencil; touched, it flies out.
+  {
+    // Every rectangle the flag draws, caught as drawn: how far right of the
+    // pencil's own right edge (x + 3) anything goes.
+    const reach = on => {
+      const c = spawn.checks[0], x = c.flagX + 8, rects = [], realFR = ctx.fillRect;
+      ctx.fillRect = function (rx, ry, w, h) { rects.push(rx + w); return realFR.apply(this, arguments); };
+      try { drawFlag(c, on); } finally { ctx.fillRect = realFR; }
+      return Math.max(...rects) - (x + 3);
+    };
+    const off = reach(false), on = reach(true);
+    reset();
+    rec('flag', 'a touched flag flies out from its pencil; an untouched one hangs furled beside it - told apart by shape',
+        off > 0 && off <= 6 && on >= 15, `furled: paper out to ${off}px from the pencil; touched: ${on}px`);
+  }
+  // THE TOY BOX'S LID: on the box while it is guarded; when the guards stop
+  // it slides off sideways and is gone within a second, and at no point is
+  // it drawn over the block wall it slides in behind.
+  {
+    clean();
+    const g = spawn.goal;
+    let wallX = Math.floor((g.x + g.w) / TILE); while (wallX < COLS && !solidTile(tileAt(wallX, GROUND_ROW - 1))) wallX++; wallX *= TILE;
+    cam.x = WORLD_W - W;
+    // the top of the box, where he goes in: the lid's red cap, or the dark
+    // of the opening under it
+    const at = () => { const d = ctx.getImageData(Math.round(g.x + 10 - cam.x), Math.round(g.y + 4 + 3), 1, 1).data; return lumaOf(d, 0); };
+    const wallStrip = () => ctx.getImageData(Math.round(wallX - cam.x) + 1, Math.round(g.y + 6), 6, g.h - 12).data;
+    // guarded: put one guard back
+    const guard = enemies.find(e => e.guard); guard.alive = true; guard.x = -9999;
+    stepBoxLid(1 / 60); draw();
+    const shut = at(), wall0 = wallStrip();
+    guard.alive = false;
+    let over = 0, frames = 0;
+    for (; frames < 60 && boxLid.slide < 1; frames++) { stepBoxLid(1 / 60); draw(); const w1 = wallStrip(); for (let i = 0; i < w1.length; i++) if (w1[i] !== wall0[i]) { over++; break; } }
+    draw();
+    const open = at();
+    reset();
+    rec('box', 'the toy box\'s lid is on while it is guarded, slides off within a second when the guards stop, and never shows over the wall beside it',
+        shut > 80 && open < 60 && frames <= 60 && over === 0,
+        `at the box's top: luma ${shut.toFixed(0)} guarded (the lid), ${open.toFixed(0)} after ${frames} frames (the dark inside); frames with the lid over the wall: ${over}`);
+  }
+  // THE DUCTS read as holes: steel at their sides, dark in the middle. The
+  // GRILLE beside one is at the back: rule 7's 0.6 of the duct it came off,
+  // dim, and nothing there to stand on.
+  {
+    clean();
+    let c = 1; while (c < COLS && !(tileAt(c, GROUND_ROW) !== '#' && tileAt(c - 1, GROUND_ROW) === '#')) c++;
+    let e = c; while (tileAt(e + 1, GROUND_ROW) !== '#') e++;
+    cam.x = Math.max(0, c * TILE - 200); draw();
+    const side = ctx.getImageData(Math.round(c * TILE - cam.x) + 1, GROUND_ROW * TILE + 8, 1, 1).data;
+    const mid = ctx.getImageData(Math.round((c + e + 1) / 2 * TILE - cam.x), GROUND_ROW * TILE + 30, 1, 1).data;
+    let gc = GRILLE_COL, ge = gc; while (ge > 0 && tileAt(ge, GROUND_ROW) === '#') ge--;      // the duct before the grille
+    let gs = ge; while (tileAt(gs - 1, GROUND_ROW) !== '#') gs--;
+    // The grille measured as drawn (REVIEW-L1-R4, finding 2: this used to
+    // read a fixed box and print a fixed "36px"): every rectangle it paints,
+    // caught, for its width and its colours; and where it lands at two
+    // cameras, to see it moves at the wall's parallax.
+    cam.x = Math.max(0, GRILLE_COL * TILE - 200); draw();
+    const rects = [], realFR = ctx.fillRect;
+    ctx.fillRect = function (x, y, w, h) { rects.push({ x, w, c: ctx.fillStyle }); return realFR.apply(this, arguments); };
+    let at1, at2;
+    try { at1 = grilleX(); drawGrille(); cam.x += 100; at2 = grilleX(); } finally { ctx.fillRect = realFR; }
+    const gw = rects.length ? Math.max(...rects.map(q => q.x + q.w)) - Math.min(...rects.map(q => q.x)) : 0;
+    const hexL = h => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255); };
+    const gmax = Math.max(0, ...rects.filter(q => /^#/.test(q.c)).map(q => hexL(q.c)));
+    const moved = (at2 - at1) - 100;                                      // on screen, against a 100px camera move
+    const ductW = (ge - gs + 1) * TILE;
+    reset();
+    rec('duct', 'a duct reads as a hole with steel sides, and the grille that came off it leans at the back: 0.6 of the duct, dim, nothing to stand on',
+        lumaOf(side, 0) > 90 && lumaOf(mid, 0) < 40 && gw > 0 && gw <= Math.round(ductW * 0.6) + 3 && gmax < 140 && Math.abs(moved + 60) <= 1 &&
+        !solidTile(tileAt(GRILLE_COL, GROUND_ROW - 1)) && !shelfTile(tileAt(GRILLE_COL, GROUND_ROW - 1)),
+        `duct cols ${c}-${e}: side luma ${lumaOf(side, 0).toFixed(0)}, middle ${lumaOf(mid, 0).toFixed(0)}; grille ${gw}px wide as drawn beside a ${ductW}px duct (0.6 of it is ${Math.round(ductW * 0.6)}; its lean adds 3), brightest luma ${gmax.toFixed(0)}, ${moved}px on screen for a 100px camera move (the wall's 0.6 is -60), tile under it "${tileAt(GRILLE_COL, GROUND_ROW - 1)}"`);
+  }
+
   Sfx.muted = wasMuted;
   const failures = out.filter(r => !r.pass);
   const lines = out.map(r => `${r.pass ? 'ok  ' : 'FAIL'} [${r.area}] ${r.name} — ${r.detail}`);

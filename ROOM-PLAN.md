@@ -868,6 +868,36 @@ waits on Fahad.
 
 Fahad's play is queued in `FOR-FAHAD.md`.
 
+**R2, part 2 (level-1 rounds, round 4; 2026-12-14).**
+- **The shelves are rulers**: boxwood, clear blue plastic and steel, with
+  tick marks and no numbers. Nothing in the room really holds them up where
+  they are, so no support is drawn and they stay free, as the planks were.
+  They're rulers, not pencils, because the loose pencils on the floor roll
+  you off, and a pencil you could stand on would teach the opposite.
+- **The gaps are open heating ducts**, baked with the floor: galvanised
+  sides fading into the dark, and a steel flange round each opening. The
+  grille that came off one leans on the skirting beside the arena's duct
+  (cols 265–267), at the back: 36 px, which is 0.6 of the duct, dim and
+  slatted, with nothing to stand on.
+- **The key** is a brass wind-up key in whole pixels, the one on his back.
+  It was a stroked circle.
+- **The pins** are whole pixels, a needle and a coloured head: red, blue,
+  yellow or green.
+- **The checkpoint** is a pencil stood in a rubber, with a paper flag.
+  Touched, the flag flies out; untouched, it hangs furled beside the
+  pencil. They differ in shape, not only colour.
+- **The toy box** is a cream-and-red shop box with the soldier printed on
+  its lid, and no writing: the word "TOYS" was printed on it, against the
+  room's rule (REVIEW-L1-R3, finding 12). When the last guard stops, its lid
+  slides off sideways over half a second, in behind the block wall beside
+  it.
+  - **It stands on end, not flat as this plan first had it.** The clear
+    sequence (round 2) has him hop into the box and pop up to the waist,
+    with the rim hiding him; a flat box would show him lying on the floor.
+    That is a change to the plan's picture, in `FOR-FAHAD.md`.
+
+**Gate R2, part 2:** the bots match round 3 to the hundredth of a second.
+
 ### Stage R3b — The desk, drawn
 
 The greybox gets its art, at 1.0, in the play layer.
