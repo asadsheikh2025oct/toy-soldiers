@@ -64,11 +64,13 @@ async function runAudioTests() {
   const render = async (fn, secs = 3, opts = {}) => {
     const rate = opts.sr || SR;
     const oc = new OfflineAudioContext(1, Math.ceil(rate * secs), rate);
+    const keepRng = Audio2.rng;
     const keep = { ctx: Audio2.ctx, bus: Audio2.bus, musicGain: Audio2.musicGain, musicOut: Audio2.musicOut, sfx: Audio2.sfx,
                    noise: Audio2.noise, muted: Audio2.muted, sfxOn: Audio2.sfxOn, musicOn: Audio2.musicOn };
     const rnd = Math.random;
     try {
       Math.random = seeded(opts.seed == null ? 1 : opts.seed);
+      Audio2.rng = Math.random;                       // the sound's own random, seeded for the render
       Audio2.ctx = null; Audio2.muted = !!opts.muted;
       Audio2.sfxOn = opts.sfxOn !== false; Audio2.musicOn = opts.musicOn !== false;
       Audio2.init(oc);
@@ -81,6 +83,7 @@ async function runAudioTests() {
     } finally {
       Math.random = rnd;
       Object.assign(Audio2, keep);
+      Audio2.rng = keepRng;
     }
   };
 
@@ -258,6 +261,17 @@ async function runAudioTests() {
     rec('phone', 'every voice still clears -40dBFS through a 300 Hz high-pass, as a phone speaker plays it', quiet.length === 0,
         VOICES.map(k => `${k} ${db(HP[k])}`).join(', ') + (quiet.length ? ` — UNDER: ${quiet.join(', ')}` : ''));
 
+    // THE SOUND HAS ITS OWN RANDOM (REVIEW-L1-R8, S2): with a live context,
+    // every voice and a bar of music draw nothing from Math.random, which is
+    // the game's - and the bots' seeded stream.
+    {
+      Sfx.init();
+      const realR = Math.random; let draws = 0;
+      Math.random = function () { draws++; return realR(); };
+      try { for (const k of VOICES) Sfx[k](...(args[k] || [])); Music.bookAhead(8); } finally { Math.random = realR; }
+      rec('random', 'with a live audio context, no voice and no bar of music draws on the game\'s random numbers',
+          Audio2.ready() && draws === 0, `context ${Audio2.ready()}; ${VOICES.length} voices and a bar of music drew ${draws} times`);
+    }
     // THE MUSIC (round 5). Eight bars of it, rendered through the same bus.
     // It must be heard and sit under the effects through the phone's
     // high-pass: its loudest moment under the shot, the sound heard most in

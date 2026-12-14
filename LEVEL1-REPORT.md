@@ -39,7 +39,8 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
-| 8 | 354 / 354 | unchanged from round 7 | unchanged | unchanged | unchanged from round 7 | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.30 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | *(review pending)* | 0 of 2 | 19 |
+| 9 | 354 / 354 twice in one page, then 357 / 357 | 0/6 clear, collapses 8 9 9 9 9 9 | 6/6, collapses 1 1 1 1 2 1 | unchanged, 6/6 | 6/6, 53.5–69.2 s, ranks D C C C D C | 267 ×6, 285 ×3, 277 ×3, … | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 497 KB | *(review pending)* | 0 of 2 | 20 |
+| 8 | 354 / 354 | unchanged from round 7 | unchanged | unchanged | unchanged from round 7 | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.30 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | 4 should-fix, 3 nits: all fixed | 0 of 2 | 19 |
 | 7 | 354 / 354 | 0/6 clear, unchanged | unchanged | unchanged | 6/6, 58.6 s med (53.5–69.2), collapses 4 2 3 3 4 4; ranks D C C C D C (median 45.8) | 267 ×6, 285 ×3, 277 ×3, 268, 281, 283, 301, 302 | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | 1 should-fix, 6 nits: 1 + 5 fixed, 1 no action | 0 of 2 | 19 |
 | 6 | 350 / 350 | — (a review round; nothing built) | | | | | | | | | | 0 blockers, 4 should-fix, 10 nits | 0 of 2 | 16 |
 | 5 | 350 / 350 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 491 KB | 3 should-fix, 12 nits: 3 + 7 fixed, 2 to the parking lot, 3 to Fahad; the melody rewritten | 0 of 2 | 16 |
@@ -583,6 +584,42 @@ suite in the same page. Its cause is not found. One lead, not confirmed:
 the teach suite's synthetic key presses launch the game from the splash,
 which sets `started` for the rest of the page.
 
+### Round 9: the last fixes (2026-12-14)
+
+**Round 8's review** (`REVIEW-L1-R8.md`; lens: systems and tests) found no
+blocker, four should-fixes and three nits, and found the cause of the old
+desk-after-teach failure.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| S1 | A climb is a fresh press, then a hold, and each hint named only one half. A player already holding jump hopped at the leg and was told to keep holding. | should-fix | **Fixed.** All three climb hints say "PRESS AND HOLD": the first touch, and back to the leg or the cable. Teach, desk and game's checks each require both verbs. |
+| S2 | The sounds drew on the game's random numbers once a page had audio, so seeded bot runs differed after the first tap or the audio suite | should-fix | **Fixed.** `audio.js` has a random of its own, taken at load. The audio suite seeds it for its renders. A new check: with a live context, every voice and a bar of music draw nothing from `Math.random`. |
+| S3 | **The desk leak, found by the review:** teach's pause check left the frame clock a second ahead, and the real frames after it ran the art backwards into a collapse pose | should-fix | **Fixed.** `frame()` clamps its step at zero, and teach puts the clock back. A new check: a frame behind the last is a frame of no time. All 12 suites pass twice in one page, desk after teach included. |
+| S4 | The game suite stored a 0.07 s clear as the player's real best | should-fix | **Fixed.** Its cheer check uses a test key. A new check: the suite leaves the player's best as it found it. The pane's stored 0.07 s best was cleared. |
+| N1 | The playthrough bot loops at col 250 on seed 37: it gives up on a toy, walks on, turns back for it, and hops | nit | **Fixed.** It doesn't turn back for a toy it gave up on. The three-seed check also requires three different runs, so a bot that ignored its seed would fail. |
+| N2 | No check holds the first key's place | nit | **Fixed.** The respawn check also asks that the first key lies between flag 1 and its pin. |
+| N3 | The rank lever's words read `stats`, not the run it was given | nit | **Fixed.** `rankLever(r, s)`. The check's "all but toys" case now expects "stop the 10 toys". |
+
+**Proved:**
+- All 12 suites pass, twice in one page, in order (354 of 354 each time),
+  before the three new guard checks. With them, 357 of 357.
+- **Five deliberate breaks**, each failing its own check:
+  - the sound sharing the game's random;
+  - the clock clamp removed;
+  - the game suite writing the real best;
+  - PRESS alone in the back-to-the-leg hint;
+  - the lever reading `stats`.
+- **The bots, re-baselined.** They are now identical in a page with an
+  audio context and one without (checked: 24 runs each, the same to the
+  hundredth). Against round 8 they moved slightly, because the sounds'
+  variation drew on the game's stream even with no context, and no longer
+  does:
+  - the walker: 8 collapses on seed 1, not 9;
+  - the sprayer: 57.3 s, not 58.2, on seed 5;
+  - the person bot: seeds 1 and 2 a tenth of a second quicker.
+
+  All stay in their bands.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -593,7 +630,7 @@ by priority.
   round 1, so a pass or fail is partly luck. Seeding it, or running it over
   a few fixed seeds, would make the check mean the same thing every time.
   (Systems; nit.)
-- **The desk suite's cushion check fails after the teach suite** in the
+- ~~**The desk suite's cushion check fails after the teach suite**~~ *Found by REVIEW-L1-R8 and fixed in round 9: the frame clock ran backwards.* in the
   same page (REVIEW-L1-R5, N10). It is the round 2 flake, now placed: some
   state leaks out of teach. Alone it passes. (Systems; nit.)
 - **On the touch camera the rank differs:** the sprayer earns a B on seeds

@@ -314,10 +314,11 @@ const KEYNAME = { ArrowLeft: '←', KeyA: 'A', ArrowRight: '→', KeyD: 'D', Spa
                   KeyJ: 'J', KeyZ: 'Z', ShiftLeft: 'SHIFT' };
 function nameKey(k, code) { if (input.keys[k] !== undefined && KEYNAME[code]) input.keys[k] = KEYNAME[code]; }
 const btn = k => (input.touch ? WORDS.pads : input.keys)[k];
-// How to climb, in the device's words: let go of the arrow, HOLD jump. A
-// press only grabs: a tap lifts him 13 px and he slides back down, and the
-// climb to the top takes jump held (REVIEW-L1-R7, should-fix).
-const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  HOLD  ${btn('jump')}  TO CLIMB`;
+// How to climb, in the device's words. A climb is a fresh PRESS of jump to
+// grab, then jump HELD to go up: a tap lifts him 13 px and he slides back
+// (REVIEW-L1-R7), and jump held from before never grabs at all (REVIEW-L1-R8,
+// S1). So every climb hint names both, and the arrow to let go of.
+const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  PRESS AND HOLD  ${btn('jump')}  TO CLIMB`;
 if (settings.touch) document.documentElement.classList.add('touch-ui');
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
@@ -1177,7 +1178,7 @@ function update(dt) {
       const back = !onCushion(player) && !player.onRoller && !climbAt(player) ? climbAlong(stood) : null;
       const J = btn('jump'), way = d => btn(d < 0 ? 'left' : 'right');
       say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
-        : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`);
+        : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`);
       player.stuck = 0;
     }
   }
@@ -3591,13 +3592,13 @@ function clipToBox() {
 // WHAT WOULD LIFT THE RANK MOST (REVIEW-L1-R6, S3): of the four parts, the
 // one with the most points still to win, said in a few words - two very
 // different clears both came out C, and the card only said "play again".
-function rankLever(r) {
-  const P = r.parts, toys = enemies.length, left = toys - stats.kills;
+function rankLever(r, s = stats) {
+  const P = r.parts, toys = enemies.length, left = toys - s.kills;
   const gains = [
     ['toys', 40 - P.toys, `stop the ${left} ${left === 1 ? 'toy' : 'toys'} still going`],
     // Time counts only under RANK_SLOW: a slow first clear needs to hear that
     // number, not the one for full marks (REVIEW-L1-R7).
-    ['time', 25 - P.time, stats.time >= RANK_SLOW ? `a run under ${RANK_SLOW}s - time counts from there` : `a quicker run - full marks for time at ${RANK_FAST}s`],
+    ['time', 25 - P.time, s.time >= RANK_SLOW ? `a run under ${RANK_SLOW}s - time counts from there` : `a quicker run - full marks for time at ${RANK_FAST}s`],
     ['collapses', 25 - P.collapses, 'fewer collapses'],
     ['rescued', 10 - P.rescued, 'wind up the run-down toy'],
   ].sort((a, b) => b[1] - a[1]);
@@ -3848,7 +3849,10 @@ addEventListener('keydown', e => {
 });
 addEventListener('pointerdown', e => { if (paused && !(e.target && /^(pause|shake|mute|music)-btn$/.test(e.target.id))) unpause(); });
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  // Never below zero: a timestamp behind the last one (a test driving its
+  // own clock left `last` a second ahead) ran the art backwards and held
+  // him in a collapse pose (REVIEW-L1-R8, S3).
+  const dt = Math.max(0, Math.min(0.05, (t - last) / 1000 || 0));
   last = t;
   const held = started && !paused ? tick(dt) : false;
   draw();

@@ -202,7 +202,7 @@ async function runTeachTests() {
         // starts music that was not playing when it paused.
         const musicNow = Music.playing === musicBefore;
         r = { p1, letGo, still, stillAfterFocus, back, moved, byKey, enterGoes, unfocused, tapOnly, musicNow };
-      } finally { window.requestAnimationFrame = raf; started = keepStarted; unpause(); clear(); }
+      } finally { last = performance.now(); window.requestAnimationFrame = raf; started = keepStarted; unpause(); clear(); }   // its own clock put back (REVIEW-L1-R8, S3)
       rec('pause', 'leaving the window pauses it and lets go of every button; nothing runs, coming back does not start it, a key does; P pauses',
           r.p1 && r.letGo && r.still === 0 && r.stillAfterFocus && r.back && r.moved > 0 && r.byKey,
           `on blur paused ${r.p1}, buttons let go ${r.letGo}; clock over 0.5s paused +${r.still.toFixed(3)}s; ` +
@@ -498,8 +498,8 @@ async function runTeachTests() {
       const atFoot = !!climbAt(player);
       hint = null; for (let i = 0; i < 30; i++) { keys.left = true; steps(1); } clear(); for (let i = 0; i < 30; i++) { keys.right = true; steps(1); } clear();
       const again = hint && hint.text;
-      rec('climb', 'at the foot of the first climb, pushing into it, he is told at once: let go of the arrow and HOLD jump (a press only grabs) - and only once',
-          atFoot && at !== null && at < 0.6 && text.includes(btn('right')) && text.includes(btn('jump')) && /LET GO/.test(text) && /HOLD/.test(text) && !again,
+      rec('climb', 'at the foot of the first climb, pushing into it, he is told at once: let go of the arrow, PRESS AND HOLD jump (a press grabs, the hold climbs) - and only once',
+          atFoot && at !== null && at < 0.6 && text.includes(btn('right')) && text.includes(btn('jump')) && /LET GO/.test(text) && /PRESS/.test(text) && /HOLD/.test(text) && !again,
           `at col ${foot.c}: told "${text}" after ${at === null ? '-' : at.toFixed(2)}s of pushing in; at a climb ${atFoot}; back again: ${again ? '"' + again + '"' : 'nothing'}`);
     }
     // THE RUN-DOWN TOY IS SAID FOR WHAT IT IS (S2), once, passing near it;
@@ -537,18 +537,24 @@ async function runTeachTests() {
       });
       reset();
       const safe = RUN * 0.4;
+      // ...and the first key lies between where flag 1 puts him and its pin, so
+      // a run from the flag takes it before the hazard (REVIEW-L1-R8, N2).
+      reset(); spawn.at = 0; respawn();
+      const x1 = player.x, pinC = (() => { let c = Math.floor(x1 / TILE); while (c < COLS && tileAt(c, GROUND_ROW - 1) !== '^') c++; return c; })();
+      const keyBetween = pickups.some(p => p.x >= x1 && p.x + p.w <= pinC * TILE && Math.abs(p.y + p.h - GROUND_ROW * TILE) < TILE);
+      reset();
       rec('respawn', `from every flag, running on, the first pin is more than 0.4 s away (${safe.toFixed(0)} px at a run)`,
-          rows.every(q => q.d > safe), rows.map(q => `flag at col ${q.at}: ${q.d === Infinity ? 'no pin in 20 tiles' : q.d + 'px to the first pin'}`).join('; '));
+          rows.every(q => q.d > safe) && keyBetween, `first key between flag 1 and its pin: ${keyBetween}; ` + rows.map(q => `flag at col ${q.at}: ${q.d === Infinity ? 'no pin in 20 tiles' : q.d + 'px to the first pin'}`).join('; '));
     }
     // THE CARD SAYS WHAT WOULD LIFT THE RANK MOST (S3): whichever part has the
     // most points still to win.
     {
-      const lever = o => rankLever(runScore(Object.assign({ kills: enemies.length, rescued: rescues.length, deaths: 0, time: 40 }, o)));
+      const lever = o => { const s = Object.assign({ kills: enemies.length, rescued: rescues.length, deaths: 0, time: 40 }, o); return rankLever(runScore(s), s); };
       // The lever reads stats.time for its wording, so the time is set there too.
-      const at = (o, tm) => { const k = stats.time; stats.time = tm; try { return lever(Object.assign({ time: tm }, o)); } finally { stats.time = k; } };
+      const at = (o, tm) => lever(Object.assign({ time: tm }, o));
       const slow = at({}, 200), soon = at({}, 70), few = at({ kills: 3 }, 40), lost = at({ deaths: 6 }, 40), alone = at({ rescued: 0 }, 40);
       rec('rank', 'the clear card names the part that would lift the rank most: time, toys, collapses or the run-down toy',
-          new RegExp(`under ${RANK_SLOW}s`).test(slow) && /quicker/.test(soon) && /stop the \d+ toys/.test(few) && /fewer collapses/.test(lost) && /run-down toy/.test(alone),
+          new RegExp(`under ${RANK_SLOW}s`).test(slow) && /quicker/.test(soon) && new RegExp(`stop the ${enemies.length - 3} toys`).test(few) && /fewer collapses/.test(lost) && /run-down toy/.test(alone),
           `all but time, 200s: "${slow}"; 70s: "${soon}"; all but toys: "${few}"; all but collapses: "${lost}"; all but the rescue: "${alone}"`);
     }
     // --------------------------------- the music and the pause (round 5) --
@@ -570,6 +576,22 @@ async function runTeachTests() {
       rec('music', 'pausing stops the music and going on starts it; paused before it first comes in, it comes in when play goes on',
           r.was && r.stopped && r.back && r.notYet && r.late,
           `playing ${r.was}; paused: stopped ${r.stopped}; on again: playing ${r.back}; its first cue while paused: held ${r.notYet}, playing once going on ${r.late}`);
+    }
+    // A CLOCK THAT GOES BACK runs nothing backwards (REVIEW-L1-R8, S3): a frame
+    // with a timestamp behind the last one is a frame of no time.
+    {
+      const keepStarted = started, raf = window.requestAnimationFrame, keepLast = last;
+      let dts;
+      try {
+        window.requestAnimationFrame = () => 0; reset(); started = true;
+        const lock0 = art.lock; const t0 = stats.time;
+        frame(keepLast + 2000); const a1 = artDt;
+        frame(keepLast + 1000); const a2 = artDt;
+        dts = { a1, a2, lock: art.lock - lock0, back: stats.time - t0 };
+      } finally { window.requestAnimationFrame = raf; started = keepStarted; last = performance.now(); reset(); }
+      rec('clock', 'a frame whose timestamp is behind the last one is a frame of no time: nothing runs backwards',
+          dts.a2 === 0 && dts.a1 >= 0 && dts.lock <= 0.05 + 1e-9,
+          `a frame 1 s behind the last: art step ${dts.a2}s (the frame before it ${dts.a1}s); art lock grew by ${dts.lock.toFixed(3)}s`);
     }
     // ---------------------------------------- screen shake off (round 5) --
     // Switched off, a shake in flight moves nothing; switched on, it does.

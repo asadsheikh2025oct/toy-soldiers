@@ -17,6 +17,13 @@
 
 const Audio2 = (() => {
   'use strict';
+  // THE SOUND'S OWN RANDOM (REVIEW-L1-R8, S2). It drew on Math.random, the
+  // same stream as the toys - but only once a context existed - so a seeded
+  // bot ran a different run after the first tap, or after the audio suite,
+  // than before it, and a change to a sound alone could move the bots. The
+  // reference is taken at load, before any test seeds Math.random; the
+  // audio suite sets A.rng itself to render the same noise every time.
+  const nativeRandom = Math.random;
 
   // ----------------------------------------------------------- the bus ----
   // One gain between every voice and the speakers, so `duck` can dip the lot
@@ -26,6 +33,7 @@ const Audio2 = (() => {
   // button and the button felt broken.
   const A = {
     ctx: null, bus: null, musicGain: null, sfx: null, noise: null, sfxOn: true, musicOn: true,
+    rng: nativeRandom,
     muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
 
     // `given` is for test-audio.js, which hands in an OfflineAudioContext so
@@ -57,7 +65,7 @@ const Audio2 = (() => {
       // most of why the whole sound set costs nothing to load.
       const buf = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < d.length; i++) d[i] = this.rng() * 2 - 1;
       this.noise = buf;
     },
 
@@ -117,7 +125,7 @@ const Audio2 = (() => {
       const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
       const h = this.ctx.createBiquadFilter(), l = this.ctx.createBiquadFilter();
       src.buffer = this.noise;
-      src.playbackRate.value = 0.8 + Math.random() * 0.4;     // so repeats are not the same slice of noise
+      src.playbackRate.value = 0.8 + this.rng() * 0.4;     // so repeats are not the same slice of noise
       h.type = 'highpass'; h.frequency.value = hp;
       l.type = 'lowpass';  l.frequency.value = lp;
       g.gain.value = 0;                                        // see tone(): the stray full-gain sample
@@ -154,7 +162,7 @@ const Audio2 = (() => {
 
     // Small pitch wobble so a sound fired twenty times a minute does not
     // become a machine.
-    vary(v, amt = 0.06) { return v * (1 + (Math.random() * 2 - 1) * amt); },
+    vary(v, amt = 0.06) { return v * (1 + (this.rng() * 2 - 1) * amt); },
 
     // Dip the music under a big moment and let it swell back.
     duck(level, seconds) {

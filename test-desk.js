@@ -370,7 +370,7 @@ function runDeskTests() {
         for (let i = 0; i < n; i++) { player.wind = 100; keys.jump = jump(i); steps(1); if (hint && first === null) first = { text: hint.text, air: !player.onGround && player.vy !== 0 }; }
         clear();
         // In the device's own words (stage D): whichever the game is using now.
-        const want = `${btn(end.s > 0 ? 'left' : 'right')}  PRESS  ${btn('jump')}  ON THE ${end.ch === 'L' ? 'CABLE' : 'LEG'}`;
+        const want = `${btn(end.s > 0 ? 'left' : 'right')}  PRESS AND HOLD  ${btn('jump')}  ON THE ${end.ch === 'L' ? 'CABLE' : 'LEG'}`;
         const stoodRow = Math.floor((player.lastGroundY + player.h + 1) / TILE);
         told.push({ ...end, how, text: first && first.text, air: first && first.air, ok: !!first && first.text === want && !player.climb && stoodRow === end.fr });
       }

@@ -46,6 +46,11 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
      speakers, the shot, and the minor-chord voices. Try them on a phone's
      own speaker if you can.
 
+**If you ever ran the test suites in your own browser** (before round 9),
+the game may have stored a fake best time of 0.1 s. Clear the site's
+storage, or run `localStorage.removeItem('ts-best-1')` in the console,
+before you judge "NEW BEST".
+
 ## Taste calls
 
 1. **The strip under the chair seat** (REVIEW-L1-R1, finding 4). Above the

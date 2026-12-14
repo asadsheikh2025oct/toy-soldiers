@@ -8,6 +8,9 @@
 // the map baked into game.js is still what the generator produces.
 
 function runTests() {
+  // The player's own best, read before and checked after: this suite clears
+  // the level for real and once wrote a 0.07 s clear there (REVIEW-L1-R8, S4).
+  const bestBefore = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
   const wasMuted = Sfx.muted;
   Sfx.muted = true;
   const out = [];
@@ -316,7 +319,8 @@ function runTests() {
   // took 59-117s over seeds 1-8, and 120 was a coin toss at the top end.
   // Over three seeds, all of which must clear, now that a seed is a run.
   const helpless = [1, 2, 3].map(seed => playBot(180, { jump: 'smart', fire: true, noAssist: true, seed }));
-  const withoutAssist = { cleared: helpless.every(r => r.cleared), deaths: helpless.map(r => r.deaths).join('/') };
+  // ...and three seeds that are three runs, not one run three times.
+  const withoutAssist = { cleared: helpless.every(r => r.cleared) && new Set(helpless.map(r => r.secs.toFixed(2))).size > 1, deaths: helpless.map(r => r.deaths + ' in ' + r.secs.toFixed(1) + 's').join(' / ') };
   // Finished, not finished unhurt: "and without a collapse" was the old
   // level's ceiling, and stage C's is supposed to be losable. The bar for
   // fair is test-challenge.js's careful bot, which clears every seed.
@@ -425,12 +429,12 @@ function runTests() {
   // Since the desk (room plan, stage R3a) it gets him as far as the climb:
   // a climb starts on a fresh press of jump (decision 6), which a player who
   // never lets go never makes. So the game must tell him, at the foot of it,
-  // to press - not "hold", which is the jump's advice and the wrong one here.
+  // to press - and then hold (REVIEW-L1-R8, S1: the hint names both).
   {
     const r = playBot(120, { jump: 'always', fire: true });
     const foot = Math.min(...LEVEL.map.map(row => row.indexOf('H')).filter(c => c >= 0)) - 1;
-    rec('playthrough', 'holding every button down gets you to the desk, and you are told to press to climb',
-        r.far >= foot * TILE - 10 && r.hints.some(h => /CLIMB/.test(h)),
+    rec('playthrough', 'holding every button down gets you to the desk, and you are told to press and hold to climb',
+        r.far >= foot * TILE - 10 && r.hints.some(h => /CLIMB/.test(h) && /PRESS/.test(h) && /HOLD/.test(h)),
         `${Math.round(r.far)}/${WORLD_W}px in ${r.secs.toFixed(0)}s (the climb starts at col ${foot + 1}); ` +
         `said: ${r.hints.map(h => '"' + h + '"').join(', ') || 'nothing'}; collapses ${r.deaths}`);
   }
@@ -773,6 +777,9 @@ function runTests() {
   // Cleared for real, at the toy box (stage D made the clear screen a
   // sequence: he hops into the box and the dim comes in after), and played
   // to the end of it - the frame a player looks at.
+  // Under a test key: cleared for real, this wrote a 0.07 s clear as the
+  // player's own best (REVIEW-L1-R8, S4). Put back after the check.
+  const keepBestKey = BEST_KEY; BEST_KEY = 'ts-test-best';
   reset();
   enemies.forEach(e => { e.alive = false; });
   { const g = spawn.goal; player.x = g.x - 30; player.y = g.y + g.h - player.h; }
@@ -782,6 +789,8 @@ function runTests() {
   outroSkip();
   for (let i = 0; i < 20; i++) { const h = tick(1 / 60); draw(); afterDraw(1 / 60, h); }
   const cheering = state === 'clear' && art.anim.name === 'cheer';
+  try { localStorage.removeItem('ts-test-best'); } catch (e) { /* blocked */ }
+  BEST_KEY = keepBestKey;
   // HIS PIXELS, NOT THE PATCH HE STANDS IN. The first version of this took
   // the brightest pixel in a 40x40 box around him and compared it against
   // the same box with only the dimming over it. The box contains the
@@ -888,6 +897,9 @@ function runTests() {
   reset();
 
   reset(); clear();
+  const bestAfter = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
+  rec('best', 'the suite leaves the player\'s own best as it found it', bestAfter === bestBefore,
+      `before ${JSON.stringify(bestBefore)}, after ${JSON.stringify(bestAfter)}`);
   Sfx.muted = wasMuted;
   const pass = out.filter(o => o.pass).length;
   return { passed: pass, of: out.length, failures: out.filter(o => !o.pass),
@@ -907,7 +919,7 @@ function playBot(maxSecs, opts = {}) {
   try { return playBotRun(maxSecs, opts); } finally { Math.random = rnd; }
 }
 function playBotRun(maxSecs, opts) {
-  const jumpMode = opts.jump || 'smart', firing = opts.fire !== false;
+  const jumpMode = opts.jump || 'smart', firing = opts.fire !== false, gaveUp = new Set();
   reset();
   const startDeaths = 0;
   keys.left = keys.right = keys.jump = keys.fire = false;
@@ -947,8 +959,12 @@ function playBotRun(maxSecs, opts) {
     // (the challenge bots learned this in review 2).
     const grounded = player.onGround || player.coyote > 0;
     const seen = stops && grounded ? aimTarget() : null;
-    const tg = seen && stood < 6 ? seen : null;
+    const tg = seen && stood < 6 && !gaveUp.has(seen) ? seen : null;
     if (seen) stood += 1 / 60; else stood = 0;
+    // A toy it stood at six seconds and gave up on, it does not turn back for:
+    // it used to lose sight walking on, turn round for it, see it again and
+    // hop there for good (REVIEW-L1-R8, N1; seed 37).
+    if (seen && stood >= 6) gaveUp.add(seen);
     keys.right = !tg; keys.left = false;
     // A toy it has run past, still going and in reach behind it: turn round
     // for it, as a person at a shut toy box would.
@@ -958,7 +974,7 @@ function playBotRun(maxSecs, opts) {
     const sameFloor = e => { const a = Math.floor(Math.min(cx(e), cx(player)) / TILE), z = Math.floor(Math.max(cx(e), cx(player)) / TILE);
       for (let c = a; c <= z; c++) if (tileAt(c, GROUND_ROW) !== '#') return false; return true; };
     if (stops && grounded && !seen) {
-      const behind = enemies.find(e => e.alive && !sealed(e) && Math.sign(cx(e) - cx(player)) === -player.facing &&
+      const behind = enemies.find(e => e.alive && !sealed(e) && !gaveUp.has(e) && Math.sign(cx(e) - cx(player)) === -player.facing &&
         Math.abs(cx(e) - cx(player)) < AIM_RANGE && Math.abs(cy(e) - cy(player)) < 60 &&
         clearShot(cx(player), cy(player) - 2, cx(e), cy(e)) && sameFloor(e));
       if (behind) { keys.right = false; keys[cx(behind) > cx(player) ? 'right' : 'left'] = true; turning = true; }
