@@ -23,6 +23,16 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
   background: rgba(0,0,0,0.45); overflow: hidden; }
 .wind i { display: block; height: 100%; background: linear-gradient(90deg, #e3c04a, #4cd38a); transition: width .12s; }
 .hud .hot { color: #ffd36e; }
+/* THE BRASS KEY at the wind bar's end (stage D): the key on his back, the
+   thing a key pickup winds. Drawn in whole pixels with box-shadows: a bow,
+   a shaft and a bit. Each click of the ratchet flips it, so it turns. */
+.bkey { position: relative; width: 14px; height: 12px; margin-right: -8px; }
+.bkey::before { content: ''; position: absolute; left: 0; top: 3px; width: 2px; height: 2px; color: #e3c04a;
+  background: currentColor;
+  box-shadow: 2px -2px, 4px -2px, 2px 4px, 4px 4px, 0 2px, 6px 0, 6px 2px, 8px 2px, 10px 2px, 12px 2px, 12px 0, 12px 4px,
+              0 0 0 0 transparent; }
+.bkey.turn::before { box-shadow: 2px -2px, 4px -2px, 2px 4px, 4px 4px, 0 2px, 6px 0, 6px 2px, 8px 2px, 10px 2px, 12px 2px, 10px 4px, 12px -2px,
+              0 0 0 0 transparent; }
 /* the gun's spring: a brass pip a shot */
 .spring { display: flex; gap: 2px; margin-left: -6px; }
 .spring b { width: 4px; height: 10px; background: #c59a30; box-shadow: 0 1px 2px rgba(0,0,0,0.8); }

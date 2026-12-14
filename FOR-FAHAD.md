@@ -5,6 +5,20 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
 
 ## Plays, phone checks and listening
 
+0. **Five minutes, after round 2** (optional, whenever you like; answer in
+   `FAHAD-NOTES.md`). Stage D is in, the teaching and the grading.
+   - **On the laptop:**
+     - Open the game: the splash now shows the controls.
+     - Play to the toy box without reading anything else. Do the hints help?
+       They now say SPACE and J, not ▲.
+     - Pick up a key: the wind bar winds up with clicks.
+     - Clear the level and watch the end: he hops into the box, then the
+       stats, rank and best come up in turn. Does it feel like an ending?
+       Is the rank fair to how you played?
+   - **On a phone, if you have a minute:** the pads are now a low strip
+     under the floor. Can you play with them? Then switch apps and come
+     back: it should be paused.
+
 1. **The desk and chair (gates R3a and R3b).** Play from the start to the top
    of the desk. Look for: does every climb read as climbable before you try
    it; does the cushion feel soft; does anything look like a step that isn't.
@@ -21,6 +35,38 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    its own pale cap under the seat, so it can read as a small ledge bolted
    on rather than part of the pedestal. Nothing there looks climbable. Keep
    it, or draw the chair whole in front of the desk with that strip behind?
+
+2. **The rank table** (round 2). Out of 100:
+   - toys stopped: 40;
+   - rescued: 10;
+   - collapses: 25, less 6.25 for each;
+   - time: 25 at 45 s, 0 at 90 s.
+
+   A ≥ 85, B ≥ 70, C ≥ 40, D below.
+
+   | Bot | Score and rank |
+   |---|---|
+   | Person bot (human reactions) | median 45.2, a C (36.9–51.8) |
+   | Careful bot | 90.7–96.9, all A |
+   | Sprayer | 58.7–66.4, all C |
+
+   An A needs nearly every toy, the rescue and no collapse, in about 72 s or
+   less. Is that the right bar? Should accuracy count? It doesn't now.
+3. **What the clear screen says after level 1.** "Level 1 of 1 – play
+   again for a better rank", with the toys left going, or at an A that the
+   floor is cleared at its best. It makes no promise of a level 2. Is that
+   what you want it to say?
+
+4. **Should taking hits count in the rank?** (REVIEW-L1-R2, finding 1.)
+   - The bot that holds fire and runs through outscores the slower, careful
+     one: both stop about 5 of 13 toys, and the runner collapses less and
+     finishes sooner. On the four measures stage D names, it did better.
+   - What it does worse is get hit: it loses more wind to toys. Counting
+     wind lost would put it below the careful player.
+   - It never ranks above a C either way.
+5. **One click for four jobs** (REVIEW-L1-R2, finding 12). The ratchet,
+   the clear screen's lines and the gun's rewind all use the same click.
+   Round 5 (sound) can give the ratchet its own, if you'd like that.
 
 ## Overrides of your decisions
 

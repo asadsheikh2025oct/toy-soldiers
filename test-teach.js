@@ -1,13 +1,16 @@
 // ============================================================================
-//  test-teach.js - teach it (CHALLENGE-PLAN.md, stage D; LEVEL1-ROUNDS-PLAN
-//  round 1)
+//  test-teach.js - teach it and grade it (CHALLENGE-PLAN.md, stage D;
+//  LEVEL1-ROUNDS-PLAN rounds 1 and 2)
 //
 //  What a player meets before the level asks anything of them:
 //    - every hint names the button in the device's own words, and only those;
 //    - the first shot is asked for, in front of the first toy, once;
 //    - the game pauses when it is left, lets go of every button, and waits;
 //    - the touch pads' faces sit below the floor line on two phone sizes;
-//    - the splash shows the same three controls in the same words.
+//    - the splash shows the same three controls in the same words;
+//    - a key winds the bar a notch at a time, with a click each;
+//    - the rank's table, and the best kept and compared;
+//    - the clear screen comes in order, can be skipped, and he goes into the box.
 //  Driven through update() and frame() like every other suite; the layout
 //  checks load the real page in a frame of a phone's size.
 // ============================================================================
@@ -258,6 +261,195 @@ async function runTeachTests() {
           !GLYPHS.test(kb.controls[0]) && !/SPACE/.test(tp.controls[0]) && /key/i.test(kb.go.join(' ')) && /tap/i.test(tp.go.join(' ')),
           `keyboard: "${kb.controls.join(' / ')}", "${kb.go.join(' / ')}"; touch: "${tp.controls.join(' / ')}", "${tp.go.join(' / ')}"`);
     }
+    // ------------------------------------------------- the ratchet (D2) --
+    // A key puts the wind back at once, and the bar climbs to it a notch at
+    // a time: each notch heard (the spring's click, counted at Sfx itself,
+    // not at a counter beside it) and each turning the brass key (its class
+    // read off the HUD). A hit takes the bar down at once. Coming back from
+    // a collapse is not a key: the bar is full at once, without a click
+    // (REVIEW-L1-R2, findings 4 and 7). A key at full wind still turns the
+    // key once (finding 8).
+    {
+      const realRewind = Sfx.rewind; let heard = 0;
+      Sfx.rewind = function () { heard++; return realRewind.apply(this, arguments); };
+      let r;
+      try {
+        calm(); paintHud();
+        player.wind = 30; steps(1); paintHud();
+        const keyEl = document.querySelector('.bkey');
+        const p = pickups[0];
+        player.x = p.x; player.y = p.y + p.h - player.h; player.vx = player.vy = 0;
+        const seen = [hudShown.wind], turns = [keyEl && keyEl.className];
+        heard = 0;
+        let realAt = null;
+        for (let i = 0; i < 45; i++) {
+          steps(1); paintHud();
+          if (realAt === null && player.wind >= 79) realAt = i;
+          if (seen[seen.length - 1] !== hudShown.wind) { seen.push(hudShown.wind); turns.push(keyEl && keyEl.className); }
+        }
+        const clicks = heard;
+        const notches = seen.slice(1).map((v, i) => v - seen[i]);
+        const turned = turns.slice(1).every((c, i) => c !== turns[i]);
+        const w0 = hudShown.wind; player.invuln = 0; unwind(25, player.x + 50); paintHud();
+        const down = hudShown.wind, hitWind = Math.round(player.wind);
+        // A collapse, and back at the flag.
+        calm(); paintHud(); player.wind = 5; steps(1); paintHud(); player.invuln = 0; unwind(25, player.x + 50);
+        for (let i = 0; i < 200 && player.down > 0; i++) steps(1);
+        heard = 0; steps(1); paintHud();
+        const back = { wind: Math.round(player.wind), bar: hudShown.wind, clicks: heard };
+        // A key at full wind.
+        calm(); paintHud();
+        const p2 = pickups[0]; const k0 = keyEl && keyEl.className; heard = 0;
+        player.x = p2.x; player.y = p2.y + p2.h - player.h; player.vx = player.vy = 0;
+        steps(2); paintHud();
+        const full = { took: p2.taken, turned: keyEl && keyEl.className !== k0, clicks: heard };
+        r = { realAt, seen, clicks, notches, turned, w0, down, hitWind, back, full };
+      } finally { Sfx.rewind = realRewind; }
+      rec('ratchet', 'a key winds the bar where you see and hear it: the wind at once, the bar a notch at a time, a click and a turn of the key on each, a hit down at once; back from a collapse the bar is full at once; a key at full wind still turns',
+          r.realAt === 0 && r.seen[0] <= 31 && r.seen[r.seen.length - 1] === 80 && r.notches.length >= 4 && r.clicks === r.notches.length &&
+          r.notches.every(n => n > 0 && n <= RATCHET_NOTCH) && r.turned && r.down === r.hitWind && r.down < r.w0,
+          `wind 30 + key: real wind ${r.realAt === 0 ? 'at once' : 'after ' + r.realAt + ' frames'}; bar ${r.seen.join(' → ')}, ` +
+          `${r.clicks} clicks heard for ${r.notches.length} notches, the key turning on each ${r.turned}; hit: bar ${r.w0} → ${r.down} the same frame`);
+      rec('ratchet', 'only a key ratchets: back from a collapse the bar is full at once and silent; a key at full wind turns once',
+          r.back.wind === r.back.bar && r.back.clicks === 0 && r.full.took && r.full.turned && r.full.clicks === 1,
+          `back at the flag: wind ${r.back.wind}, bar ${r.back.bar}, ${r.back.clicks} clicks; ` +
+          `a key at full wind: taken ${r.full.took}, the key turned ${r.full.turned}, ${r.full.clicks} click`);
+    }
+
+    // ----------------------------------------------------- the rank (D2) --
+    // The table at its corners: everything done in good time is an A; a run
+    // that does everything badly is a D; each part counts in the direction it
+    // should. And the least a clear can be - the box opens only once its
+    // guards are stopped, so the guards and nothing else, no rescue - is no
+    // better than a C however clean and quick (REVIEW-L1-R2, finding 1: a
+    // C is what running past every toy you can should earn, not more).
+    {
+      const at = o => runScore(Object.assign({ kills: 0, rescued: 0, deaths: 0, time: 60 }, o));
+      const all = at({ kills: enemies.length, rescued: rescues.length, deaths: 0, time: 70 });
+      const none = at({ kills: 0, rescued: 0, deaths: 5, time: 200 });
+      const mid = at({ kills: 6, deaths: 2, time: 60 });
+      const guards = enemies.filter(e => e.guard).length;
+      const least = at({ kills: guards, rescued: 0, deaths: 0, time: RANK_FAST });
+      const monotone = at({ kills: 7, deaths: 2, time: 60 }).score > mid.score && at({ kills: 6, deaths: 1, time: 60 }).score > mid.score &&
+        at({ kills: 6, deaths: 2, time: 55 }).score > mid.score && at({ kills: 6, rescued: 1, deaths: 2, time: 60 }).score > mid.score;
+      rec('rank', 'every toy and rescue, no collapse, in 70s is an A; everything badly is a D; each part raises the score; the guards alone, clean and quick, are no better than a C',
+          all.rank === 'A' && none.rank === 'D' && monotone && Math.abs(all.parts.toys - 40) < 1e-9 && guards >= 1 && 'CD'.includes(least.rank),
+          `all in 70s: ${all.score.toFixed(1)} ${all.rank}; nothing, 5 collapses, 200s: ${none.score.toFixed(1)} ${none.rank}; ` +
+          `6 toys, 2 collapses, 60s: ${mid.score.toFixed(1)} ${mid.rank}; one more toy, one fewer collapse, 5s quicker or a rescue each score higher: ${monotone}; ` +
+          `only the ${guards} guards, no rescue, no collapse, ${RANK_FAST}s: ${least.score.toFixed(1)} ${least.rank}`);
+    }
+
+    // -------------------------------------------- the clear sequence (D2) --
+    // Played out a frame at a time from the touch: what is on the screen,
+    // what is heard, and when the button to play again appears.
+    const keepKey = BEST_KEY;
+    try {
+      BEST_KEY = 'ts-test-best'; localStorage.removeItem(BEST_KEY);
+      const clearIt = () => {
+        reset(); clear(); Fx.clear();
+        enemies.forEach(e => { e.alive = false; });
+        stats.kills = 7; stats.deaths = 2;
+        const g = spawn.goal;
+        player.x = g.x - 30; player.y = g.y + g.h - player.h; player.vx = player.vy = 0;
+        for (let i = 0; i < 90 && state !== 'clear'; i++) { keys.right = true; steps(1); }
+        clear();
+        return g;
+      };
+      const texts = () => {
+        const seen = [], real = ctx.fillText;
+        ctx.fillText = function (t) { seen.push(String(t)); return real.apply(this, arguments); };
+        try { drawHud(); } finally { ctx.fillText = real; }
+        return seen;
+      };
+      // HIS PIXELS BELOW THE RIM, not his position (REVIEW-L1-R2, finding 5):
+      // the frame drawn with him, against the same frame with him moved far
+      // off; what differs inside the box's front, below its rim, is him.
+      const belowRim = g => {
+        draw();
+        const bx = Math.round(g.x - cam.x), by = Math.round(g.y - cam.y) + 4, bw = g.w, bh = Math.max(1, g.h - 4);
+        const a = ctx.getImageData(bx, by, bw, bh).data;
+        const keepX = player.x; player.x += 400; draw(); const b = ctx.getImageData(bx, by, bw, bh).data; player.x = keepX; draw();
+        let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++;
+        return n;
+      };
+      const heard = [], realSfx = {};
+      for (const k of ['levelClear', 'rewind', 'checkpoint']) { realSfx[k] = Sfx[k]; Sfx[k] = function () { heard.push([k, outro ? outro.t : -1]); return realSfx[k].apply(this, arguments); }; }
+      let timeline = [], g, hero = [], hidden = 0, inBoxFrames = 0;
+      try {
+        g = clearIt();
+        const firstAt = {};
+        for (let i = 0; i <= Math.ceil(OUTRO.end * 60) + 2; i++) {
+          const shown = texts();
+          const mark = (name, test) => { if (firstAt[name] === undefined && shown.some(test)) firstAt[name] = outro.t; };
+          mark('clear', t => t === 'LEVEL CLEAR');
+          mark('toys', t => /^toys \d+\/\d+$/.test(t)); mark('rescued', t => /^rescued \d+\/\d+$/.test(t));
+          mark('time', t => /^time /.test(t)); mark('collapses', t => /^collapses /.test(t));
+          mark('rank', t => /^[ABCD]$/.test(t)); mark('best', t => /best /.test(t)); mark('after', t => /^Level 1 of 1/.test(t));
+          if (firstAt.again === undefined && againBtn && againBtn.style.display === 'block') firstAt.again = outro.t;
+          hero.push({ t: outro.t, feet: player.y + player.h, top: player.y });
+          if (outro.t > OUTRO.hop * 0.6 && outro.t < OUTRO.panel) { inBoxFrames++; hidden += belowRim(g); }
+          outroStep(1 / 60);
+        }
+        timeline = ['clear', 'toys', 'rescued', 'time', 'collapses', 'rank', 'best', 'after', 'again'].map(k => [k, firstAt[k]]);
+      } finally { for (const k in realSfx) Sfx[k] = realSfx[k]; }
+      const times = timeline.map(([, t]) => t);
+      const inOrder = times.every((t, i) => t !== undefined && (i === 0 || t >= times[i - 1]));
+      const nothingFirst = timeline[0][1] >= OUTRO.hop;
+      const ticks = heard.filter(([k]) => k === 'rewind').length, stamp = heard.find(([k]) => k === 'checkpoint');
+      const inBox = hero.some(h => h.t > OUTRO.hop && h.t < OUTRO.pop && h.top > g.y - 8) && hero[hero.length - 1].top < g.y && hero[hero.length - 1].feet > g.y;
+      rec('clear', 'the clear screen comes in order - he goes into the box, out of sight below its rim, then LEVEL CLEAR, the stats a line at a time, the rank, the best, what comes next, and last the button to play again',
+          inOrder && nothingFirst && ticks === 4 && !!stamp && Math.abs(stamp[1] - OUTRO.rank) < 0.02 && inBox && inBoxFrames > 5 && hidden === 0,
+          timeline.map(([k, t]) => `${k} ${t === undefined ? 'NEVER' : t.toFixed(2) + 's'}`).join(', ') +
+          `; heard ${heard.map(([k, t]) => k + '@' + t.toFixed(2)).join(' ')}; in the box, then up to the waist: ${inBox}; ` +
+          `his pixels on the box below its rim over ${inBoxFrames} frames: ${hidden}`);
+
+      // Skipping: nothing before the room dims; after, a key shows all of it,
+      // with only the rank's chime heard; the next R plays again.
+      clearIt();
+      for (let i = 0; i < 20; i++) outroStep(1 / 60);
+      const tEarly = outro.t;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ' }));
+      const notEarly = outro.t === tEarly && state === 'clear';
+      while (outro.t < OUTRO.panel + 0.05) outroStep(1 / 60);
+      const sk = []; const keep2 = { r: Sfx.rewind, c: Sfx.checkpoint };
+      Sfx.rewind = function () { sk.push('click'); return keep2.r.apply(this, arguments); };
+      Sfx.checkpoint = function () { sk.push('chime'); return keep2.c.apply(this, arguments); };
+      try { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' })); } finally { Sfx.rewind = keep2.r; Sfx.checkpoint = keep2.c; }
+      const skipped = state === 'clear' && outro && outro.t >= OUTRO.end && againBtn.style.display === 'block' && texts().some(t => /^Level 1 of 1/.test(t));
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' }));
+      const again = state === 'play';
+      rec('clear', 'a key before the room dims does not skip; after, it skips to the end with only the rank\'s chime; R then plays again',
+          notEarly && skipped && sk.join(' ') === 'chime' && again,
+          `a key ${tEarly.toFixed(2)}s in: skipped ${!notEarly}; a key after the dim: all shown ${skipped}, heard "${sk.join(' ')}"; R again: playing ${again}`);
+
+      // THE BEST, kept on this device: the quickest clear and the best score
+      // apart, named apart; "NEW BEST RANK" only when the letter rises; a
+      // stored record that is not a whole best is no best; with storage
+      // blocked, nothing is claimed.
+      const bestLine = () => { clearIt(); while (outro.t < OUTRO.panel) outroStep(1 / 60); outroSkip(); return texts().find(t => /best/.test(t)) || ''; };
+      // An old best quicker than any clear here (they take a fraction of a second), at a D.
+      localStorage.setItem(BEST_KEY, JSON.stringify({ time: 0.01, score: 5, rank: 'D' }));
+      const line1 = bestLine();
+      const kept = JSON.parse(localStorage.getItem(BEST_KEY));
+      // The same letter again, a higher score inside it.
+      localStorage.setItem(BEST_KEY, JSON.stringify({ time: 0.01, score: kept.score - 1, rank: kept.rank }));
+      const line2 = bestLine();
+      // Records that are not a whole best: each clear still reaches its end.
+      const bad = [{ score: 50, rank: 'C' }, { time: null, score: 50, rank: 'C' }, { time: 'x', score: 50, rank: 'C' }, { time: 3, score: 50, rank: 'Q' }];
+      const survived = bad.map(b => { localStorage.setItem(BEST_KEY, JSON.stringify(b)); try { const l = bestLine(); return outro.t >= OUTRO.end && /NEW BEST TIME AND RANK/.test(l); } catch (e) { return false; } });
+      const realGet = Storage.prototype.getItem, realSet = Storage.prototype.setItem;
+      let line3 = '';
+      try {
+        Storage.prototype.getItem = () => { throw new Error('blocked'); };
+        Storage.prototype.setItem = () => { throw new Error('blocked'); };
+        line3 = bestLine();
+      } finally { Storage.prototype.getItem = realGet; Storage.prototype.setItem = realSet; }
+      rec('best', 'your best is kept, time and rank apart and named apart; NEW BEST RANK only when the letter rises; a broken record is no best; storage blocked claims nothing',
+          kept.time === 0.01 && kept.rank !== 'D' && /NEW BEST RANK/.test(line1) && !/TIME/.test(line1) && /best time 0\.0s · best rank /.test(line1) &&
+          !/NEW/.test(line2) && survived.every(Boolean) && !/NEW/.test(line3) && /cannot be kept/.test(line3),
+          `stored 0.01s / D, then a clear: kept ${JSON.stringify(kept)}, said "${line1}"; the same letter again: "${line2}"; ` +
+          `broken records reach the end: ${survived.join(' ')}; storage blocked: "${line3}"`);
+    } finally { localStorage.removeItem('ts-test-best'); BEST_KEY = keepKey; }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;
   }

@@ -449,6 +449,44 @@ stage D.
 Six checks in a new suite, `test-teach.js` (`runTeachTests`). Each was
 broken on purpose, and each break failed its own check.
 
+**Stage D, part 2 (level-1 rounds, round 2; 2026-12-14).**
+- **The brass key on the wind bar.** A key puts his wind back at once. The
+  bar climbs to it a notch at a time, 10 every 0.06 s, with the spring's
+  click on each notch, and the brass key at the bar's end turns each time.
+  A hit still takes the bar down at once.
+- **The rank,** out of 100, from what the stats show:
+  - toys stopped, out of all 13: 40;
+  - rescued, out of 1: 10;
+  - collapses: 25 with none, 6.25 less for each, none after four;
+  - time: 25 at 45 s or quicker, none at 90 s.
+
+  A is 85, B 70, C 40, below that D. Accuracy is shown but not ranked: the
+  spring already costs a wasted shot, and ranking hits would teach holding
+  fire back from toys you can only just see. The letters are set against
+  the person bot, not the careful one, which plays perfectly. Its six runs
+  score 36.9–51.8, median 45.2, a C. The careful bot's are all A (90.7–96.9).
+  B was going to be 65, but the sprayer, which holds fire and runs, scored
+  65.7. At 70 it is a C on every seed, so the rank doesn't pay for what
+  stage C made cost.
+- **Stats out of their totals**: "toys 7/13", "rescued 0/1".
+- **Your best**, kept on this device (`localStorage`). The quickest clear
+  and the best score are kept apart, so beating either one says so: "NEW
+  BEST TIME", "NEW BEST RANK", or both. If storage is blocked, the run's
+  result is still shown.
+- **The clear screen as one beat.** It used to be one dimmed panel, all at
+  once, on the frame he touched the box. Now, in order:
+  - he hops over the rim into the open box as the sting plays, and pops up
+    to the waist cheering;
+  - the room dims and LEVEL CLEAR comes up;
+  - the four stats, a line at a time, each with a click;
+  - the rank lands, with the flag's chime;
+  - the best is checked and kept;
+  - last, a line on what comes next ("Level 1 of 1 – play again for a
+    better rank: 2 toys left going", or, at an A, that the floor is cleared
+    at its best) and the Play again button.
+
+  Any key or tap skips to the end; R then plays again.
+
 ## 5. Decisions for Fahad
 
 **Answered 2026-12-10: Fahad accepted all seven recommendations as written.**

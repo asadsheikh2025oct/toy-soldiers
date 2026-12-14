@@ -768,10 +768,18 @@ function runTests() {
   // putting the panel back would have been silent. Two things are asserted
   // here - that the clip plays at all when the level is cleared, and that
   // the hero on screen is brighter than the dimming alone would leave him.
+  // Cleared for real, at the toy box (stage D made the clear screen a
+  // sequence: he hops into the box and the dim comes in after), and played
+  // to the end of it - the frame a player looks at.
   reset();
-  state = 'clear';
+  enemies.forEach(e => { e.alive = false; });
+  { const g = spawn.goal; player.x = g.x - 30; player.y = g.y + g.h - player.h; }
+  for (let i = 0; i < 90 && state !== 'clear'; i++) { keys.right = true; update(1 / 60); }
+  keys.right = false;
+  while (outro && outro.t < OUTRO.panel) outroStep(1 / 60);
+  outroSkip();
   for (let i = 0; i < 20; i++) { const h = tick(1 / 60); draw(); afterDraw(1 / 60, h); }
-  const cheering = art.anim.name === 'cheer';
+  const cheering = state === 'clear' && art.anim.name === 'cheer';
   // HIS PIXELS, NOT THE PATCH HE STANDS IN. The first version of this took
   // the brightest pixel in a 40x40 box around him and compared it against
   // the same box with only the dimming over it. The box contains the

@@ -346,6 +346,12 @@ const STUCK_SECS = 10;         // standing still this long earns a reminder
 // the 20px. That is stage B.
 const FIRE_RANGE = 230;
 const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
+const KEY_WIND = 50;            // what a key puts back
+// THE RATCHET (stage D). A key winds the bar where you can see it: the bar
+// climbs a notch every RATCHET_STEP seconds of game time, with a click and
+// a turn of the brass key at its end, instead of jumping. Only the drawing
+// is wound up slowly - the wind itself is his the moment he takes the key.
+const RATCHET_STEP = 0.06, RATCHET_NOTCH = 10;
 const AIM_RANGE = 260;
 // A long fall must never move so far in one frame that it skips a floor tile.
 // The frame clamp is 0.05s, so 700 covers 35px against 46px of body-plus-tile.
@@ -684,6 +690,8 @@ function reset() {
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
   paused = false;                       // a fresh run is not a paused one
+  outro = null;
+  ratchet.shown = -1; ratchet.next = 0; ratchet.armed = false;
   // aimed / aimedHits are what the clear screen's accuracy is made of: only
   // shots fired with a toy in range count, and a shot counts as a hit once
   // however many of its pellets land. shots / hits stay as they were.
@@ -1218,7 +1226,7 @@ function update(dt) {
     // already plays at the touch below. This line used to call it here too,
     // so the level ended on the same sound as freeing a toy halfway through.
     state = 'clear'; Sfx.levelClear();
-    if (againBtn) againBtn.style.display = 'block';
+    beginOutro();
     // the pads do nothing on the clear screen; get them out of the way
     document.querySelectorAll('.touch').forEach(t => t.classList.add('away'));
   }
@@ -1532,7 +1540,7 @@ function update(dt) {
   // ---- touching things ----
   if (player.down <= 0) {
     for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) unwind(25, cx(e));
-    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + 50); Sfx.key(); }
+    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + KEY_WIND); Sfx.key(); keyTaken(); }
     // The gun arrives on the TOUCH, not at the end of the animation. The
     // winding, the spring-up and the salute take 76 ticks between them -
     // measured, by the check in test-rescue.js that was written to catch
@@ -1863,7 +1871,7 @@ function draw() {
 
   {
     const sx = player.climb && cable.c >= 0 && climbAt(player) && climbAt(player).ch === 'L' ? cableSway(player.y + player.h / 2) : 0;
-    ctx.save(); ctx.translate(Math.round(sx), 0); drawPlayer(); ctx.restore();
+    ctx.save(); ctx.translate(Math.round(sx), 0); clipToBox(); drawPlayer(); ctx.restore();
   }
   // Sunk in the cushion: its near edge in front of his boots. It rises with
   // the sag as he sinks in and goes as he leaves, and it is the cushion's own
@@ -3029,6 +3037,213 @@ function drawToyBox(g) {
   ctx.textAlign = 'left';
 }
 
+// ------------------------------------------------- the wind's ratchet --
+// See RATCHET_STEP. Driven by the game clock, so a test that steps update()
+// sees the same notches a player does, and a pause holds them.
+// Only a KEY winds the bar a notch at a time. Coming back from a collapse
+// at full wind used to ratchet too - ten of the spring's clicks over half a
+// second with the bar reading nearly empty (REVIEW-L1-R2, finding 7) - so a
+// rise that is not a key's shows at once.
+const ratchet = { shown: -1, next: 0, turn: false, clicks: 0, armed: false };
+function keyTaken() {
+  ratchet.armed = true;
+  // At full wind there is nothing to wind, but the key still turns once
+  // and clicks, so taking it is seen (REVIEW-L1-R2, finding 8).
+  if (ratchet.shown >= 100 || player.wind <= ratchet.shown) { ratchet.turn = !ratchet.turn; ratchet.clicks++; Sfx.rewind(); }
+}
+function ratchetWind() {
+  const real = Math.max(0, Math.round(player.wind));
+  if (ratchet.shown < 0 || real <= ratchet.shown || !ratchet.armed) { ratchet.shown = real; ratchet.next = stats.time; ratchet.armed = false; return real; }
+  while (ratchet.shown < real && stats.time >= ratchet.next) {
+    ratchet.shown = Math.min(real, ratchet.shown + RATCHET_NOTCH);
+    ratchet.next = Math.max(ratchet.next, stats.time - RATCHET_STEP) + RATCHET_STEP;
+    ratchet.turn = !ratchet.turn; ratchet.clicks++;
+    Sfx.rewind();                              // the same click the gun's spring makes
+  }
+  if (ratchet.shown >= real) ratchet.armed = false;
+  return ratchet.shown;
+}
+
+// --------------------------------------------------- the clear sequence --
+// LEVEL CLEAR AS ONE BEAT (stage D; LEVEL1-ROUNDS-PLAN "done" item 6). It
+// used to be a dimmed panel that appeared on the frame he touched the box,
+// every line of it at once. Now, in order: he hops into the open box as the
+// sting plays; the room dims; the stats come up a line at a time, each with
+// a click; the rank lands; the best is checked and kept; and only then the
+// way to play again, with what comes after level 1. Any key or tap skips to
+// the end. Times are seconds from the touch.
+const OUTRO = { hop: 0.45, pop: 0.7, panel: 0.75, lines: 1.0, line: 0.28, rank: 2.25, best: 2.7, end: 3.0 };
+// THE RANK. Every part of a run the player can see on the stats, out of
+// 100 (accuracy is shown but not ranked: the spring already costs a wasted
+// shot, and ranking hits would teach holding fire back from toys you can
+// barely see):
+//   toys stopped, out of all of them ........................ 40
+//   toys rescued, out of all of them ......................... 10
+//   collapses: 25 with none, 6.25 less for each, none after 4 25
+//   time: 25 at RANK_FAST seconds or quicker, none at RANK_SLOW 25
+// The letters are set against the person bot (0.2-0.4 s reactions), not
+// the careful one, which plays perfectly: its median run is a C, and a run
+// with every toy stopped and rescued, no collapse, inside about 72 s is an
+// A. The table and the bots' scores are in FOR-FAHAD.md, as a taste call.
+const RANK_FAST = 45, RANK_SLOW = 90;
+// B is 70, not 65: at 65 the sprayer - fire held, running through - scored
+// 65.7, a B, above the person bot that stops to aim. Holding fire and running
+// is what stage C made cost, and the rank should not pay for it.
+const RANKS = [['A', 85, '#ffd36e'], ['B', 70, '#bfe3c8'], ['C', 40, '#c9d2e3'], ['D', 0, '#d8a08a']];
+function runScore(s = stats) {
+  const toys = enemies.length, kept = rescues.length;
+  const parts = {
+    toys: toys ? 40 * s.kills / toys : 40,
+    rescued: kept ? 10 * s.rescued / kept : 10,
+    collapses: 25 * Math.max(0, 1 - s.deaths / 4),
+    time: 25 * Math.max(0, Math.min(1, (RANK_SLOW - s.time) / (RANK_SLOW - RANK_FAST))),
+  };
+  const score = parts.toys + parts.rescued + parts.collapses + parts.time;
+  const [rank, , colour] = RANKS.find(([, at]) => score >= at - 1e-9);
+  return { score, rank, colour, parts };
+}
+// Your best, kept on this device: the quickest clear and the best score,
+// separately, so a fast scrappy run and a slow clean one both count.
+let BEST_KEY = 'ts-best-1';
+function readBest() {
+  // Every field checked: a record with no number for its time froze every
+  // clear on the device for good (REVIEW-L1-R2, finding 3). Anything else is
+  // treated as no best at all.
+  try {
+    const b = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+    return b && Number.isFinite(b.score) && Number.isFinite(b.time) && RANKS.some(([r]) => r === b.rank) ? b : null;
+  }
+  catch (e) { return null; }
+}
+function writeBest(b) { try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); return true; } catch (e) { return false; } }
+
+let outro = null;
+function beginOutro() {
+  const g = spawn.goal;
+  outro = { t: 0, sx: player.x, sy: player.y, gx: g ? g.x + g.w / 2 - player.w / 2 : player.x, gy: g ? g.y : player.y,
+            r: runScore(), was: readBest(), kept: false, said: 0 };
+  if (againBtn) againBtn.style.display = 'none';
+}
+// The hero's way into the box: a hop over its rim, down out of sight, then
+// up again to the waist, cheering, as the room dims.
+function outroHero(t) {
+  const o = outro;
+  if (t < OUTRO.hop) {
+    const u = t / OUTRO.hop;
+    return { x: o.sx + (o.gx - o.sx) * u, y: o.sy + (o.gy + 6 - o.sy) * u - 34 * Math.sin(Math.PI * u) };
+  }
+  if (t < OUTRO.pop) return { x: o.gx, y: o.gy + 6 };
+  const u = Math.min(1, (t - OUTRO.pop) / 0.12);
+  return { x: o.gx, y: o.gy + 6 - 28 * u };
+}
+function outroStep(dt) {
+  if (!outro) beginOutro();
+  const o = outro, t0 = o.t;
+  o.t = Math.min(OUTRO.end, o.t + dt);
+  const crossed = at => t0 < at && o.t >= at;
+  const h = outroHero(o.t); player.x = h.x; player.y = h.y; player.vx = player.vy = 0;
+  if (!o.quiet) for (let i = 0; i < 4; i++) if (crossed(OUTRO.lines + i * OUTRO.line)) Sfx.rewind();
+  if (crossed(OUTRO.rank)) Sfx.checkpoint();
+  if (o.t >= OUTRO.best && !o.kept) keepBest();
+  if (crossed(OUTRO.end) && againBtn) againBtn.style.display = 'block';
+}
+// A skip does nothing before the room has dimmed: a fire or jump tap as he
+// reached the box skipped the whole beat from its first frame, unseen
+// (REVIEW-L1-R2, finding 6). After it, the lines come up at once, without
+// their four clicks piled on one frame - only the rank's chime.
+function outroSkip() {
+  if (!outro) beginOutro();
+  if (outro.t < OUTRO.panel) return false;
+  outro.quiet = true;
+  const left = OUTRO.end - outro.t;
+  if (left > 0) outroStep(left);
+  outro.quiet = false;
+  return true;
+}
+function keepBest() {
+  const o = outro, w = o.was, r = o.r;
+  o.kept = true;
+  o.newTime = !w || stats.time < w.time;
+  o.newScore = !w || r.score > w.score;
+  o.best = { time: o.newTime ? stats.time : w.time, score: o.newScore ? r.score : w.score, rank: o.newScore ? r.rank : w.rank };
+  // "NEW BEST RANK" only when the letter goes up: a C after a C was called
+  // one because the score inside it rose (REVIEW-L1-R2, finding 2). And
+  // nothing is claimed new when nothing could be kept (finding 9).
+  const order = RANKS.map(([x]) => x);
+  o.newRank = !w || order.indexOf(r.rank) < order.indexOf(w.rank);
+  o.stored = writeBest(o.best);
+}
+// Only what the hero is in front of: inside the box he is drawn above its
+// rim and no lower. Called with the world transform already set.
+function clipToBox() {
+  if (state !== 'clear' || !outro || !spawn.goal || outro.t < OUTRO.hop * 0.6) return;
+  const g = spawn.goal;
+  ctx.beginPath(); ctx.rect(g.x - 200, g.y - 400, g.w + 400, 400 + 3); ctx.clip();
+}
+function drawOutro() {
+  if (!outro) beginOutro();
+  const t = outro.t, r = runScore();
+  const fade = Math.max(0, Math.min(1, (t - OUTRO.panel) / 0.3));
+  if (fade <= 0) return;
+  // The room dims, and he is drawn again on top of the dim, at full
+  // brightness, the one thing on the clear screen that is not dimmed (round 6
+  // of phase 3: a cheer under a panel is a cheer nobody sees). Clipped at the
+  // box's rim like the first time, and moved with any shake still in flight.
+  ctx.fillStyle = `rgba(16,18,28,${(0.62 * fade).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+  const kk = Fx.offset();
+  ctx.save();
+  if (spawn.goal && t >= OUTRO.hop * 0.6) {
+    const g = spawn.goal;
+    ctx.beginPath(); ctx.rect(0, 0, W, Math.round(g.y - cam.y) + 3 + kk.y); ctx.clip();
+  }
+  Soldier.sheet.blit(ctx, art.anim.pose(), player.facing,
+                     Math.round(player.x) - Math.round(cam.x) + kk.x, Math.round(player.y) - Math.round(cam.y) + kk.y);
+  ctx.restore();
+  ctx.globalAlpha = fade;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui';
+  ctx.fillText('LEVEL CLEAR', W / 2, 66);
+  ctx.globalAlpha = 1;
+  // The stats, a line at a time, each out of its total so a player can see
+  // what they missed.
+  const toys = enemies.length;
+  const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
+  const lines = [
+    `toys ${stats.kills}/${toys}`,
+    `rescued ${stats.rescued}/${rescues.length}`,
+    `time ${stats.time.toFixed(1)}s`,
+    `collapses ${stats.deaths}` + (stats.rescues ? `   helping hands ${stats.rescues}` : '') + acc,
+  ];
+  ctx.textAlign = 'left'; ctx.font = '14px system-ui'; ctx.fillStyle = '#fff';
+  lines.forEach((l, i) => { if (t >= OUTRO.lines + i * OUTRO.line) ctx.fillText(l, W / 2 - 150, 104 + i * 22); });
+  // The rank, big, beside them.
+  if (t >= OUTRO.rank) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#c9d2e3'; ctx.font = 'bold 12px system-ui'; ctx.fillText('RANK', W / 2 + 110, 100);
+    ctx.fillStyle = r.colour; ctx.font = 'bold 56px system-ui'; ctx.fillText(r.rank, W / 2 + 110, 156);
+  }
+  // Your best, and whether this was it.
+  // The two bests are named apart: the time and the rank can come from
+  // different runs (REVIEW-L1-R2, finding 2).
+  if (t >= OUTRO.best && outro.best) {
+    const b = outro.best, nw = outro.stored ? [outro.newTime && 'TIME', outro.newRank && 'RANK'].filter(Boolean) : [];
+    ctx.textAlign = 'center'; ctx.font = 'bold 14px system-ui';
+    ctx.fillStyle = nw.length ? '#ffd36e' : '#c9d2e3';
+    ctx.fillText(!outro.stored ? 'your best cannot be kept on this device'
+      : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s · best rank ${b.rank}`, W / 2, 210);
+  }
+  // What comes after: there is no level 2 yet, so say so, and say what is
+  // left to do on this one.
+  if (t >= OUTRO.end) {
+    ctx.textAlign = 'center'; ctx.font = '13px system-ui'; ctx.fillStyle = '#c9d2e3';
+    const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
+    ctx.fillText(r.rank === 'A' && !left ? 'Level 1 of 1 - every toy stopped, at an A: the bedroom floor at its best.'
+               : r.rank === 'A' ? `Level 1 of 1 - an A, with ${going}.`
+               : `Level 1 of 1 - play again for a better rank${left ? `: ${going}` : ''}.`, W / 2, 234);
+  }
+  ctx.textAlign = 'left';
+}
+
 // A tall pencil standing on the floor, with a flag of paper on it.
 function drawFlag(c, on) {
   const x = c.flagX + 8, base = c.standY;
@@ -3038,42 +3253,7 @@ function drawFlag(c, on) {
 }
 
 function drawHud() {
-  if (state === 'clear') {
-    // 0.60 rather than 0.78, and THE HERO IS DRAWN AGAIN ON TOP OF IT.
-    //
-    // Round 6 built him a cheer and then played it underneath a panel that
-    // took three quarters of the light out of the screen - so the clip was
-    // in the build, passed its checks, and could not be seen. That is the
-    // same fault as a wheel that turns in the atlas and sits buried on the
-    // floor; it just happened to be committed by the dimming rather than by
-    // the drawing.
-    //
-    // The dim still has to be here: the statistics are white 13px text over
-    // a lit wooden floor and they are unreadable without it. So the panel
-    // goes down, and then he goes down again over it, at full brightness,
-    // the one thing on the clear screen that is not dimmed.
-    ctx.fillStyle = 'rgba(16,18,28,0.60)'; ctx.fillRect(0, 0, W, H);
-    // THE SHAKE OFFSET GOES IN TOO. draw() translates the world by
-    // `Fx.offset()` and this blit does not, so a shake still in flight when
-    // the player touched the goal drew the hero twice, three pixels apart -
-    // once in the world under the panel and once over it. `Fx.offset()` is
-    // presentation and keeps running through a freeze, and `state` never
-    // goes back to 'play', so it froze there for good rather than settling.
-    const kk = Fx.offset();
-    Soldier.sheet.blit(ctx, art.anim.pose(), player.facing,
-                       Math.round(player.x) - Math.round(cam.x) + kk.x,
-                       Math.round(player.y) + kk.y);
-    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('LEVEL CLEAR', W / 2, H / 2 - 24);
-    ctx.fillStyle = '#fff'; ctx.font = '13px system-ui';
-    // Only shots fired with a toy in range, each counted once (see shoot).
-    // With none, there is nothing to grade and the figure is left off.
-    const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
-    ctx.fillText(`toys stopped ${stats.kills}   rescued ${stats.rescued}${acc}`, W / 2, H / 2 + 4);
-    ctx.fillText(`time ${stats.time.toFixed(1)}s   collapses ${stats.deaths}` +
-                 (stats.rescues ? `   helping hands ${stats.rescues}` : ''), W / 2, H / 2 + 24);
-    ctx.textAlign = 'left';
-  }
+  if (state === 'clear') drawOutro();
   // a short line of advice, when the game has decided you need one
   if (hint && stats.time < hint.until && state === 'play') {
     const fade = Math.min(1, (hint.until - stats.time) / 0.6);
@@ -3109,10 +3289,11 @@ function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
     hudEl.innerHTML =
-      '<div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span>' +
+      '<span class="bkey"></span><div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span>' +
       '<span class="name"></span><span class="res"></span><span class="hot"></span>';
     hudNodes = {
       bar: hudEl.querySelector('.wind i'),
+      key: hudEl.querySelector('.bkey'),
       name: hudEl.querySelector('.name'),
       res: hudEl.querySelector('.res'),
       hot: hudEl.querySelector('.hot'),
@@ -3120,8 +3301,11 @@ function paintHud() {
     };
     hudNodes.name.textContent = LEVEL.name;
   }
-  const wind = Math.max(0, Math.round(player.wind));
+  // The bar is the ratchet's, which follows the wind down at once and up a
+  // notch at a time.
+  const wind = ratchetWind();
   if (wind !== hudShown.wind) { hudNodes.bar.style.width = wind + '%'; hudShown.wind = wind; }
+  hudNodes.key.classList.toggle('turn', ratchet.turn);
   if (stats.rescued !== hudShown.rescued) {
     hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;
     hudShown.rescued = stats.rescued;
@@ -3168,6 +3352,7 @@ function tick(dt) {
   artDt = held ? 0 : dt;
   if (held) { /* frozen: the world does not move and neither does he */ }
   else update(dt);
+  if (state === 'clear') outroStep(dt);
   return held;
 }
 
@@ -3243,7 +3428,14 @@ function frame(t) {
 
 // Play again: a real button, because a keyboard shortcut is no use on a phone.
 const againBtn = document.getElementById('again-btn');
-addEventListener('keydown', e => { if (e.code === 'KeyR' && state === 'clear') reset(); });
+// On the clear screen a key or a tap first skips to the end of the
+// sequence; once it is all shown, R or the button plays again.
+addEventListener('keydown', e => {
+  if (state !== 'clear' || e.repeat) return;
+  if (outro && outro.t < OUTRO.end) { outroSkip(); return; }
+  if (e.code === 'KeyR') reset();
+});
+addEventListener('pointerdown', e => { if (state === 'clear' && outro && outro.t < OUTRO.end && !(e.target && /again-btn|pause-btn|mute-btn/.test(e.target.id))) outroSkip(); });
 addEventListener('keydown', e => {
   if (e.code !== 'KeyT' || e.repeat) return;
   settings.stagger = !settings.stagger;

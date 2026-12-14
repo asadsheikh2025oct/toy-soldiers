@@ -177,7 +177,7 @@ function runChallengeTests() {
         }
         if (t - lastProgress > 15) break;
       }
-      return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys,
+      return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),
                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
                firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
                keys: pickups.map(p => p.taken) };
@@ -578,9 +578,11 @@ function runChallengeTests() {
       const line = () => {
         const seen = []; const real = ctx.fillText;
         ctx.fillText = function (t) { seen.push(String(t)); return real.apply(this, arguments); };
-        const st = state; state = 'clear';
-        try { drawHud(); } finally { ctx.fillText = real; state = st; }
-        return seen.find(t => /toys stopped/.test(t)) || '';
+        // The whole clear screen, as it stands at the end of its sequence
+        // (stage D brings its lines in one at a time).
+        const st = state; state = 'clear'; outro = null; beginOutro(); outro.t = OUTRO.end;
+        try { drawHud(); } finally { ctx.fillText = real; state = st; outro = null; }
+        return seen.find(t => /collapses/.test(t)) || '';
       };
       const blindLine = line();
       const e = enemies.find(x => x.kind === 't');
@@ -670,6 +672,20 @@ function runChallengeTests() {
     rec('careful', 'and so does one that takes 0.2-0.4s to react, every seed - the fair bar',
         people.every(r => r.cleared) && distinct >= 3,
         `${distinct} different runs from ${people.length} seeds — ` + people.map(fmt).join(' | '));
+
+    // THE RANK, against the bots (stage D; LEVEL1-ROUNDS-PLAN, the rank's
+    // basis): the person bot's median run is a C, the careful bot's runs are
+    // all an A, and the sprayer - fire held, running through - never ranks
+    // above a C: the rank does not pay for what stage C made cost.
+    {
+      const sc = rs => rs.map(r => r.score.score).sort((a, b) => a - b);
+      const med = a => (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2;
+      const p = sc(people), rankOf = v => RANKS.find(([, at]) => v >= at - 1e-9)[0];
+      const show = rs => rs.map(r => r.score.score.toFixed(1) + r.score.rank).join(' ');
+      rec('rank', 'the person bot\'s median run is a C, every careful run an A, and the sprayer never above a C',
+          rankOf(med(p)) === 'C' && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
+          `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))}); careful ${show(care)}; sprayer ${show(spray)}`);
+    }
 
     // THE AIM TOGGLE DOES SOMETHING at the scale of the level: the sprayer
     // with the gun aiming itself on the run (aim=free), against the runs
