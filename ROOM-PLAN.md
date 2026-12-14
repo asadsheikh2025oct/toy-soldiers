@@ -695,6 +695,115 @@ Fahad, 2026-12-11: "Fix findings 1-4"):**
 - **Bots** let go of jump on a pencil before pressing again. The careful bot
   clears in 42.7–42.8 s; the person-like bot clears every seed.
 
+**Fixes from the independent review (`REVIEW-DESK-1.md`, findings 5–8;
+Fahad, 2026-12-11: "Desk fixes 5–8 first"):**
+5. **The desk pile is not a staircase.** The second book now sticks out past
+   the atlas under it on the near side, over a 20 px slot his 40 px cannot get
+   into. So the first riser is 40 px, against a jump's 62, and the two after
+   it are 20 px each.
+   - The bots looked for a step only at their shins, so all of them walked
+     into the overhang and stalled at col 151. They now look at the chest as
+     well.
+   - On the floor that changes nothing: the careful bot clears in 42.8–42.9 s.
+6. **The chair leg** was already one beech post from floor to seat after
+   R3b. A still confirms it, and nothing needed changing.
+7. **Pointed back to the climb.** The far end of the rung (against the front
+   leg) and the seat past the cable are both dead ends: the next thing up is
+   140 and 220 px away. Stuck there, he is told "◀ PRESS ▲ ON THE LEG" or
+   "◀ PRESS ▲ ON THE CABLE", not "HOLD ▲ TO JUMP" (`climbAlong`).
+8. **The cushion looks soft.** It has rounded ends and a dip at each button
+   between domes. Standing in it, it sags under his boots and the filling
+   rises 2 px either side of him. **The pencils are not ramps:** their bodies
+   go back 5 px at 45 degrees, like the room's other depths, not 22 px back
+   and 16 up.
+- **Checks: 316 pass**, with four new ones in `test-desk.js`:
+  - the hint at both dead ends;
+  - the pile's risers and its near-side overhang, read off the map;
+  - the cushion's outline, read off the drawn frame, at rest and with him in
+    it. Each side is read with him facing away from it, because his rifle's
+    butt hangs into the cushion on the side he faces;
+  - a pencil's depth, read off a drawn pencil.
+
+  Five breaks were tried, and each failed its own check: no hint, a flat
+  cushion, the old 22 px pencil, the old staircase pile, and the bots' old
+  shin-only probe.
+- **Cost, counted in draw calls:** the cushion now takes 104–124 fill calls a
+  frame, up from 40–42. The four pencils take 88 calls, down from 280. The
+  hidden pane's timings were too noisy to compare: the floor, which did not
+  change, read 0.29 against 0.83 ms.
+
+**Second review (`REVIEW-DESK-2.md`; Fahad, 2026-12-12: "yes fix them"):**
+findings 1, 3, 4 and 6 fixed, and the small finding 7 with them. Finding 2
+(the chair's front leg, solid but not climbable) waits on Fahad's choice.
+1. **The hint is decided from where he last stood** (`lastGroundX`,
+   `lastGroundY`). A player hopping at the seat is in the air when it comes,
+   and from the air the old search found no ledge and fell back to "HOLD ▲
+   TO JUMP".
+3. **The pile's top is not stairs either.** The top book sticks out left
+   past the one under it, over its own 20 px slot. The pile now climbs 40,
+   then 40, each to a lip, and col 158 is a lower ledge on the far side.
+4. **The cushion moves and has no horns.**
+   - Buttons are on its inner tiles only (cols 128, 130, 132). On the end
+     tiles, a button's dip just past the rounded end made a horn.
+   - The sag steps a pixel at a time: down 4 under his boots, back up, then
+     2 up beside him and down again (`SINK`).
+   - It sinks in over 0.1 s as he lands, a pixel past full and back. It
+     follows him while he wades, and springs back over 0.15 s where he left
+     it (`updateSink`). This is drawing only: he stands where he stood.
+6. **The checks test what the player meets.**
+   - The hint is tried at both dead ends in 8 ways: standing, jump held, and
+     jump tapped at three rhythms and two phases each. 14 of the 16 runs get
+     the hint while he is in the air.
+   - The pile fails on any two one-row risers in a row.
+   - The cushion fails on a horn at an end or any step over 1 px beside him.
+     It reads from 2 px outside his box, because his own drawing's reds reach
+     that far.
+   - A new check: the cushion eases in, overshoots by a pixel, and springs
+     back over several frames.
+7. **Not sent across the cushion.** The walk to a climb stops at a cushion
+   tile. On the seat short of it, he is no longer told about the cable 10
+   tiles beyond.
+- **Checks: 318 pass**, desk 22/22. Each of six breaks failed only its own
+  check:
+  - the hint searched from where he is;
+  - the walk crossing the cushion;
+  - the old pile, 40, 20, 20;
+  - a dent that snaps in;
+  - the old hard-edged dent;
+  - buttons on odd tiles again.
+- **Bots:** the careful bot clears in 42.7–42.8 s and the sprayer in 51.1 s.
+  The person-like bot clears every seed.
+
+**Third review (`REVIEW-DESK-3.md`; Fahad, 2026-12-14: "Yes, finish the
+desk"):** findings 1–4 and 6 fixed. Finding 5, the chair's front leg, still
+waits on Fahad.
+1. **The edge in front of his boots.**
+   - It now rises with the sag over several frames as he lands, and goes
+     when he leaves.
+   - It is drawn column by column, never higher than the cushion beside it.
+     So it rounds off at the cushion's ends, and it no longer stands as a
+     square block on the bare seat.
+2. **No dip after the key.** The top two books now run to col 159, so past
+   the key he walks level onto the glass, as before.
+3. **The bulge beside him** is a 4 px shoulder, not a peak. Where it pushes
+   the filling up, a button rides up with it instead of flattening it.
+4. **On the seat before the cushion** the stuck hint says "▶ ONTO THE
+   CUSHION".
+6. **Checks:**
+   - A new one: the edge in front of his boots rises over several frames,
+     and none of it stands on the bare seat past the cushion's end. It is
+     read in the cushion's own colours.
+   - The pile fails unless every riser over one row is a book's lip over a
+     slot.
+   - The seat hint expects the cushion text.
+- **319 checks pass**, desk 23/23. Three breaks each failed only their own
+  check:
+  - the old boot strip, at 84 cushion pixels on the bare seat;
+  - the walk not stopping for the cushion;
+  - a solid 40 px step under the top book.
+- **Bots:** unchanged. Careful 42.8 s, sprayer 51.1 s, and the fair bar clears
+  every seed.
+
 ### Stage R2 — The play layer becomes the room *(after R3a's shape is played)*
 
 1. **Blocks (`#`)** become **wooden alphabet blocks**: a letter on the face,

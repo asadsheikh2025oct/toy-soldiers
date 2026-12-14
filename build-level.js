@@ -138,8 +138,19 @@ const PILES = [
   // on the floor, the way up to the chair: a fat atlas, two books on it, and
   // two more on the end of those
   [14, 121, 124], [13, 121, 124], [12, 123, 124], [11, 123, 124],
-  // on the desk, the pile to climb, with a key on top
-  [-14, 152, 158], [-15, 154, 159], [-16, 155, 158], [-17, 156, 159],
+  // on the desk, the pile to climb, with a key on top. Not a staircase
+  // (REVIEW-DESK-1, finding 5: four one-tile risers, every book starting
+  // further right than the one under it, still climbed a hop a step): the
+  // first riser is two rows, 40 px against a jump's 62, because the second
+  // book sticks out past the atlas under it on the NEAR side, over a slot
+  // 20 px tall that his 40 px cannot get into. The top the same way
+  // (REVIEW-DESK-2, finding 3: two one-row risers above that were still
+  // stairs): the top book sticks out left past the one under it, over its
+  // own 20 px slot, so the pile climbs 40 then 40, each to a lip.
+  // Past the key it is level with the glass (REVIEW-DESK-3, finding 2: a
+  // ledge going down to col 159 and 40 px back up the glass was a pointless
+  // held jump on the only way on).
+  [-14, 153, 158], [-15, 152, 159], [-16, 155, 159], [-17, 154, 159],
 ];
 const WALLS   = [                                // [fromRow, toRow, fromCol, toCol]
   // A back wall past the exit. Without it the world clamp strands a player

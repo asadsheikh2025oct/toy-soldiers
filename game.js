@@ -56,10 +56,10 @@ const LEVEL = {
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................LDzzzzzzzDDDDDDDDDDDDDDDDDDDDDDDDD........................................................................................................................................",
-    "........................................................................................................................................C.......^^^^^...KKKKKKK.gg...............................................................................................................................................",
+    "........................................................................................................................................C.......^^^^^....KKKKKK.gg...............................................................................................................................................",
+    "........................................................................................................................................................KKKKKKKKgg...............................................................................................................................................",
+    "...........................................................................................................................................................KKKKKgg...............................................................................................................................................",
     "..........................................................................................................................................................KKKKKKgg...............................................................................................................................................",
-    "...........................................................................................................................................................KKKK.gg...............................................................................................................................................",
-    "............................................................................................................................................................KKKKgg...............................................................................................................................................",
     ".............................................................................................................................................................k...................................................................................................................................................",
     ".................................................................................................................................................................................................................................................................................................................",
     ".................................................................................................................................................................................................................................................................................................................",
@@ -130,6 +130,30 @@ function climbAt(o) {
   }
   return null;
 }
+// THE CLIMB THIS LEDGE LEADS TO (REVIEW-DESK-1, finding 7). Standing on the
+// rung at its far end, against the chair's front leg, the seat is 140 px up and
+// no jump reaches it; the way on is back at the leg. The same on the seat past
+// the cable. Walks along what he stands on, each way, to a climbable going up
+// from his own height, with nothing in the way: the direction and what it is,
+// or null.
+function climbAlong(o) {
+  const fr = Math.floor((o.y + o.h + 1) / TILE), br = fr - 1, c0 = Math.floor(cx(o) / TILE);
+  for (let d = 1; d <= 16; d++) for (const s of [-1, 1]) {
+    const c = c0 + s * d;
+    // every tile between him and it still stood on, and open at body height
+    let clear = true;
+    for (let k = 1; k <= d && clear; k++) {
+      const cc = c0 + s * k, under = tileAt(cc, fr);
+      // ...and not across the cushion, whose own lesson comes first (REVIEW-DESK-2, finding 7)
+      if (!(solidTile(under) || shelfTile(under)) || under === 'u' || solidTile(tileAt(cc, br))) clear = false;
+      // the cushion itself is the next step, if it is nearer than any climb
+      if (under === 'u' && k === d) return { dir: s, ch: 'u' };
+    }
+    if (!clear) continue;
+    if (climbable(tileAt(c, br))) return { dir: s, ch: tileAt(c, br) };
+  }
+  return null;
+}
 // The desk (D), the chair's frame (c) and the glass (g) are solid like a
 // block, and the chair's seat and rung (n) are stood on like a shelf: they
 // have their own letters only so each is drawn as what it is (stage R3b).
@@ -145,6 +169,67 @@ const TAP2 = 0.35, WADE = 150, WADE_SECS = 0.2;
 function onCushion(o) {
   const feet = o.y + o.h, r = Math.floor((feet + 1) / TILE);
   return o.vy >= 0 && feet >= r * TILE - 2 && tileAt(Math.floor(cx(o) / TILE), r) === 'u';
+}
+// HOW HIGH THE CUSHION STANDS above the seat at world x, in pixels (drawn
+// only; he stands on the tile's top whatever it shows - REVIEW-DESK-1,
+// finding 8). 9 px over most of it; rounded at its ends; a dip at each button
+// (odd tiles, 10 px in); and while he stands in it, 5 px under his boots,
+// which is where the near edge drawn in front of them comes to, and the
+// filling pushed up 2 px either side of him.
+let cushionRuns = null;
+function cushionLift(wx) {
+  if (!cushionRuns) {
+    cushionRuns = [];
+    for (let r = -UPPER; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (tileAt(c, r) !== 'u' || tileAt(c - 1, r) === 'u') continue;
+      let b = c; while (tileAt(b + 1, r) === 'u') b++;
+      cushionRuns.push({ ax: c * TILE + 3, bx: (b + 1) * TILE - 3, r });
+    }
+  }
+  const run = cushionRuns.find(u => wx >= u.ax && wx < u.bx);
+  if (!run) return 0;
+  const d = Math.min(wx - run.ax, run.bx - 1 - wx);
+  let h = d === 0 ? 5 : d === 1 ? 7 : d === 2 ? 8 : 9;
+  const c = Math.floor(wx / TILE);
+  let dip = 0;
+  if (cushionButton(c, run)) { const off = Math.abs(wx - (c * TILE + 10)); if (off <= 1) dip = 2; else if (off === 2) dip = 1; }
+  if (sink.k > 0 && run.r === sink.r) {
+    const L = Math.round(sink.x) - 2, R = Math.round(sink.x + player.w) + 2;
+    const out = wx < L ? L - wx : wx >= R ? wx - R + 1 : 0;
+    // where the filling is pushed up, a button rides up with it rather than
+    // cancelling it (REVIEW-DESK-3, finding 3)
+    if (out < SINK.length) return Math.max(2, h - (SINK[out] > 0 ? 0 : dip) + Math.round(SINK[out] * sink.k));
+  }
+  h -= dip;
+  return h;
+}
+// Buttons on its inner tiles only, every other one: on the end tiles a
+// button's dip, just past the rounded end, stood the end up as a horn
+// (REVIEW-DESK-2, finding 4).
+function cushionButton(c, run) {
+  if (!run) return false;
+  const a = (run.ax - 3) / TILE, b = (run.bx + 3) / TILE - 1;
+  return c > a && c < b && (c - a) % 2 === 1;
+}
+// THE SAG where he stands, in px against the rest height, by how far out
+// from under his boots a column is: down 4 under them, easing back up, then
+// the filling pushed up 2 beside him, a shoulder 4 px wide rather than a
+// peak, and down again - no step over 1 px.
+const SINK = [-4, -3, -2, -1, 0, 1, 2, 2, 2, 2, 1];
+// ...and it moves: it sinks in over 0.1 s as he lands, a pixel past full
+// and back, follows him while he wades, and springs back over 0.15 s where he
+// left it. Drawn only: he stands on the tile's top whatever it shows.
+const sink = { k: 0, k0: 0, t: 0, on: false, x: 0, r: 0 };
+function updateSink(dt) {
+  const feet = player.y + player.h, r = Math.floor((feet + 1) / TILE);
+  const inIt = player.down <= 0 && onCushion(player) && Math.abs(feet - r * TILE) <= 3;
+  if (inIt) {
+    if (!sink.on) { sink.on = true; sink.t = 0; sink.k0 = sink.k; }
+    sink.t += dt; sink.x = player.x; sink.r = r;
+    sink.k = sink.t < 0.07 ? sink.k0 + (1.35 - sink.k0) * sink.t / 0.07 : sink.t < 0.1 ? 1.35 - 0.35 * (sink.t - 0.07) / 0.03 : 1;
+  } else {
+    sink.on = false; sink.k = Math.max(0, sink.k - dt / 0.15);
+  }
 }
 // THE CABLE'S SWING (Fahad, 2026-12-11): climbing it sets it swaying, more the
 // lower down it he is, and it settles once he is off. Drawn only: the climb
@@ -560,9 +645,10 @@ function reset() {
   player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1, rideT: 0, rollHeld: false, thrown: false, throwVx: 0,
              wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, stagger: 0, coyote: 0, jumpBuf: 0,
              spring: SPRING, rewind: 0, dry: false, dryFor: 0, glint: 0,
-             lastGroundX: null, bestX: L.start.x, stuck: 0,
+             lastGroundX: null, lastGroundY: null, bestX: L.start.x, stuck: 0,
              rightWas: false, leftWas: false, tapDir: 0, tapAgo: 9, jumpAgo: 9, wade: 0, wadeDir: 0, strain: 0 };
   Object.assign(cable, { amp: 0, phase: 0, c: -1 });
+  Object.assign(sink, { k: 0, k0: 0, t: 0, on: false });
   bullets = []; ebullets = []; corpses = [];
   cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0, y: 0, ty: 0 };
   Fx.clear();
@@ -963,7 +1049,8 @@ function update(dt) {
   // the move instead would be wrong against a wall, where vx stays at 190
   // and x does not move at all.
   if (firing) shoot();
-  if (player.onGround) player.lastGroundX = player.x;
+  if (player.onGround) { player.lastGroundX = player.x; player.lastGroundY = player.y; }
+  updateSink(dt);
   // A puff where the boots land, decided here rather than in playerArt,
   // because playerArt runs in draw() and dust is part of the world.
   // onGround is not a steady signal - standing flat it alternates every
@@ -1010,7 +1097,16 @@ function update(dt) {
     if (player.stuck > STUCK_SECS) {
       // At the foot of a climb the advice is different: a climb starts on a
       // fresh PRESS of jump (decision 6), and holding it down never will.
-      say(onCushion(player) ? 'SOFT!  TAP  ▶ ▶  QUICKLY' : player.onRoller ? 'IT ROLLS!  JUMP  ▲  OFF' : climbAt(player) ? 'PRESS  ▲  TO CLIMB' : 'HOLD  ▲  TO JUMP');
+      // Standing on a ledge a climb goes on up from, away from it - the rung's
+      // far end, the seat past the cable - no jump is the answer: point him
+      // back to the climb (REVIEW-DESK-1, finding 7).
+      // From where he last stood, not where he is: a player hopping at the
+      // seat is in the air most of the time, and from the air no ledge is
+      // under him to walk along (REVIEW-DESK-2, finding 1).
+      const stood = player.lastGroundY === null ? player : { x: player.lastGroundX, y: player.lastGroundY, w: player.w, h: player.h };
+      const back = !onCushion(player) && !player.onRoller && !climbAt(player) ? climbAlong(stood) : null;
+      say(onCushion(player) ? 'SOFT!  TAP  ▶ ▶  QUICKLY' : player.onRoller ? 'IT ROLLS!  JUMP  ▲  OFF' : climbAt(player) ? 'PRESS  ▲  TO CLIMB'
+        : back ? (back.ch === 'u' ? `${back.dir < 0 ? '◀' : '▶'}  ONTO THE CUSHION` : `${back.dir < 0 ? '◀' : '▶'}  PRESS  ▲  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : 'HOLD  ▲  TO JUMP');
       player.stuck = 0;
     }
   }
@@ -1735,11 +1831,20 @@ function draw() {
     const sx = player.climb && cable.c >= 0 && climbAt(player) && climbAt(player).ch === 'L' ? cableSway(player.y + player.h / 2) : 0;
     ctx.save(); ctx.translate(Math.round(sx), 0); drawPlayer(); ctx.restore();
   }
-  // Sunk in the cushion: its near edge in front of his boots.
-  if (onCushion(player) && player.down <= 0) {
-    const fy = Math.round(player.y + player.h);
-    ctx.fillStyle = CUSHION.face; ctx.fillRect(Math.round(player.x) - 3, fy - 5, player.w + 6, 5);
-    ctx.fillStyle = CUSHION.puff; ctx.fillRect(Math.round(player.x) - 3, fy - 6, player.w + 6, 2);
+  // Sunk in the cushion: its near edge in front of his boots. It rises with
+  // the sag as he sinks in and goes as he leaves, and it is the cushion's own
+  // edge: no higher than the cushion beside it, so it rounds off at the
+  // cushion's ends and never stands on the bare seat (REVIEW-DESK-3,
+  // finding 1: it came in full in one frame, a square block past the end).
+  if (sink.on) {
+    const fy = sink.r * TILE, full = Math.round(6 * Math.min(1, sink.k));
+    for (let wx = Math.round(player.x) - 3; wx < Math.round(player.x + player.w) + 3; wx++) {
+      const lift = cushionLift(wx);
+      const s = lift > 0 ? Math.min(full, lift + 1) : 0;
+      if (s <= 0) continue;
+      ctx.fillStyle = CUSHION.face; ctx.fillRect(wx, fy - s + 1, 1, s);
+      ctx.fillStyle = CUSHION.puff; ctx.fillRect(wx, fy - s, 1, Math.min(2, s));
+    }
   }
   // Last, so a muzzle flash is in front of the rifle that made it and a
   // spark is in front of the toy it came off.
@@ -1950,16 +2055,20 @@ function drawPencil(r) {
     for (let k = 0; k < 6; k++) { const a = r.spin + k * Math.PI / 3; ctx.lineTo(Math.round(x + rad * Math.cos(a)), Math.round(y + rad * Math.sin(a))); }
     ctx.closePath(); ctx.fill();
   };
-  // Back along the body LEN steps, into the room. (Its sharpened point is at
-  // the far end, hidden behind the body from here.)
-  const LEN = 22, back = k => [cx0 + k, cy0 - Math.round(k * 0.75)];
-  for (let k = LEN; k >= 1; k--) { const [x, y] = back(k); hex(x, y, 8, body); }
+  // Back along the body LEN steps, into the room, in shadow. (Its sharpened
+  // point is at the far end, hidden behind the body from here.) It goes back
+  // at 45 degrees and as far as the room's other depths, the books' and the
+  // chair's 3-5 px: 22 px back and 16 up, it read as a little ramp to walk up
+  // (REVIEW-DESK-1, finding 8), and only the painted end is solid.
+  const LEN = 6, back = k => [cx0 + k, cy0 - k];
+  const side = '#' + [1, 3, 5].map(i => Math.round(parseInt(body.slice(i, i + 2), 16) * 0.72).toString(16).padStart(2, '0')).join('');
+  for (let k = LEN; k >= 1; k--) { const [x, y] = back(k); hex(x, y, 8, side); }
   // the edges that catch the light, turning with it
   for (let k = 0; k < 6; k++) {
     const a = r.spin + k * Math.PI / 3, ey = Math.sin(a);
     if (ey > -0.2) continue;                            // the upper edges only
     const ex = Math.round(cx0 + 8 * Math.cos(a)), ey0 = Math.round(cy0 + 8 * ey);
-    ctx.fillStyle = lit; for (let j = 1; j <= LEN; j++) ctx.fillRect(ex + j, ey0 - Math.round(j * 0.75), 1, 1);
+    ctx.fillStyle = lit; for (let j = 1; j <= LEN; j++) ctx.fillRect(ex + j, ey0 - j, 1, 1);
   }
   // the painted end: colour, wood, lead
   hex(cx0, cy0, 8, body);
@@ -2187,17 +2296,31 @@ function drawTiles() {
       // piped round its edge and buttoned, that he sinks into.
       ctx.fillStyle = BEECH.face; ctx.fillRect(x, y, TILE, 8);
       ctx.fillStyle = BEECH.shade; ctx.fillRect(x, y + 6, TILE, 2);
+      // Its outline is soft (REVIEW-DESK-1, finding 8: at 1x it was a flat bar,
+      // the seat's own thickness, and nothing said "soft" before the hint did):
+      // rounded ends, a dip at each button and a dome between, and where he
+      // stands in it, a sag under his boots and the filling pushed up either
+      // side. Drawn a run of equal height at a time.
+      let k = 0;
+      while (k < TILE) {
+        const h = cushionLift(x + k);
+        let n = 1; while (k + n < TILE && cushionLift(x + k + n) === h) n++;
+        if (h > 0) {
+          ctx.fillStyle = CUSHION.face; ctx.fillRect(x + k, y - h + 1, n, h);
+          ctx.fillStyle = CUSHION.puff; ctx.fillRect(x + k, y - h, n, Math.min(3, h));   // the puffed top, catching the light
+          ctx.fillStyle = CUSHION.lit; ctx.fillRect(x + k, y - h, n, 1);
+        }
+        k += n;
+      }
+      ctx.fillStyle = CUSHION.pipe;
       const first = tileAt(c - 1, r) !== 'u', last = tileAt(c + 1, r) !== 'u';
       const a = first ? 3 : 0, w = TILE - a - (last ? 3 : 0);
-      ctx.fillStyle = CUSHION.face; ctx.fillRect(x + a, y - 8, w, 9);
-      ctx.fillStyle = CUSHION.puff; ctx.fillRect(x + a, y - 9, w, 3);   // the puffed top, catching the light
-      ctx.fillStyle = CUSHION.lit; ctx.fillRect(x + a + 1, y - 9, w - 2, 1);
-      ctx.fillStyle = CUSHION.pipe; ctx.fillRect(x + a, y, w, 1);
-      if (first) { ctx.fillStyle = CUSHION.pipe; ctx.fillRect(x + 2, y - 7, 2, 8); ctx.fillStyle = CUSHION.face; ctx.fillRect(x + 1, y - 5, 1, 5); }
-      if (last) { ctx.fillStyle = CUSHION.pipe; ctx.fillRect(x + TILE - 4, y - 7, 2, 8); ctx.fillStyle = CUSHION.face; ctx.fillRect(x + TILE - 2, y - 5, 1, 5); }
-      if (c % 2 === 1) {                                   // a button, and the dimple round it
-        ctx.fillStyle = CUSHION.pipe; ctx.fillRect(x + 9, y - 5, 3, 2);
-        ctx.fillStyle = CUSHION.lit; ctx.fillRect(x + 9, y - 6, 3, 1);
+      ctx.fillRect(x + a, y, w, 1);                                       // the piping along its foot
+      if (first) ctx.fillRect(x + 3, y - cushionLift(x + 3) + 2, 1, cushionLift(x + 3) - 1);
+      if (last) ctx.fillRect(x + TILE - 4, y - cushionLift(x + TILE - 4) + 2, 1, cushionLift(x + TILE - 4) - 1);
+      if (cushionButton(c, cushionRuns.find(u => u.r === r && x + 10 >= u.ax && x + 10 < u.bx))) {   // a button, sunk in its dimple
+        const bh = cushionLift(x + 10);
+        if (bh > 5) { ctx.fillRect(x + 9, y - bh + 2, 3, 2); ctx.fillStyle = CUSHION.lit; ctx.fillRect(x + 9, y - bh + 1, 3, 1); }
       }
     } else if (ch === 'z') {
       // the desk top under the ruler; the ruler itself is drawRuler()'s

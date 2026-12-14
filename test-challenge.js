@@ -42,7 +42,9 @@ function runChallengeTests() {
   // the inputs, and these bots drive them differently.
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
   // Solid by the game's rule, so a book in a pile is a step to jump like a block.
-  const solidAhead = () => solidTile(tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - 6) / TILE)));
+  // At his shins and at his chest: a book that sticks out over a slot too low
+  // to get into is a step as much as a block is (REVIEW-DESK-1, finding 5).
+  const solidAhead = () => [6, 26].some(d => solidTile(tileAt(Math.floor((player.x + player.w + 3) / TILE), Math.floor((player.y + player.h - d) / TILE))));
   // Solid by the game's own rule: a hole is anything you cannot stand on. It
   // read '#' alone, so the ruler set flush into the desk looked like a gap and
   // every bot jumped it - onto the pins it is there to throw you over.

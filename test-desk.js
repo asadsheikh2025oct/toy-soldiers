@@ -218,7 +218,10 @@ function runDeskTests() {
       const jumpRise = (JUMP * JUMP) / (2 * GRAV);
       // ...and sets him down on the desk itself, before the books: the ruler is
       // for the pins (Fahad, 2026-12-11), not a lift onto the next thing.
-      let book = zc; while (book < COLS && tileAt(book, -14) !== 'K') book++;
+      // (the pile's nearest book at any height: its second book sticks out
+      // past the first, over the desk - REVIEW-DESK-1, finding 5)
+      const pileAt = c => { for (let r = -14; r >= -UPPER; r--) if (tileAt(c, r) === 'K') return true; return false; };
+      let book = zc; while (book < COLS && !pileAt(book)) book++;
       const onDesk = feet === -13 * TILE && landed !== null && landed + player.w / TILE <= book;
       rec('ruler', 'the ruler throws him over all the pins, unhurt, higher than any jump, and sets him down on the desk short of the books',
           zc >= 0 && pins.length >= 4 && landed !== null && !hurt && top > jumpRise * 2 && onDesk,
@@ -332,6 +335,65 @@ function runDeskTests() {
           `lower run col ${low && low[0]} rows ${low && low[1]}-${low && low[2]}, rung at y ${rungY}: after 2.5s held, feet ${Math.round(feet)}, ` +
           `climbing ${!!player.climb}; stood on the rung ${stood}; pressed again and climbing on ${goesOn}`);
     }
+    // THE WAY BACK TO THE CLIMB (REVIEW-DESK-1, finding 7): stuck at the far
+    // end of a ledge a climb comes up through - the rung against the front
+    // leg, the seat past the cable - he is pointed back to the climb, not
+    // told to jump at a ledge no jump reaches.
+    {
+      const jumpRise = (JUMP * JUMP) / (2 * GRAV);
+      const ends = [];
+      for (const run of runs) {
+        const [c, , r1] = run, fr = r1 + 1;
+        if (!shelfTile(tileAt(c, fr))) continue;                // a climb that comes up out of a ledge
+        for (const s of [-1, 1]) {
+          let e = c; while (shelfTile(tileAt(e + s, fr)) && !solidTile(tileAt(e + s, fr - 1))) e += s;
+          // a dead end: along the ledge from the climb, and a wall past it
+          if (e === c || !solidTile(tileAt(e + s, fr - 1))) continue;
+          // the next thing up, straight above the far end, and how high he would have to rise to stand on it
+          let up = fr - 2; while (up > -UPPER && !(solidTile(tileAt(e, up)) || shelfTile(tileAt(e, up)))) up--;
+          ends.push({ c, e, s, fr, ch: tileAt(c, r1), rise: (fr - up) * TILE });
+        }
+      }
+      // Three ways to be stuck there (REVIEW-DESK-2, finding 1: a player
+      // jumping at the ledge above is in the air when the hint comes):
+      // standing; jump held down, hopping; and jump tapped, at three rhythms
+      // and two phases. jump(i) says whether jump is down on frame i.
+      const ways = [['standing', () => false], ['jump held', () => true]];
+      for (const every of [30, 45, 60]) for (const off of [0, Math.floor(every / 2)]) ways.push([`jump tapped every ${every} frames`, i => (i + off) % every < 3]);
+      const told = [];
+      for (const end of ends) for (const [how, jump] of ways) {
+        calm();
+        player.x = end.e * TILE + (TILE - player.w) / 2; player.y = end.fr * TILE - player.h; player.vx = player.vy = 0; steps(10);
+        keys[end.s > 0 ? 'right' : 'left'] = true; hint = null;
+        const n = Math.ceil((STUCK_SECS + 1) * 60);
+        let first = null;
+        for (let i = 0; i < n; i++) { player.wind = 100; keys.jump = jump(i); steps(1); if (hint && first === null) first = { text: hint.text, air: !player.onGround && player.vy !== 0 }; }
+        clear();
+        const want = `${end.s > 0 ? '◀' : '▶'}  PRESS  ▲  ON THE ${end.ch === 'L' ? 'CABLE' : 'LEG'}`;
+        const stoodRow = Math.floor((player.lastGroundY + player.h + 1) / TILE);
+        told.push({ ...end, how, text: first && first.text, air: first && first.air, ok: !!first && first.text === want && !player.climb && stoodRow === end.fr });
+      }
+      const wrong = told.filter(t => !t.ok);
+      rec('chair', 'stuck at the far end of the rung or the seat, where no jump reaches what is above, he is pointed back to the climb - standing, holding jump or tapping it',
+          ends.length >= 2 && told.some(t => t.ch === 'H') && told.some(t => t.ch === 'L') && told.every(t => t.rise > jumpRise) && told.some(t => t.air) && wrong.length === 0,
+          `${ends.length} dead ends, ${ways.length} ways each; told in the air ${told.filter(t => t.air).length} times; ` +
+          (wrong.length ? 'wrong: ' + wrong.map(t => `col ${t.e} row ${t.fr}, ${t.how}: "${t.text}"`).join('; ')
+            : ends.map(e => `col ${e.e} on row ${e.fr}: ${e.rise}px under the next thing up (a jump rises ${Math.round(jumpRise)}), told "${told.find(t => t.e === e.e).text}"`).join('; ')));
+      // ...and not sent across the cushion: on the seat short of it, having
+      // been further right already, he is not told about the cable past it
+      // (REVIEW-DESK-2, finding 7).
+      let uc = -1, ur = 0;
+      for (let r = -UPPER; r < 0 && uc < 0; r++) for (let c = 0; c < COLS; c++) if (tileAt(c, r) === 'u') { uc = c; ur = r; break; }
+      calm();
+      player.x = (uc - 2) * TILE + 1; player.y = ur * TILE - player.h; player.vx = player.vy = 0; steps(10);
+      player.bestX = player.x + 400; hint = null;
+      const onSeat = shelfTile(tileAt(Math.floor(cx(player) / TILE), ur)) && !onCushion(player);
+      for (let i = 0; i < Math.ceil((STUCK_SECS + 1) * 60); i++) { player.wind = 100; steps(1); }
+      const seatText = hint && hint.text; clear();
+      rec('chair', 'on the seat short of the cushion he is pointed onto it, not at the cable beyond it',
+          uc >= 0 && onSeat && seatText === '▶  ONTO THE CUSHION',
+          `on the seat at col ${uc - 2}, the cushion from col ${uc}: on the seat ${onSeat}, told "${seatText}"`);
+    }
     // THE CUSHION: held, he goes nowhere and strains; quick double taps wade
     // him; one press of jump does not jump, two quick ones do; he is told.
     {
@@ -380,6 +442,160 @@ function runDeskTests() {
       rec('chair', 'the cable swings while he climbs it - most at its bottom, none at its top - and settles after',
           most >= 3 && topSway === 0 && settled,
           `largest swing at the bottom ${most.toFixed(1)}px, at the top ${topSway.toFixed(1)}px; settled ${settled}`);
+    }
+    // ------------------------------- REVIEW-DESK-1, findings 5 and 8 -------
+    // THE DESK PILE IS NOT A STAIRCASE: read off the map, its risers are not
+    // all one height, and a book sticks out on the near side, over a slot
+    // lower than he is.
+    {
+      const pile = [];
+      for (let c = 0; c < COLS; c++) for (let r = -14; r >= -UPPER; r--) if (tileAt(c, r) === 'K') { pile.push(c); break; }
+      const a = Math.min(...pile), b = Math.max(...pile);
+      const topOf = c => { let t = null; for (let r = -14; r >= -UPPER; r--) if (tileAt(c, r) === 'K') t = r; return t === null ? -13 : t; };
+      const rises = [];
+      const lips = [];
+      for (let c = a; c <= b; c++) { const d = topOf(c - 1) - topOf(c); if (d > 0) { rises.push(d * TILE); if (d > 1) lips.push({ c, lip: tileAt(c, topOf(c) + 1) === '.' }); } }
+      let near = null;
+      for (let c = a; c <= b && !near; c++) for (let r = -14; r >= -UPPER; r--) {
+        if (tileAt(c, r) !== 'K' || tileAt(c, r + 1) !== '.' || tileAt(c + 1, r + 1) !== 'K') continue;
+        let slot = 0; for (let rr = r + 1; tileAt(c, rr) === '.'; rr++) slot += TILE;
+        near = { c, r, slot }; break;
+      }
+      const jumpRise = (JUMP * JUMP) / (2 * GRAV);
+      rec('desk art', 'the desk\'s book pile is not a staircase: no two one-row risers in a row, every taller one a book\'s lip over a slot too low for him',
+          // not a staircase anywhere on it: no two one-row risers one after
+          // the other (REVIEW-DESK-2, finding 3: 40, 20, 20 still climbed
+          // its top as stairs)
+          pile.length > 0 && rises.length >= 2 && rises.every((h, i) => i === 0 || !(h === TILE && rises[i - 1] === TILE)) &&
+          rises.some(h => h > TILE) && rises.every(h => h < jumpRise) && !!near && near.slot < player.h &&
+          // and every riser over a row is a book's lip over a slot, not a
+          // solid step: a staircase of 40 px steps is still stairs
+          // (REVIEW-DESK-3, finding 6)
+          lips.every(l => l.lip),
+          `pile cols ${a}-${b}; risers ${rises.join(', ')}px (a jump rises ${Math.round(jumpRise)}); ` +
+          (near ? `near-side overhang at col ${near.c} row ${near.r}, over a ${near.slot}px slot against his ${player.h}px` : 'no near-side overhang') +
+          `; risers over a row that are lips: ${lips.filter(l => l.lip).map(l => l.c).join(', ') || 'none'} of ${lips.map(l => l.c).join(', ')}`);
+    }
+    // THE CUSHION LOOKS SOFT: measured off the drawn frame, its top is not one
+    // flat line at rest, and with him standing in it the filling beside his
+    // boots stands higher than it did. Cushion pixels are its reds; the scan
+    // is the 14 px above the seat, below anything of his but his boots.
+    {
+      let uc = -1, ur = 0;
+      for (let r = -UPPER; r < 0 && uc < 0; r++) for (let c = 0; c < COLS; c++) if (tileAt(c, r) === 'u') { uc = c; ur = r; break; }
+      let ue = uc; while (tileAt(ue + 1, ur) === 'u') ue++;
+      const seatY = ur * TILE;
+      const tops = () => {
+        draw();
+        const x0 = uc * TILE - Math.round(cam.x), y0 = seatY - 14 - Math.round(cam.y);
+        const w = (ue - uc + 1) * TILE, img = ctx.getImageData(x0, y0, w, 15).data, out = [];
+        for (let i = 0; i < w; i++) {
+          let t = null;
+          for (let j = 0; j < 15 && t === null; j++) { const p = (j * w + i) * 4; if (img[p] - img[p + 1] > 55 && img[p] - img[p + 2] > 30) t = 14 - j + 1; }
+          out.push(t);
+        }
+        return out;                                    // per pixel column, the height of its top above the seat, or null
+      };
+      calm(); player.x = (uc - 2) * TILE + 1; player.y = seatY - player.h; player.vx = player.vy = 0; steps(20);
+      const awayOk = !onCushion(player) && player.x + player.w < uc * TILE;
+      const rest = tops();
+      const mid = rest.slice(Math.floor(rest.length * 0.2), Math.floor(rest.length * 0.8)).filter(t => t !== null);
+      calm(); player.x = (uc + 3) * TILE; player.y = seatY - player.h; player.vx = player.vy = 0; steps(20);
+      const inOk = onCushion(player);
+      // Each side read with him facing away from it: his rifle's butt hangs
+      // down past his box into the cushion on the side he faces.
+      const L = Math.round(player.x) - uc * TILE, R = Math.round(player.x + player.w) - uc * TILE;
+      const was = player.facing;
+      player.facing = 1; const sunkL = tops();
+      player.facing = -1; const sunkR = tops();
+      player.facing = was;
+      // From 2 px outside his box (his drawing's own reds reach that far
+      // past it) out to 12: the filling pushed up at least 2 px somewhere on
+      // each side, and (REVIEW-DESK-2, finding 4: a 4 px drop in one pixel)
+      // no step between neighbouring columns over 1 px.
+      const span = [];
+      for (let i = L - 12; i < L - 2; i++) if (i >= 0) span.push(['L', i, sunkL[i], rest[i]]);
+      for (let i = R + 2; i < R + 12; i++) if (i < rest.length) span.push(['R', i, sunkR[i], rest[i]]);
+      const upL = Math.max(...span.filter(p => p[0] === 'L').map(p => (p[2] || 0) - (p[3] || 0)));
+      const upR = Math.max(...span.filter(p => p[0] === 'R').map(p => (p[2] || 0) - (p[3] || 0)));
+      let steep = 0;
+      for (let k = 1; k < span.length; k++) if (span[k][0] === span[k - 1][0] && span[k][1] === span[k - 1][1] + 1)
+        steep = Math.max(steep, Math.abs((span[k][2] || 0) - (span[k - 1][2] || 0)));
+      const restSet = new Set(rest.filter(t => t !== null));
+      // no horn at either end: from each end in, once the top reaches its
+      // full height it stays there at least 8 px before anything dips it
+      const full = Math.max(...restSet);
+      const horn = [rest.slice(0, 3 * TILE), rest.slice(-3 * TILE).reverse()].some(seg => {
+        const i = seg.findIndex(t => t === full);
+        return i < 0 || seg.slice(i, i + 8).some(t => t !== full); });
+      rec('desk art', 'the cushion is drawn soft: its top is not flat at rest and has no horns at its ends, and standing in it the filling is pushed up beside him in steps of a pixel',
+          uc >= 0 && awayOk && inOk && restSet.size >= 3 && new Set(mid).size >= 2 && !horn && upL >= 2 && upR >= 2 && steep <= 1 && span.length >= 18,
+          `cushion cols ${uc}-${ue}: at rest its top runs ${Math.min(...restSet)}-${Math.max(...restSet)}px over the seat (${restSet.size} heights, ${new Set(mid).size} in its middle), a horn at an end ${horn}; ` +
+          `standing in it, beside his boots it rose up to ${upL}px left and ${upR}px right, steepest step ${steep}px (away from it first: ${awayOk}; in it: ${inOk})`);
+      // IT MOVES (REVIEW-DESK-2, finding 4: the dent came and went in one
+      // frame): dropped in, a column 4 px outside his trailing side sinks
+      // over several frames, a pixel past where it settles; taken off, it
+      // comes back up over several frames.
+      const col = () => { const t = tops(); return t[Math.round(player.x) - uc * TILE - 4]; };
+      calm(); player.x = (uc + 3) * TILE; player.y = seatY - player.h - 30; player.vx = player.vy = 0; player.facing = 1;
+      player.onGround = false; player.coyote = 0;
+      const restAt = rest[Math.round(player.x) - uc * TILE - 4];
+      const down = []; let landed = -1;
+      for (let i = 0; i < 40; i++) { steps(1); if (landed < 0 && onCushion(player)) landed = i; if (landed >= 0 && down.length < 14) down.push(col()); }
+      const settledAt = down[down.length - 1], deepest = Math.min(...down);
+      const x0 = player.x; player.x = (uc - 2) * TILE + 1; player.y = seatY - player.h; steps(1);
+      const back = [];
+      for (let i = 0; i < 14; i++) { const t = tops(); back.push(t[Math.round(x0) - uc * TILE - 4]); steps(1); }
+      const firstDrop = restAt - down[0], stepsDown = down.findIndex(t => t === deepest);
+      rec('desk art', 'the cushion sinks in over a few frames as he lands, a pixel past where it settles, and springs back over a few as he leaves',
+          landed >= 0 && firstDrop < restAt - deepest && stepsDown >= 2 && deepest === settledAt - 1 && back[0] < restAt && back[back.length - 1] === restAt && back.findIndex(t => t === restAt) >= 4,
+          `one column beside him, at rest ${restAt}px: from landing ${down.join(', ')}; after he left ${back.join(', ')}`);
+    }
+    // THE EDGE IN FRONT OF HIS BOOTS (REVIEW-DESK-3, finding 1): it rises
+    // with the sag over several frames as he lands, not all in one; and at
+    // the cushion's end it stops where the cushion does, never standing on
+    // the bare seat. Read off the drawn frame in the cushion's own colours.
+    {
+      let uc = -1, ur = 0;
+      for (let r = -UPPER; r < 0 && uc < 0; r++) for (let c = 0; c < COLS; c++) if (tileAt(c, r) === 'u') { uc = c; ur = r; break; }
+      const seatY = ur * TILE;
+      const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+      const own = [CUSHION.face, CUSHION.puff].map(rgb);
+      // cushion-coloured pixels in world columns [xa, xb), in the 8 px above the seat
+      const count = (xa, xb) => {
+        draw();
+        const x0 = xa - Math.round(cam.x), y0 = seatY - 8 - Math.round(cam.y), w = xb - xa;
+        const img = ctx.getImageData(x0, y0, w, 8).data; let n = 0;
+        for (let p = 0; p < img.length; p += 4) if (own.some(c => c[0] === img[p] && c[1] === img[p + 1] && c[2] === img[p + 2])) n++;
+        return n;
+      };
+      calm(); player.x = (uc + 3) * TILE; player.y = seatY - player.h - 30; player.vx = player.vy = 0; player.onGround = false; player.coyote = 0;
+      const box = () => [Math.round(player.x), Math.round(player.x + player.w)];
+      const rise = []; let landed = false;
+      for (let i = 0; i < 40 && rise.length < 8; i++) { steps(1); if (onCushion(player)) landed = true; if (landed) rise.push(count(...box())); }
+      const grew = rise.findIndex(n => n === Math.max(...rise));
+      // at its near end: his middle over the first cushion tile, his box out over the bare seat
+      calm(); player.x = uc * TILE - 8; player.y = seatY - player.h; player.vx = player.vy = 0; steps(20);
+      const atEnd = onCushion(player) && player.x < uc * TILE;
+      const past = count(Math.round(player.x) - 3, uc * TILE + 3);
+      rec('desk art', 'the cushion\'s edge in front of his boots rises over several frames as he lands, and stops where the cushion does',
+          uc >= 0 && rise.length === 8 && rise[0] < Math.max(...rise) && grew >= 2 && atEnd && past === 0,
+          `cushion-coloured pixels over his boots from landing: ${rise.join(', ')}; standing at its end (${atEnd}), ${past} on the bare seat past it`);
+    }
+    // THE PENCILS ARE NOT RAMPS: drawn alone, the body behind the painted end
+    // goes back no further than the room's other depths, at 45 degrees.
+    {
+      const probe = { x: 20, y: 40, w: 16, h: 14, spin: 0, hue: 0 };
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 80, 80);
+      drawPencil(probe);
+      const img = ctx.getImageData(0, 0, 80, 80).data; ctx.restore();
+      let x1 = -1, y0 = 99;
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) if (img[(y * 80 + x) * 4 + 3] > 0) { x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+      const back = x1 - (probe.x + probe.w), up = (probe.y + 7 - 8) - y0;   // past the painted end's right edge and above its top
+      draw();                                            // put the frame back
+      rec('desk art', 'a pencil\'s body goes back into the room at most 8 px, at 45 degrees - not a 22 px ramp',
+          back >= 3 && back <= 8 && Math.abs(up - back) <= 1,
+          `the body goes ${back}px right and ${up}px up past its painted end`);
     }
   } finally { clear(); reset(); Sfx.muted = wasMuted; }
 
