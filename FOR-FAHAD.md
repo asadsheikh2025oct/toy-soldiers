@@ -1,130 +1,151 @@
 # For Fahad: what only you can do
 
-*Kept up as the rounds go. At the end this becomes one session of 20 minutes
-or less, in order, with what to look for. Nothing here blocks the rounds.*
+*One session, about 20 minutes, in this order. Nothing needs to be done in
+order to keep the game working: these are the things no check and no
+reviewer could judge for you. Answer in `FAHAD-NOTES.md`, or just tell me.*
 
-## Plays, phone checks and listening
+**Before you start:** if you have ever run the test suites in your own
+browser (before round 9), the game may have stored a fake best time of
+0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
+game's page, so the first "NEW BEST" you see is real.
 
-0. **Five minutes, after round 2** (optional, whenever you like; answer in
-   `FAHAD-NOTES.md`). Stage D is in, the teaching and the grading.
-   - **On the laptop:**
-     - Open the game: the splash now shows the controls.
-     - Play to the toy box without reading anything else. Do the hints help?
-       They now say SPACE and J, not ▲.
-     - Pick up a key: the wind bar winds up with clicks.
-     - Clear the level and watch the end: he hops into the box, then the
-       stats, rank and best come up in turn. Does it feel like an ending?
-       Is the rank fair to how you played?
-   - **On a phone, if you have a minute:** the pads are now a low strip
-     under the floor. Can you play with them? Then switch apps and come
-     back: it should be paused.
+## The session
 
-1. **The desk and chair (gates R3a and R3b).** Play from the start to the top
-   of the desk. Look for: does every climb read as climbable before you try
-   it; does the cushion feel soft; does anything look like a step that isn't.
-2. **A frame on a real phone.** On this laptop `draw()` takes 0.3 ms median,
-   0.9 ms p95. On a phone, does it hold a smooth 60?
-2b. **The floor (gate R2, part 1).** Walk the level: oak boards, a blue rug
-   from the radiator to the chair, alphabet blocks, and the bookcase now one
-   big book on two stacks of blocks at the back. Does the book read as
-   resting on the stacks, with him walking in front of them? Do the blocks
-   still read as things to jump?
-3. **Listening.**
-   - **The bedroom music and the splash jingle** (round 5). Is the tune
-     pleasant on the tenth hearing, over its 19-second loop? Is it under the
-     effects, not on top? The ♪ button switches it off.
-   - **Is the tune a known one?** Hum its first four bars once. The opening
-     was rewritten because the old one began like "Michael, Row the Boat
-     Ashore", though no reviewer named it as any tune. Does the new one call
-     anything to mind?
-   - **The music stops at the level clear,** so the sting is the full stop,
-     and comes back with the next run. Is that right, or should it play on
-     under the stats?
-   - **On an iPhone,** try the ring/silent switch both ways. Web Audio is
-     often silenced by it.
-   - **The effects** (phase 4 round 1): the footstep, now louder for phone
-     speakers, the shot, and the minor-chord voices. Try them on a phone's
-     own speaker if you can.
+### 1. On the laptop, cold (8 minutes)
 
-**If you ever ran the test suites in your own browser** (before round 9),
-the game may have stored a fake best time of 0.1 s. Clear the site's
-storage, or run `localStorage.removeItem('ts-best-1')` in the console,
-before you judge "NEW BEST".
+- **Open the game.** The splash shows the three controls and P to pause.
+- **Play to the toy box without reading anything else.** Look for:
+  - **The hints:** do they come when you need them, in your keys' words?
+    For example "PRESS J TO FIRE", or "LET GO OF → · PRESS AND HOLD SPACE
+    TO CLIMB" at the chair leg.
+  - **The desk and chair (gates R3a and R3b):**
+    - does every climb read as climbable before you try it?
+    - does the cushion feel soft?
+    - does anything look like a step that isn't? The slipper under the bed
+      may (see taste call 12).
+  - **The floor (gate R2):**
+    - oak boards, the blue rug, the alphabet blocks;
+    - rulers for shelves, and open ducts;
+    - the bookcase as one big book on two block stacks at the back;
+    - the toy box, a cream-and-red shop box with its lid on top.
+
+    Do the things you jump on read as things you jump on?
+  - **A key:** the wind bar winds up with clicks.
+  - **The run-down toy on the ruler:** did you know what it was?
+- **Clear the level and watch the end.**
+  - He hops into the box. Then the stats, the rank, your best, and a line
+    saying what would lift the rank.
+  - Does it feel like an ending?
+  - Was the rank fair to how you played?
+- **Press P mid-climb:** paused. Press a key: it goes on, and the key does
+  nothing else.
+
+### 2. Listening (4 minutes; the laptop is fine, a phone speaker is better)
+
+- **The splash jingle**, then **the bedroom music**:
+  - pleasant on the tenth hearing of its 19-second loop?
+  - under the effects, not on top of them?
+- **Is the tune a known one?** Hum its first four bars once:
+  E C F E A | B D C, then F D G F B | C E D.
+  - The opening was rewritten because the first version began like
+    "Michael, Row the Boat Ashore".
+  - The last reviewer heard only the first two notes of the Westminster
+    chimes in it.
+  - Doubt is your call.
+- **The music stops at the level clear,** so the sting is the full stop,
+  and comes back with the next run. Right, or should it play on under the
+  stats?
+- **The effects:** the footstep (louder now, for phone speakers), the shot,
+  the minor-chord voices.
+- **The two switches:** 🔊 for effects, ♪ for music. Each should silence
+  only its own half.
+
+### 3. On a phone (6 minutes)
+
+- **From cold, with no explanation (gate D).** Can you play with the pads,
+  the low strip under the floor?
+- **Climb the chair leg on the pads:** let go of ▶, then press and hold ▲.
+  Does it work under your thumbs?
+- **Smoothness:** on the laptop a frame costs 0.2 ms median and 0.7 ms
+  p95. Does the phone hold a smooth 60?
+- **Switch apps and come back:** it should be paused, and a tap goes on
+  without the tap pressing anything.
+- **On an iPhone,** try the ring/silent switch both ways. Web Audio is
+  often silenced by it.
+- **Pause, and try "Screen shake: off".**
 
 ## Taste calls
 
-1. **The strip under the chair seat** (REVIEW-L1-R1, finding 4). Above the
-   rung, col 136 is now the desk's green side, your choice. It's drawn with
-   its own pale cap under the seat, so it can read as a small ledge bolted
-   on rather than part of the pedestal. Nothing there looks climbable. Keep
-   it, or draw the chair whole in front of the desk with that strip behind?
+Decisions the rounds left to you, with what was measured.
 
-2. **The rank table** (round 2). Out of 100:
+1. **The strip under the chair seat.** Above the rung, col 136 is the
+   desk's green side, as you chose. It has its own pale cap under the seat,
+   so it can read as a small ledge bolted on. Nothing there looks
+   climbable. Keep it, or draw the chair whole in front with the strip
+   behind?
+2. **The rank table.** Out of 100:
    - toys stopped: 40;
    - rescued: 10;
    - collapses: 25, less 6.25 for each;
-   - time: 25 at 45 s, 0 at 90 s.
+   - time: 25 at 45 s, nothing at 90 s or slower.
 
    A ≥ 85, B ≥ 70, C ≥ 40, D below.
 
-   | Bot | Score and rank |
+   | Bot | Ranks |
    |---|---|
-   | Person bot (human reactions) | median 45.2, a C (36.9–51.8) |
-   | Careful bot | 90.7–96.9, all A |
-   | Sprayer | 58.7–66.4, all C |
+   | Person bot (human reactions) | median about 46, a C |
+   | Careful bot | all A |
+   | Sprayer | all C on a desktop |
 
-   An A needs nearly every toy, the rescue and no collapse, in about 72 s or
-   less. Is that the right bar? Should accuracy count? It doesn't now.
-3. **What the clear screen says after level 1.** "Level 1 of 1 – play
-   again for a better rank", with the toys left going, or at an A that the
-   floor is cleared at its best. It makes no promise of a level 2. Is that
-   what you want it to say?
-
-4. **The rank's weights** (REVIEW-L1-R2 finding 1, as ruled by REVIEW-L1-R3).
-   - The run-and-spray bot outranks the slower reacting one. That's fair:
-     it stops as many toys, collapses less, finishes sooner and loses less
-     wind.
-   - What's left is that ten toys are worth exactly three collapses and
-     22 s. A clean dash past most toys would score as well as a scrappy run
-     that stops them all. No bot can play that way, so it's theoretical.
-   - Do you want stopping toys to count for more?
-5. **One click for four jobs** (REVIEW-L1-R2, finding 12). The ratchet,
-   the clear screen's lines and the gun's rewind all use the same click.
-   Round 5 (sound) can give the ratchet its own, if you'd like that.
-
-6. **The toy box stands on end** (round 4). The plan had a long, flat shop
-   box. It's upright because the ending has him hop in and pop up to the
-   waist, and a flat box would show him lying down. Its lid still slides
-   off sideways, and the soldier is printed on it. Upright, or would you
-   rather have it flat?
-
-7. **The soldier printed on the toy box** is his own drawing at his own
-   size, faded to 55%. At the goal there are two soldiers the same size,
-   facing the same way. A smaller print, or keep it?
-
-8. **The rank on a phone.** On the touch camera, which holds him further
-   left, the run-and-spray bot earns a B on two seeds. On the desktop it
-   never does. Fine as is, or should the rank hold the same on both?
-
-9. **Flag 2's place** (REVIEW-L1-R6, N1). Between flags 1 and 2 come the
-   second duct, a pin, the first mouse, the book stairs, another pin and the
-   first climb. The cold reviewer collapsed four times there, each time
-   sent back across the duct. Bring flag 2 down to the floor before the
-   desk?
-10. **The mouse** bites about every 1.2 s, emptying a full wind in under
-    four seconds beside it (REVIEW-L1-R6, N2). Fine for a player who keeps
-    moving and turns to shoot; it was the cold reviewer's commonest death.
-11. **The rusty soldier's weathered shako** might read as a brimmed hat at
-    play size (REVIEW-L1-R6, N8). Nothing on the banned list as drawn. Look
-    once.
+   - Is an A, which needs nearly every toy, the rescue and no collapse in
+     about 72 s, the right bar?
+   - Should accuracy count? It doesn't now.
+   - Ten toys are worth exactly three collapses and 22 s. Do you want
+     stopping toys to count for more?
+3. **The rank on a phone.** On the touch camera, which holds him further
+   left, the sprayer earns a B on one seed. On the desktop it never does.
+   Fine, or should the rank hold the same on both?
+4. **What the clear screen says after level 1:** "Level 1 of 1 – for a
+   better rank: …", naming the part that would lift it most. It makes no
+   promise of a level 2. Is that what you want it to say?
+5. **The toy box stands on end** (the plan had it long and flat), because
+   the ending has him hop in and pop up to the waist. Upright, or flat?
+6. **The soldier printed on the box** is his own drawing at his own size,
+   faded to 55%. At the goal, two soldiers face the same way. Smaller, or
+   keep it?
+7. **One click for four jobs:** the wind bar's ratchet, the clear screen's
+   lines and the gun's rewind share one click. Should the ratchet have its
+   own?
+8. **Flag 2's place.** Between flags 1 and 2 come the second duct, a pin,
+   the first mouse, the book stairs, another pin and the first climb. The
+   cold reviewer collapsed four times there. Bring flag 2 down to the floor
+   before the desk?
+9. **The mouse** bites about every 1.2 s, emptying a full wind in under
+   four seconds beside it. Fine for a player who keeps moving and turns to
+   shoot, but it was the cold reviewer's commonest death.
+10. **The rusty soldier's weathered shako** might read as a brimmed hat at
+    play size, and the banned item that comes nearest is the cowboy. Nothing
+    on the banned list as drawn. Look once.
+11. **The run-down toy's hint** ("A TOY ON THE RULER HAS RUN DOWN · BUMP INTO
+    IT") and the cushion's stay up about three seconds after you've done
+    what they ask. Fine, or clear them when done?
+12. **The slipper under the bed** reads to the last reviewer as a ledge
+    within jump height, which it isn't (room rule 7). Move it back, dim it,
+    or leave it?
+13. **"spread" in the HUD.** After the rescue the HUD reads "rescued 1/1
+    spread", and the three pellets are the only explanation. Should it say
+    "spread shot"?
 
 ## Overrides of your decisions
 
-None. The cap is two; each would be listed here with the one line that
-undoes it.
+**None.** No review asked to change a decision you had made after playing,
+so the cap of two was never used.
 
 ## Cut or deferred
 
-- **R4** (things in the foreground): out, your call.
-- **R5** (dust, alarm clock, radiator): a stretch goal, built only in a round
-  with nothing above a nit open.
+- **R4 (things in the foreground):** out, your call.
+- **R5 (dust in the lamp light, a silent alarm clock, the radiator pipe):**
+  **cut.** It was a stretch goal, to be built only in a round with nothing
+  above a nit open. Every round up to round 8 had a should-fix open. Round
+  9 was the last round allowed to build, and round 10 only verifies. Pick
+  it up in a later round if you want it.

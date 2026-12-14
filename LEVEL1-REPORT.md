@@ -39,7 +39,8 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
-| 9 | 354 / 354 twice in one page, then 357 / 357 | 0/6 clear, collapses 8 9 9 9 9 9 | 6/6, collapses 1 1 1 1 2 1 | unchanged, 6/6 | 6/6, 53.5–69.2 s, ranks D C C C D C | 267 ×6, 285 ×3, 277 ×3, … | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 497 KB | *(review pending)* | 0 of 2 | 20 |
+| 10 | 357 / 357, twice in one page | 0/6 clear | collapses on 6/6 | 6/6 | 6/6, median rank C (45.8) | as round 9 | 7.0–26.8 s / 13.7 s / 7.7–27.3 s | mouse at col 94: 78% (bar 70%) | 0.30 / 0.70 ms | 24.0 MB in 14 canvases | 497 KB | verified: 0 blockers, 0 should-fix, 7 nits, all to the record | 0 of 2 | 12 taste calls, 1 session |
+| 9 | 354 / 354 twice in one page, then 357 / 357 | 0/6 clear, collapses 8 9 9 9 9 9 | 6/6, collapses 1 1 1 1 2 1 | unchanged, 6/6 | 6/6, 53.5–69.2 s, ranks D C C C D C | 267 ×6, 285 ×3, 277 ×3, … | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 497 KB | 0 blockers, 0 should-fix, 6 nits: to the parking lot and Fahad | 0 of 2 | 20 |
 | 8 | 354 / 354 | unchanged from round 7 | unchanged | unchanged | unchanged from round 7 | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.30 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | 4 should-fix, 3 nits: all fixed | 0 of 2 | 19 |
 | 7 | 354 / 354 | 0/6 clear, unchanged | unchanged | unchanged | 6/6, 58.6 s med (53.5–69.2), collapses 4 2 3 3 4 4; ranks D C C C D C (median 45.8) | 267 ×6, 285 ×3, 277 ×3, 268, 281, 283, 301, 302 | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | 1 should-fix, 6 nits: 1 + 5 fixed, 1 no action | 0 of 2 | 19 |
 | 6 | 350 / 350 | — (a review round; nothing built) | | | | | | | | | | 0 blockers, 4 should-fix, 10 nits | 0 of 2 | 16 |
@@ -620,6 +621,74 @@ desk-after-teach failure.
 
   All stay in their bands.
 
+**Round 9's review** (`REVIEW-L1-R9.md`; lens: art and readability, and a
+last look at the room):
+- no blocker and no should-fix: round 8's findings are closed;
+- all 357 checks pass, each suite alone in a fresh page (the review wrote
+  377; the verification round counted 357);
+- the bots are identical with and without audio;
+- the hard rules hold everywhere it looked;
+- six nits.
+
+Round 10 builds nothing, so the nits went to the parking lot and Fahad:
+
+| # | Nit | Where it went |
+|---|---|---|
+| N1 | Seeds 33, 62 and 78 stop at col 250: the playthrough bot's 12 s no-progress cutoff after a respawn, not a loop. Given 40 s, all three clear. | Parking lot. |
+| N2 | Nothing checks that `Sfx.init()`'s noise-buffer fill stays on the sound's own random. It does today (`audio.js:68`), but a copy with it put back on the game's random passes the audio suite, and a fresh init would then draw 48,000 numbers from the bots' stream. | Parking lot: a check to cover init. |
+| N3 | test-game's best-key swap isn't in a `finally`. | Parking lot. |
+| N4 | The slipper under the bed reads as a ledge within jump height. | Fahad, taste call 12 (room rule 7). |
+| N5 | The rescue and cushion hints stay up about 3 s after they're done with. | Fahad, taste call 11. |
+| N6 | The clear card's lever line is 4.3 : 1 where it crosses the book. | Parking lot. Above the 3 : 1 the room's checks use, under 4.5 : 1 for body text. |
+
+### Round 10: verification only (2026-12-14)
+
+Round 9 was committed as `l1-r9`. Nothing is built in round 10.
+`FOR-FAHAD.md` is rewritten as one session of about twenty minutes, in
+order: on the laptop, listening, then on a phone. It also lists twelve
+taste calls and the cuts with their reasons. A fresh reviewer verifies the
+level against the plan's "Level 1 is done when" list.
+
+**The verification** (`REVIEW-L1-R10.md`): **level 1 is done by the plan's
+definition, apart from what only Fahad can do.**
+- No game or test file changed after `l1-r9`.
+- 357 of 357 checks pass, twice in one fresh page in order, and the
+  player's stored best is untouched.
+- `build-level.js --check` passes.
+- The bots match round 9 to the hundredth, and every band holds.
+- The hard rules hold. The reviewer doesn't recognise the melody.
+
+| # | "Done when" item | Verdict |
+|---|---|---|
+| 1 | Every round built or cut with a reason | Met |
+| 2 | No blocker or should-fix open or disputed | Met |
+| 3 | A cold reviewer plays it on both viewports with no blocker | Met, by round 6. **No one has yet played it with hands at full speed:** every reviewer's pane was hidden, so all play was stepped frame by frame. That is Fahad's session. |
+| 4 | No unexplained scorecard regression | Met, with two recording gaps, now closed (below) |
+| 5 | The first minute teaches each move in the device's words | Met |
+| 6 | The clear is one beat, and says what comes after level 1 | Met |
+| 7 | The sound mixed through a phone's high-pass, separate mutes, ducking | Met by measurement; by ear is Fahad's |
+| 8 | Basic accessibility | Met |
+| 9 | Fahad's part as one session of 20 minutes or less | Met (18 minutes), with two omissions, now added |
+
+**Its seven nits, all about this record and `FOR-FAHAD.md`, corrected in
+round 10:**
+- **The touch-camera rank:** the sprayer earns a B on **one** seed there
+  now, not two.
+- **"377 checks"** in round 9's section should read 357.
+- **The first-rewind column** read "–" from round 7 with no reason. The
+  rewind is still there: 7.7 or 27.3 s for the person bot, measured. Its
+  first rewind follows its first shot, which moved for the reason given in
+  round 7.
+- **The readability column** names the jack at round 0 and the mouse from
+  round 3. The room suite's readability check reports the mouse at col 94
+  as the worst; round 0's figure came from the challenge suite's jack check.
+  Both checks pass throughout.
+- **Taste call 10** should name the banned item the rusty soldier's hat
+  comes nearest to: the cowboy.
+- **The phone section** didn't ask for a touch climb, and round 9's idea
+  about "spread" in the HUD wasn't passed on. Both are added.
+- **This section's placeholder** is filled in.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -639,6 +708,19 @@ by priority.
   question for Fahad.)
 - **The top-right icons are 36 px, 8 px apart**, under the usual 44–48 px
   (REVIEW-L1-R5, N5). They are distinct and never cover play. (Touch; nit.)
+- **No check covers `Sfx.init()`'s noise-buffer fill** (REVIEW-L1-R9, N2).
+  It uses the sound's own random today. Put back on the game's, it would
+  draw 48,000 numbers from the seeded stream, and the audio suite would
+  still pass. Spy around a fresh `Audio2.ctx = null; Sfx.init()` too.
+  (Systems; nit; first in line.)
+- **test-game's best-key swap isn't in a `finally`** (REVIEW-L1-R9, N3).
+  If the cheer check threw, the key would stay swapped for the page.
+  (Systems; nit.)
+- **The playthrough bot's 12 s no-progress cutoff** stops seeds 33, 62 and
+  78 at col 250 after a respawn; given 40 s, they clear (REVIEW-L1-R9, N1).
+  (Systems; nit.)
+- **The clear card's lever line is 4.3 : 1** where it crosses the book
+  (REVIEW-L1-R9, N6). (Readability; nit.)
 - **A bullet that hits an alphabet block leaves no mark**, so a player can
   empty the gun into one without knowing (REVIEW-L1-R6, N3). A small puff
   from the existing Fx would do. (Feel; nit.)
