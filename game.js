@@ -287,6 +287,7 @@ const STAGGER_SECS = 0.5;
 // stopped to aim. Behind a toggle like stagger: G on a keyboard, ?aim=free in
 // the address.
 const settings = { stagger: !/[?&]stagger=0\b/.test(location.search),
+                   shake: (() => { try { return localStorage.getItem('ts-shake') !== '0'; } catch (e) { return true; } })(),
                    planted: !/[?&]aim=free\b/.test(location.search),
                    // A phone or a tablet: where the camera holds the hero (below).
                    touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches };
@@ -345,6 +346,7 @@ const STUCK_SECS = 10;         // standing still this long earns a reminder
 // stop toys before they shoot is that the gun is free to hold down, not
 // the 20px. That is stage B.
 const FIRE_RANGE = 230;
+const JINGLE_SECS = 1.7;        // the splash jingle's length: the music starts after it
 const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
 const KEY_WIND = 50;            // what a key puts back
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
@@ -1228,6 +1230,9 @@ function update(dt) {
     // already plays at the touch below. This line used to call it here too,
     // so the level ended on the same sound as freeing a toy halfway through.
     state = 'clear'; Sfx.levelClear();
+    // The sting is the music's full stop; it comes back with the next run
+    // (REVIEW-L1-R5, N7).
+    Music.stop();
     beginOutro();
     // the pads do nothing on the clear screen; get them out of the way
     document.querySelectorAll('.touch').forEach(t => t.classList.add('away'));
@@ -1826,11 +1831,14 @@ function resolve(o, horizontal, wasBottom) {
 }
 
 // ----------------------------------------------------------------- draw ----
+// The shake, or none if the player has switched it off.
+const NO_SHAKE = { x: 0, y: 0 };
+const shakeOffset = () => (settings.shake ? Fx.offset() : NO_SHAKE);
 function draw() {
   // Whole pixels. The old shake was fractional, which on a canvas scaled up
   // with image-rendering: pixelated smears every pixel on the screen for as
   // long as it lasts - the one effect that makes the art look worse.
-  const k = Fx.offset(), sx = k.x, sy = k.y;
+  const k = shakeOffset(), sx = k.x, sy = k.y;
   drawRoom(sy);
   ctx.save();
   ctx.translate(-Math.round(cam.x) + sx, -Math.round(cam.y) + sy);
@@ -3565,7 +3573,7 @@ function drawOutro() {
   // of phase 3: a cheer under a panel is a cheer nobody sees). Clipped at the
   // box's rim like the first time, and moved with any shake still in flight.
   ctx.fillStyle = `rgba(16,18,28,${(0.62 * fade).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
-  const kk = Fx.offset();
+  const kk = shakeOffset();
   ctx.save();
   if (spawn.goal && t >= OUTRO.hop * 0.6) {
     const g = spawn.goal;
@@ -3765,15 +3773,27 @@ const pauseBtn = document.getElementById('pause-btn');
 // good, and he walked off the desk on his own - and it waits for a key or a
 // tap. Going back to the tab does not start it: the player may not be looking.
 // P or Esc pauses by hand, and so does the button beside the sound.
-let paused = false;
+let paused = false, musicWas = false;
 function pause() {
   if (!started || paused || state !== 'play') return;
   paused = true;
+  paintShake();
   if (pauseBtn) pauseBtn.classList.add('on');
+  document.body.classList.add('paused');
+  musicWas = Music.playing;
+  Music.stop();
   for (const k in keys) keys[k] = false;
   document.querySelectorAll('.pad.down').forEach(b => b.classList.remove('down'));
 }
-function unpause() { paused = false; if (pauseBtn) pauseBtn.classList.remove('on'); }
+function unpause() {
+  paused = false; if (pauseBtn) pauseBtn.classList.remove('on');
+  document.body.classList.remove('paused');
+  // Only the music the pause stopped: a test pausing and going on must not
+  // set it playing, where its timer went on booking notes into whatever
+  // context the audio suite was rendering.
+  if (musicWas && Audio2.musicOn) Music.start();
+  musicWas = false;
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', pause);
 // While paused every key is swallowed whole: the one that goes on does
@@ -3781,11 +3801,12 @@ addEventListener('blur', pause);
 // Enter after a click on the pause button paused it again at once
 // (REVIEW-L1-R1, finding 1).
 addEventListener('keydown', e => {
+  if (paused && e.code === 'KeyH') { e.preventDefault(); if (!e.repeat) toggleShake(); return; }
   if (paused) { e.preventDefault(); if (!e.repeat) { unpause(); for (const k in keys) keys[k] = false; } return; }
   if (e.repeat) return;
   if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
-addEventListener('pointerdown', e => { if (paused && !(e.target && e.target.id === 'pause-btn')) unpause(); });
+addEventListener('pointerdown', e => { if (paused && !(e.target && /^(pause|shake|mute|music)-btn$/.test(e.target.id))) unpause(); });
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
@@ -3802,7 +3823,7 @@ const againBtn = document.getElementById('again-btn');
 addEventListener('keydown', e => {
   if (state !== 'clear' || e.repeat) return;
   if (outro && outro.t < OUTRO.end) { outroSkip(); return; }
-  if (e.code === 'KeyR') reset();
+  if (e.code === 'KeyR') { reset(); resumeMusic(); }
 });
 addEventListener('pointerdown', e => { if (state === 'clear' && outro && outro.t < OUTRO.end && !(e.target && /again-btn|pause-btn|mute-btn/.test(e.target.id))) outroSkip(); });
 addEventListener('keydown', e => {
@@ -3815,7 +3836,9 @@ addEventListener('keydown', e => {
   settings.planted = !settings.planted;
   if (state === 'play') say(settings.planted ? 'AIM: STANDING STILL' : 'AIM: ALWAYS');
 });
-if (againBtn) againBtn.addEventListener('click', () => { if (state === 'clear') reset(); });
+if (againBtn) againBtn.addEventListener('click', () => { if (state === 'clear') { reset(); resumeMusic(); } });
+function musicCue() { if (!Audio2.musicOn) return; if (paused) musicWas = true; else if (state !== 'clear') Music.start(); }
+function resumeMusic() { if (started && Audio2.musicOn && !paused) Music.start(); }
 
 // Splash: the first tap is what lets the browser play sound at all.
 const splash = document.getElementById('splash');
@@ -3824,21 +3847,52 @@ function launch() {
   splash.dataset.gone = '1';
   started = true;
   Sfx.init();
+  // The jingle on the first tap, the music after it (phase 4 round 2):
+  // the jingle was written in round 1 and never called.
+  Sfx.jingle();
+  // Paused before it comes in, it comes in when play goes on (REVIEW-L1-R5,
+  // S1: a pause in the first 1.7 s lost the music for the whole run).
+  setTimeout(musicCue, JINGLE_SECS * 1000);
   splash.classList.add('go');
   setTimeout(() => splash.remove(), 400);
 }
 if (splash) { ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, launch, { once: false })); }
 
-const muteBtn = document.getElementById('mute-btn');
-if (muteBtn) {
-  muteBtn.textContent = Sfx.muted ? '🔇' : '🔊';
-  muteBtn.addEventListener('click', () => {
-    Sfx.muted = !Sfx.muted;
-    try { localStorage.setItem('ts-muted', Sfx.muted ? '1' : '0'); } catch (e) { /* storage blocked */ }
-    muteBtn.textContent = Sfx.muted ? '🔇' : '🔊';
-    muteBtn.blur();
-  });
-}
+// THE EFFECTS AND THE MUSIC, SWITCHED APART (round 5). The sound button is
+// the effects now, the note beside it the music; each is kept on the device.
+// A device that had muted everything under the old single button keeps both
+// off, once, and the old key is retired.
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } } };
+if (store.get('ts-muted') === '1') { store.set('ts-sfx', '0'); store.set('ts-music', '0'); try { localStorage.removeItem('ts-muted'); } catch (e) { /* blocked */ } Sfx.muted = false; }
+Audio2.sfxOn = store.get('ts-sfx') !== '0';
+Audio2.musicOn = store.get('ts-music') !== '0';
+const muteBtn = document.getElementById('mute-btn'), musicBtn = document.getElementById('music-btn');
+const paintSound = () => {
+  // Both say off the same way - the icon struck through and dimmed - and
+  // both say it to a screen reader (REVIEW-L1-R5, N4).
+  for (const [b, on, what] of [[muteBtn, Audio2.sfxOn, 'Sound effects'], [musicBtn, Audio2.musicOn, 'Music']]) {
+    if (!b) continue;
+    b.classList.toggle('off', !on); b.title = `${what}: ${on ? 'on' : 'off'}`;
+    b.setAttribute('aria-label', what); b.setAttribute('aria-pressed', String(on));
+  }
+};
+paintSound();
+if (muteBtn) muteBtn.addEventListener('click', () => {
+  Audio2.setSfxOn(!Audio2.sfxOn); store.set('ts-sfx', Audio2.sfxOn ? '1' : '0'); paintSound(); muteBtn.blur();
+});
+if (musicBtn) musicBtn.addEventListener('click', () => {
+  Audio2.setMusicOn(!Audio2.musicOn); store.set('ts-music', Audio2.musicOn ? '1' : '0');
+  if (Audio2.musicOn && started && !paused) { Sfx.init(); Music.start(); }
+  paintSound(); musicBtn.blur();
+});
+// SCREEN SHAKE, OFF IF YOU LIKE (rounds plan, "done" item 8): kept on the
+// device; switched on the pause screen, with H or its button.
+const shakeBtn = document.getElementById('shake-btn');
+const paintShake = () => { if (shakeBtn) { shakeBtn.textContent = `Screen shake: ${settings.shake ? 'on' : 'off'}${input.touch ? '' : '  (H)'}`; shakeBtn.setAttribute('aria-pressed', String(settings.shake)); } };
+function toggleShake() { settings.shake = !settings.shake; store.set('ts-shake', settings.shake ? '1' : '0'); paintShake(); }
+paintShake();
+if (shakeBtn) shakeBtn.addEventListener('click', () => { toggleShake(); shakeBtn.blur(); });
 
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).

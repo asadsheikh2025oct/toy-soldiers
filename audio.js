@@ -25,7 +25,7 @@ const Audio2 = (() => {
   // effect, so a sound already scheduled kept playing after you hit the
   // button and the button felt broken.
   const A = {
-    ctx: null, bus: null, musicGain: null, noise: null,
+    ctx: null, bus: null, musicGain: null, sfx: null, noise: null, sfxOn: true, musicOn: true,
     muted: (() => { try { return localStorage.getItem('ts-muted') === '1'; } catch (e) { return false; } })(),
 
     // `given` is for test-audio.js, which hands in an OfflineAudioContext so
@@ -43,7 +43,15 @@ const Audio2 = (() => {
       this.bus.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 1;
-      this.musicGain.connect(this.bus);
+      // THE MUSIC AND THE EFFECTS MUTE APART (round 5): each has its own
+      // switch between it and the bus. musicGain stays free for duck() to
+      // move; the music's on/off is a gain of its own after it.
+      this.musicOut = this.ctx.createGain();
+      this.musicOut.gain.value = this.musicOn ? 1 : 0;
+      this.musicGain.connect(this.musicOut).connect(this.bus);
+      this.sfx = this.ctx.createGain();
+      this.sfx.gain.value = this.sfxOn ? 1 : 0;
+      this.sfx.connect(this.bus);
       // One second of white noise, made once. Every hiss, snare, footstep and
       // ratchet below is this buffer through a different filter - which is
       // most of why the whole sound set costs nothing to load.
@@ -67,6 +75,8 @@ const Audio2 = (() => {
     },
 
     ready() { return !!this.ctx; },
+    setSfxOn(on) { this.sfxOn = on; if (this.sfx) this.sfx.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.015); },
+    setMusicOn(on) { this.musicOn = on; if (this.musicOut) this.musicOut.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05); },
 
     // ------------------------------------------------------ primitives ----
     // A pitch that slides from one frequency to another. `to === from` holds.
@@ -95,7 +105,7 @@ const Audio2 = (() => {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(vol, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(dest || this.bus);
+      o.connect(g).connect(dest || this.sfx || this.bus);
       o.start(t); o.stop(t + dur + 0.02);
       return o;
     },
@@ -113,7 +123,7 @@ const Audio2 = (() => {
       g.gain.value = 0;                                        // see tone(): the stray full-gain sample
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(h).connect(l).connect(g).connect(dest || this.bus);
+      src.connect(h).connect(l).connect(g).connect(dest || this.sfx || this.bus);
       src.start(t); src.stop(t + dur + 0.02);
       return src;
     },
@@ -123,13 +133,13 @@ const Audio2 = (() => {
     // because integer partials are a musical note and what a biscuit tin does
     // when you hit it is not a note. The ratios are the ones that stopped it
     // sounding like a bell.
-    tin(freq, dur = 0.18, vol = 0.1, delay = 0) {
+    tin(freq, dur = 0.18, vol = 0.1, delay = 0, dest = null) {
       if (!this.ctx) return;
       const parts = [1, 2.76, 5.4, 8.9], vols = [1, 0.45, 0.28, 0.12];
       for (let i = 0; i < parts.length; i++)
         this.tone(freq * parts[i], freq * parts[i] * 0.98, dur * (1 - i * 0.16),
-                  'sine', vol * vols[i], delay);
-      this.hiss(0.03, vol * 0.5, 2500, 11000, delay);          // the initial clank
+                  'sine', vol * vols[i], delay, dest);
+      this.hiss(0.03, vol * 0.5, 2500, 11000, delay, dest);    // the initial clank
     },
 
     // A ratchet: clockwork, a key being wound, a spring paying out. `n`
@@ -194,8 +204,16 @@ const Sfx = {
   },
   // Quieter, alternating, and never twice the same - a footstep you can
   // notice is a footstep you will come to hate.
+  // Its scuff carries it on a phone, whose speaker passes nothing under
+  // about 300 Hz: at 0.016 it peaked at -41 dB there, under the -40 every
+  // other voice clears (REVIEW-PHASE4-PASS1, §1 item 3). Measured through
+  // that high-pass in test-audio.js.
+  // And a tick of tin under the scuff, which does not depend on which slice
+  // of noise comes up: over 24 seeds the scuff alone peaked anywhere from
+  // -41.6 to -33.9 dB through the high-pass (REVIEW-L1-R5, S3).
   step(which = 0) {
-    Audio2.hiss(0.035, 0.016, 220 + which * 90, 1700 + which * 500);
+    Audio2.hiss(0.035, 0.03, 300 + which * 90, 1900 + which * 500);
+    Audio2.tin(Audio2.vary(1500 + which * 400, 0.04), 0.035, 0.012);   // the two feet apart: test-audio's [distinct] wants their brightness 10% apart
     Audio2.tone(190 + which * 40, 120, 0.04, 'sine', 0.012);
   },
 
@@ -287,3 +305,99 @@ const Sfx = {
     Audio2.hiss(0.12, 0.04, 1200, 6000, 0.86);
   },
 };
+
+// ---------------------------------------------------------------- music ----
+// THE BEDROOM (phase 4 round 2; LEVEL1-ROUNDS-PLAN round 5). A music box
+// over a pizzicato bass and a marching snare kept low, so the steps and the
+// shots stay on top of it. A small step sequencer: every 25 ms it books the
+// notes of the next 120 ms on the audio clock, so the timing is the audio
+// clock's and not the timer's.
+//
+// The melody is new, written for this game; written out here so anyone can
+// check it is not a known tune (the rounds plan asks the reviewer to). In
+// eighth notes, '.' holds, '-' rests, one bar a line, C major, 100 bpm:
+//   1  E5 .  C5 F5 .  E5 A4 .        5  E5 G5 C6 .  B5 G5 A5 .
+//   2  B4 .  D5 .  C5 .  -  -        6  G5 E5 F5 .  D5 .  -  -
+//   3  F5 .  D5 G5 .  F5 B4 .        7  C5 D5 E5 G5 F5 D5 B4 .
+//   4  C5 .  E5 .  D5 .  -  -        8  C5 .  .  .  -  -  -  -
+// The opening was C E G A G | E D C, whose first five notes share their
+// outline with "Michael, Row the Boat Ashore" (REVIEW-L1-R5): rewritten to
+// fall and leap - E down to C, up a fourth, down to the A below - which no
+// tune its reviewer could name does.
+// The bass, on beats one and three, an octave up from where it began so a
+// phone's speaker plays it (REVIEW-L1-R5, S2: at C3-G2 it sat under the
+// 300 Hz a phone passes): C4 G3 | C4 G3 | D4 A3 | G3 D4 | C4 E4 | F3 G3 |
+// A3 G3 | C4 G3.
+const Music = (() => {
+  'use strict';
+  const BPM = 100, STEP = 60 / BPM / 2;
+  const MELODY = [
+    'E5 . C5 F5 . E5 A4 .', 'B4 . D5 . C5 . - -', 'F5 . D5 G5 . F5 B4 .', 'C5 . E5 . D5 . - -',
+    'E5 G5 C6 . B5 G5 A5 .', 'G5 E5 F5 . D5 . - -', 'C5 D5 E5 G5 F5 D5 B4 .', 'C5 . . . - - - -',
+  ].join(' ').split(' ');
+  const BASS = ['C4', 'G3', 'C4', 'G3', 'D4', 'A3', 'G3', 'D4', 'C4', 'E4', 'F3', 'G3', 'A3', 'G3', 'C4', 'G3'];
+  // A marching snare: a soft tap on every beat, a little roll into the bar,
+  // and nothing on the bar's first beat, where the bass lands.
+  const SNARE = [0, 0, 1, 0, 1, 0, 1, 2];                // 0 none, 1 tap, 2 the roll's flam
+  const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const hz = n => 440 * Math.pow(2, (SEMI[n[0]] + 12 * (+n[n.length - 1] + 1) - 69) / 12);
+  const LEN = MELODY.length;                             // 64 eighths: eight bars
+
+  // How long each melody note rings: to the next note or rest, held notes included.
+  const holdOf = i => { let k = 1; while (MELODY[(i + k) % LEN] === '.') k++; return k * STEP; };
+
+  // The notes of one step, as data: what the sequencer plays and what a
+  // test can read without hearing it.
+  function notes(i) {
+    i %= LEN;
+    const out = [], m = MELODY[i];
+    if (m !== '.' && m !== '-') out.push({ part: 'box', note: m, hz: hz(m), dur: Math.min(0.9, holdOf(i) + 0.3) });
+    if (i % 4 === 0) { const b = BASS[i / 4]; out.push({ part: 'bass', note: b, hz: hz(b), dur: 0.22 }); }
+    const s = SNARE[i % 8]; if (s) out.push({ part: 'snare', v: s });
+    return out;
+  }
+
+  let on = false, timer = null, next = 0, step = 0;
+  function play(n, t) {
+    const A = Audio2, d = Math.max(0, t - A.ctx.currentTime), dest = A.musicGain;
+    if (n.part === 'box') {                             // a tine: the note, and a fainter octave and a twelfth that die first
+      // Levels set against the effects through a phone's speaker: at 0.032
+      // the music's loudest note matched the shot (test-audio.js, [music]).
+      A.tone(n.hz, n.hz, n.dur, 'sine', 0.02, d, dest);
+      A.tone(n.hz * 2, n.hz * 2, n.dur * 0.45, 'sine', 0.006, d, dest);
+      A.tone(n.hz * 3, n.hz * 3, n.dur * 0.2, 'sine', 0.003, d, dest);
+    } else if (n.part === 'bass') {                     // a plucked string, with the bright edge of the pluck
+      A.tone(n.hz, n.hz * 0.995, n.dur, 'triangle', 0.03, d, dest);
+      A.tone(n.hz * 2, n.hz * 2, n.dur * 0.35, 'sine', 0.012, d, dest);
+    } else {                                            // the snare: low, but above the -40 a phone needs (S2)
+      A.hiss(0.045, n.v === 2 ? 0.02 : 0.028, 1600, 5200, d, dest);
+      if (n.v === 2) A.hiss(0.04, 0.024, 1600, 5200, d + STEP / 2, dest);
+    }
+  }
+  function schedule() {
+    const A = Audio2;
+    if (!on || !A.ctx) return;
+    // After a stall longer than the lookahead, skip the steps that are already
+    // past rather than book them all at once (REVIEW-L1-R5, N3: a one-second
+    // block booked eight voices on the same instant).
+    if (next < A.ctx.currentTime) { const behind = Math.ceil((A.ctx.currentTime - next) / STEP); step += behind; next += behind * STEP; }
+    while (next < A.ctx.currentTime + 0.12) {
+      for (const n of notes(step)) play(n, next);
+      next += STEP; step++;
+    }
+  }
+  return {
+    STEP, LEN, MELODY, BASS, notes,
+    get playing() { return on; },
+    start() {
+      const A = Audio2;
+      if (on || !A.ctx) return;
+      on = true; next = A.ctx.currentTime + 0.06;
+      schedule(); timer = setInterval(schedule, 25);
+    },
+    stop() { on = false; if (timer) clearInterval(timer); timer = null; },
+    // Book `n` steps from now at once - for an offline render in the tests,
+    // where there is no timer to drive it.
+    bookAhead(steps, only = null) { const A = Audio2; let t = A.ctx.currentTime + 0.01; for (let k = 0; k < steps; k++) { for (const n of notes(k)) if (!only || n.part === only) play(n, t); t += STEP; } },
+  };
+})();

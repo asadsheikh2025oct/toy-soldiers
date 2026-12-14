@@ -194,15 +194,18 @@ async function runTeachTests() {
           jumpPad.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
         }
         unpause();
-        r = { p1, letGo, still, stillAfterFocus, back, moved, byKey, enterGoes, unfocused, tapOnly };
+        // ...and going on from a pause never starts music that was not
+        // playing when it paused.
+        const musicNow = Music.playing;
+        r = { p1, letGo, still, stillAfterFocus, back, moved, byKey, enterGoes, unfocused, tapOnly, musicNow };
       } finally { window.requestAnimationFrame = raf; started = keepStarted; unpause(); clear(); }
       rec('pause', 'leaving the window pauses it and lets go of every button; nothing runs, coming back does not start it, a key does; P pauses',
           r.p1 && r.letGo && r.still === 0 && r.stillAfterFocus && r.back && r.moved > 0 && r.byKey,
           `on blur paused ${r.p1}, buttons let go ${r.letGo}; clock over 0.5s paused +${r.still.toFixed(3)}s; ` +
           `still paused after focus ${r.stillAfterFocus}; a key goes on ${r.back} (clock +${r.moved.toFixed(3)}s); P pauses ${r.byKey}`);
       rec('pause', 'what ends a pause does nothing else: Enter is swallowed, the pause button lets go of the focus, and a tap on ▲ does not jump',
-          r.enterGoes && r.unfocused === true && r.tapOnly === true,
-          `Enter goes on and is swallowed ${r.enterGoes}; pause button unfocused after its click ${r.unfocused}; ▲ tapped while paused: goes on without jumping ${r.tapOnly}`);
+          r.enterGoes && r.unfocused === true && r.tapOnly === true && r.musicNow === false,
+          `Enter goes on and is swallowed ${r.enterGoes}; pause button unfocused after its click ${r.unfocused}; ▲ tapped while paused: goes on without jumping ${r.tapOnly}; music playing after, having been off: ${r.musicNow}`);
     }
 
     // ---------------------------------- the page, at a phone's sizes --
@@ -450,6 +453,74 @@ async function runTeachTests() {
           `stored 0.01s / D, then a clear: kept ${JSON.stringify(kept)}, said "${line1}"; the same letter again: "${line2}"; ` +
           `broken records reach the end: ${survived.join(' ')}; storage blocked: "${line3}"`);
     } finally { localStorage.removeItem('ts-test-best'); BEST_KEY = keepKey; }
+
+    // ------------------------------------------- small text (round 5) --
+    // Every word the canvas draws, at 640x360, is 11 px or larger: along the
+    // level with a hint up, on the pause screen and on the clear screen at
+    // its end (LEVEL1-ROUNDS-PLAN, "done" item 8). The font is read as each
+    // word is drawn.
+    {
+      const sizes = [], realFT = ctx.fillText;
+      ctx.fillText = function (t) { const m = /(\d+(?:\.\d+)?)px/.exec(ctx.font); sizes.push({ t: String(t), px: m ? +m[1] : 0 }); return realFT.apply(this, arguments); };
+      const keepStarted = started;
+      try {
+        for (let x = 0; x <= WORLD_W - W; x += W) { reset(); cam.x = x; say('HOLD  SPACE  TO JUMP'); draw(); }
+        reset(); started = true; pause(); draw(); unpause();
+        reset(); enemies.forEach(e => { e.alive = false; }); state = 'clear'; outro = null; beginOutro(); outro.t = OUTRO.end; outro.best = { time: 50, score: 50, rank: 'C' }; outro.stored = true; draw();
+      } finally { ctx.fillText = realFT; started = keepStarted; unpause(); reset(); }
+      const small = sizes.filter(z => z.px < 11);
+      rec('text', 'every word drawn on the canvas is 11 px or larger: in play, paused, and on the clear screen',
+          sizes.length > 10 && small.length === 0,
+          `${sizes.length} words drawn, smallest ${Math.min(...sizes.map(z => z.px))}px` + (small.length ? ` — UNDER 11: ${[...new Set(small.map(z => '"' + z.t + '" ' + z.px + 'px'))].join(', ')}` : ''));
+    }
+    // --------------------------------- the music and the pause (round 5) --
+    // Pausing stops the music and going on starts it again (REVIEW-L1-R5,
+    // N2); and a pause before the music has come in after the jingle does
+    // not lose it for the run (S1): the cue that would start it, falling
+    // while paused, leaves it to come in when play goes on.
+    {
+      const keepStarted = started, keepOn = Audio2.musicOn;
+      let r;
+      try {
+        Sfx.init(); reset(); started = true; Audio2.musicOn = true;
+        Music.start(); const was = Music.playing;
+        pause(); const stopped = !Music.playing; unpause(); const back = Music.playing;
+        Music.stop(); reset();
+        pause(); musicCue(); const notYet = !Music.playing; unpause(); const late = Music.playing;
+        r = { was, stopped, back, notYet, late };
+      } finally { Music.stop(); unpause(); started = keepStarted; Audio2.musicOn = keepOn; reset(); }
+      rec('music', 'pausing stops the music and going on starts it; paused before it first comes in, it comes in when play goes on',
+          r.was && r.stopped && r.back && r.notYet && r.late,
+          `playing ${r.was}; paused: stopped ${r.stopped}; on again: playing ${r.back}; its first cue while paused: held ${r.notYet}, playing once going on ${r.late}`);
+    }
+    // ---------------------------------------- screen shake off (round 5) --
+    // Switched off, a shake in flight moves nothing; switched on, it does.
+    // H on the pause screen switches it without going on, and it is kept.
+    {
+      const keepShake = settings.shake, keepStarted = started;
+      let on = 0, off = 0, viaH, still, kept;
+      try {
+        // Read off the frame itself (REVIEW-L1-R5, N1: the helper alone was
+        // measured, and draw() could ignore it): the world's translation in
+        // draw(), against the camera's.
+        // The world's translation is the one within a shake of -cam.x.
+        const moved = () => { let m = null; const realT = ctx.translate; ctx.translate = function (x, y) { const dx = x + Math.round(cam.x); if (m === null && Math.abs(dx) <= 10) m = Math.abs(dx) + Math.abs(y + Math.round(cam.y)); return realT.apply(this, arguments); }; try { draw(); } finally { ctx.translate = realT; } return m === null ? 999 : m; };
+        settings.shake = true; Fx.clear(); Fx.shake(4, 0.5, 0, 1);
+        for (let i = 0; i < 10; i++) { on = Math.max(on, moved()); Fx.held(1 / 60); update(1 / 60); }
+        settings.shake = false; Fx.clear(); Fx.shake(4, 0.5, 0, 1);
+        for (let i = 0; i < 10; i++) { off = Math.max(off, moved()); Fx.held(1 / 60); update(1 / 60); }
+        reset(); started = true; settings.shake = true; pause();
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH', cancelable: true }));
+        viaH = settings.shake === false; still = paused;
+        try { kept = localStorage.getItem('ts-shake'); } catch (e) { kept = 'blocked'; }
+      } finally {
+        unpause(); started = keepStarted; settings.shake = keepShake; Fx.clear();
+        try { localStorage.setItem('ts-shake', keepShake ? '1' : '0'); } catch (e) { /* blocked */ }
+      }
+      rec('shake', 'with screen shake off a shake moves nothing; H on the pause screen switches it, stays paused, and is kept',
+          on > 0 && off === 0 && viaH && still && kept === '0',
+          `shake on: up to ${on}px; off: ${off}px; H while paused: switched ${viaH}, still paused ${still}, kept "${kept}"`);
+    }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;
   }

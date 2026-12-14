@@ -29,9 +29,22 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    big book on two stacks of blocks at the back. Does the book read as
    resting on the stacks, with him walking in front of them? Do the blocks
    still read as things to jump?
-3. **Listening (phase 4 round 1).** The footstep, the shot and the
-   minor-chord voices. The footstep and the rewind are the quietest sounds by
-   about 9 dB.
+3. **Listening.**
+   - **The bedroom music and the splash jingle** (round 5). Is the tune
+     pleasant on the tenth hearing, over its 19-second loop? Is it under the
+     effects, not on top? The ♪ button switches it off.
+   - **Is the tune a known one?** Hum its first four bars once. The opening
+     was rewritten because the old one began like "Michael, Row the Boat
+     Ashore", though no reviewer named it as any tune. Does the new one call
+     anything to mind?
+   - **The music stops at the level clear,** so the sting is the full stop,
+     and comes back with the next run. Is that right, or should it play on
+     under the stats?
+   - **On an iPhone,** try the ring/silent switch both ways. Web Audio is
+     often silenced by it.
+   - **The effects** (phase 4 round 1): the footstep, now louder for phone
+     speakers, the shot, and the minor-chord voices. Try them on a phone's
+     own speaker if you can.
 
 ## Taste calls
 
@@ -83,6 +96,10 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
 7. **The soldier printed on the toy box** is his own drawing at his own
    size, faded to 55%. At the goal there are two soldiers the same size,
    facing the same way. A smaller print, or keep it?
+
+8. **The rank on a phone.** On the touch camera, which holds him further
+   left, the run-and-spray bot earns a B on two seeds. On the desktop it
+   never does. Fine as is, or should the rank hold the same on both?
 
 ## Overrides of your decisions
 

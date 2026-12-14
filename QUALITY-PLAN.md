@@ -784,6 +784,28 @@ round has been heard by a person. That is the review's job and Fahad's.
 Round 2 is the music (music box, pizzicato, marching snare) and the splash
 jingle, which is written and deliberately not yet called.
 
+**Phase 4 round 2, built in the level-1 rounds (round 5; 2026-12-14).**
+- **The bedroom music.** An original eight-bar tune in C major at 100 bpm:
+  a music box (a sine with a fainter octave and twelfth) over a plucked
+  triangle bass, and a marching snare kept low. Its notes are written out
+  as note names in `audio.js`, so anyone can check it isn't a known tune. A
+  small sequencer books the notes on the audio clock, 120 ms ahead every
+  25 ms. The music stops when the game pauses and starts again after.
+- **The splash jingle** plays on the first tap, and the music after it.
+- **Effects and music switch apart.** The sound button is the effects, and
+  a ♪ beside it the music; each is kept on the device. A device muted under
+  the old single button keeps both off, once.
+- **The mix, measured as a phone speaker plays it,** through a 300 Hz
+  high-pass:
+  - every voice clears −40 dBFS. The footstep didn't (−41); its scuff is
+    louder now, at −37.2;
+  - the music's loudest moment (−29.5) is under the shot (−24.3), and its
+    average (−46.0) under the quietest voice (−38.6);
+  - it ducks under a kill's hit-stop.
+
+What no check can say is whether the tune is pleasant on the tenth hearing.
+That's Fahad's ears.
+
 **Phase 2 — game feel — is next, and it has its own gate.** It has not
 started. Nothing above it is open: the art gate asked for a character and got
 one, and phase 2 asks for no new art pipeline, which is why it is the cheapest

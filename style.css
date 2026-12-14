@@ -44,6 +44,14 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
    some phones' fonts and came out as a box. */
 .icon.pause { right: 56px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0; }
 .icon.pause::before, .icon.pause::after { content: ''; width: 4px; height: 13px; background: #e8e8ea; border-radius: 1px; }
+.icon.music { right: 100px; font-size: 17px; }
+/* Off, either switch is dimmed and struck through, the same way. */
+.icon.off { opacity: 0.55; background: linear-gradient(135deg, transparent 46%, #e8e8ea 46%, #e8e8ea 54%, transparent 54%), rgba(0,0,0,0.45); }
+/* An option on the pause screen only. */
+.option { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 26%;
+  padding: 8px 18px; border-radius: 18px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.45);
+  background: rgba(10,12,40,0.75); color: #e8e8ea; touch-action: none; }
+.paused .option { display: block; }
 /* Paused, it shows what a tap on it does: play (REVIEW-L1-R1, finding 3). */
 .icon.pause.on { border-color: #ffd36e; }
 .icon.pause.on::before { width: 0; height: 0; background: none; border-radius: 0;

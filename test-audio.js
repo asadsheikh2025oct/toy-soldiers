@@ -58,15 +58,19 @@ async function runAudioTests() {
   // eslint-disable-next-line no-global-assign
   update = () => {};
 
+  // No live music while rendering: its timer books notes into whatever
+  // context Audio2 holds, which during a render is the offline one.
+  const musicWas = Music.playing; Music.stop();
   const render = async (fn, secs = 3, opts = {}) => {
     const rate = opts.sr || SR;
     const oc = new OfflineAudioContext(1, Math.ceil(rate * secs), rate);
-    const keep = { ctx: Audio2.ctx, bus: Audio2.bus, musicGain: Audio2.musicGain,
-                   noise: Audio2.noise, muted: Audio2.muted };
+    const keep = { ctx: Audio2.ctx, bus: Audio2.bus, musicGain: Audio2.musicGain, musicOut: Audio2.musicOut, sfx: Audio2.sfx,
+                   noise: Audio2.noise, muted: Audio2.muted, sfxOn: Audio2.sfxOn, musicOn: Audio2.musicOn };
     const rnd = Math.random;
     try {
       Math.random = seeded(opts.seed == null ? 1 : opts.seed);
       Audio2.ctx = null; Audio2.muted = !!opts.muted;
+      Audio2.sfxOn = opts.sfxOn !== false; Audio2.musicOn = opts.musicOn !== false;
       Audio2.init(oc);
       fn();
       Math.random = rnd;
@@ -227,6 +231,85 @@ async function runAudioTests() {
     const silent = VOICES.filter(k => !(M[k].peak > 0.01));
     rec('level', 'every voice is audible (peak above -40dBFS)', silent.length === 0,
         VOICES.map(k => `${k} ${db(M[k].peak)}`).join(', ') + (silent.length ? ` — SILENT: ${silent.join(', ')}` : ''));
+
+    // THROUGH A PHONE'S SPEAKER (LEVEL1-ROUNDS-PLAN, "done" item 7): it
+    // passes almost nothing under 300 Hz, so every voice is measured again
+    // through a 300 Hz high-pass (a second-order RBJ filter, run over the
+    // render here) and must still clear -40 dBFS. The footstep did not: -41.3
+    // (REVIEW-PHASE4-PASS1, §1 item 3).
+    const highpass = (x, fc = 300) => {
+      const w = 2 * Math.PI * fc / SR, al = Math.sin(w) / (2 * Math.SQRT1_2), c = Math.cos(w), a0 = 1 + al;
+      const b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, b2 = b0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+      const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+      return y;
+    };
+    const peakOf = x => { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); return p; };
+    const rmsOf = (x, a = 0, b = x.length) => { let e = 0; for (let i = a; i < b; i++) e += x[i] * x[i]; return Math.sqrt(e / Math.max(1, b - a)); };
+    // The footstep is noise, and a peak of noise depends on the slice that
+    // comes up (REVIEW-L1-R5, S3): it is rendered on twelve seeds, each foot,
+    // and its worst counts.
+    const HP = {};
+    for (const k of VOICES) HP[k] = peakOf(highpass(await render(() => Sfx[k](...(args[k] || [])), 3)));
+    const stepSeeds = [];
+    for (let sd = 1; sd <= 12; sd++) for (const w of [0, 1]) stepSeeds.push(peakOf(highpass(await render(() => Sfx.step(w), 0.5, { seed: sd }))));
+    HP.step = Math.min(...stepSeeds);
+    const quiet = VOICES.filter(k => !(HP[k] > 0.01));
+    rec('phone', 'every voice still clears -40dBFS through a 300 Hz high-pass, as a phone speaker plays it', quiet.length === 0,
+        VOICES.map(k => `${k} ${db(HP[k])}`).join(', ') + (quiet.length ? ` — UNDER: ${quiet.join(', ')}` : ''));
+
+    // THE MUSIC (round 5). Eight bars of it, rendered through the same bus.
+    // It must be heard and sit under the effects through the phone's
+    // high-pass: its loudest moment under the shot, the sound heard most in
+    // play, and its average under the quietest voice's peak, so the steps
+    // and the gun's clicks are not buried; and loop with no gap in it.
+    const BAR8 = Music.LEN * Music.STEP;
+    const mus = await render(() => Music.bookAhead(Music.LEN), BAR8 + 1.2);
+    const musHP = highpass(mus), musPeak = peakOf(musHP), musRms = rmsOf(musHP);
+    const floorFx = Math.min(...VOICES.map(k => HP[k]));
+    let silentStretch = 0, run = 0;
+    const win = Math.round(SR * 0.05);
+    for (let i = 0; i + win < Math.round(SR * BAR8); i += win) { run = rmsOf(mus, i, i + win) < 1e-4 ? run + 1 : 0; silentStretch = Math.max(silentStretch, run); }
+    // ...and EACH of its three parts is heard through the phone's high-pass,
+    // not only their sum, which the music box alone carried (REVIEW-L1-R5,
+    // S2: the bass and the snare were under -40).
+    const parts = {};
+    for (const p of ['box', 'bass', 'snare']) parts[p] = peakOf(highpass(await render(() => Music.bookAhead(Music.LEN, p), BAR8 + 1.2)));
+    rec('music', 'the music and each of its three parts are heard, it sits under the effects through a phone speaker, and never drops out for half a second',
+        musPeak > 0.01 && Object.values(parts).every(v => v > 0.01) && musPeak < HP.shoot && musRms < floorFx && silentStretch * 0.05 < 0.5,
+        `parts: ${Object.entries(parts).map(([p, v]) => p + ' ' + db(v)).join(', ')}; eight bars (${BAR8.toFixed(1)}s): peak ${db(musPeak)}, RMS ${db(musRms)} through the high-pass; the shot peaks at ${db(HP.shoot)}, the quietest voice at ${db(floorFx)}; longest silence ${(silentStretch * 0.05).toFixed(2)}s`);
+    // THE FOOTSTEP OVER THE MUSIC, short-term (REVIEW-L1-R5, S3: compared
+    // by peak against RMS, the step was under the music half the time). The
+    // step's level over its 35 ms, worst of its 24 renders, against the
+    // music's level over every 35 ms window of the eight bars: the step must
+    // be above the music's median window, so on most steps it is heard.
+    {
+      const W35 = Math.round(SR * 0.035), wins = [];
+      for (let i = 0; i + W35 < musHP.length; i += W35) wins.push(rmsOf(musHP, i, i + W35));
+      wins.sort((a, b) => a - b);
+      const musMed = wins[Math.floor(wins.length / 2)], musP90 = wins[Math.floor(wins.length * 0.9)];
+      let stepRms = Infinity;
+      for (let sd = 1; sd <= 12; sd++) for (const w of [0, 1]) { const x = highpass(await render(() => Sfx.step(w), 0.5, { seed: sd })); let best = 0; for (let i = 0; i + W35 < x.length; i += 64) best = Math.max(best, rmsOf(x, i, i + W35)); stepRms = Math.min(stepRms, best); }
+      rec('music', 'through a phone speaker the quietest footstep is louder than the music\'s median moment',
+          stepRms > musMed, `the quietest of 24 footsteps over its 35 ms: ${db(stepRms)}; the music's 35 ms windows: median ${db(musMed)}, 90th percentile ${db(musP90)}`);
+    }
+    // The two switches each silence their own half and nothing else.
+    // In the same order as the render they are compared with: the shot and
+    // the snare draw on the same seeded random numbers.
+    const noFx = await render(() => { Music.bookAhead(8); Sfx.shoot(); }, 2, { sfxOn: false });
+    const noMus = await render(() => { Sfx.shoot(); Music.bookAhead(8); }, 2, { musicOn: false });
+    const onlyMus = await render(() => Music.bookAhead(8), 2), onlyFx = await render(() => Sfx.shoot(), 2);
+    const diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i])); return d; };
+    rec('switches', 'the effects switch silences the effects and not the music, the music switch the music and not the effects',
+        diff(noFx, onlyMus) < 1e-6 && diff(noMus, onlyFx) < 1e-6 && peakOf(onlyMus) > 0.01 && peakOf(onlyFx) > 0.01,
+        `effects off: ${diff(noFx, onlyMus).toExponential(1)} from the music alone; music off: ${diff(noMus, onlyFx).toExponential(1)} from the shot alone`);
+    // UNDER HIT-STOP the music ducks: a toy stopped at 1.2s, the music's
+    // level in the 0.15s after it against the 0.15s before (effects off, so
+    // it is the music measured).
+    const ducked = await render(() => Music.bookAhead(Music.LEN), 3, { sfxOn: false, at: [{ t: 1.2, f: () => Sfx.killToy() }] });
+    const before = rmsOf(ducked, Math.round(SR * 1.0), Math.round(SR * 1.15)), after = rmsOf(ducked, Math.round(SR * 1.2), Math.round(SR * 1.35));
+    rec('duck', 'the music ducks under a kill\'s hit-stop', after < before * 0.75,
+        `music RMS ${db(before)} before the kill, ${db(after)} in the 0.15s after`);
 
     // No voice clips on its own, over eight seeds of vary() and noise.
     let worst = { k: '', p: 0 };
@@ -480,6 +563,7 @@ async function runAudioTests() {
   } finally {
     // eslint-disable-next-line no-global-assign
     update = liveUpdate;
+    if (musicWas) Music.start();
   }
 
   // ------------------------------------------------------ in the game ----

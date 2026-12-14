@@ -30,14 +30,16 @@ How each column is measured:
 - **Memory:** every canvas the page creates from its first script, width ×
   height × 4 bytes.
 - **Page weight:** `index.html`, `style.css` and the ten scripts, in bytes.
-- **Sound:** peak per voice from `test-audio.js`, full band. The 300 Hz
-  high-pass figures start in round 5, which builds that measure.
+- **Sound:** peak per voice from `test-audio.js`, full band until round 4.
+  From round 5, through a 300 Hz high-pass, as a phone speaker plays it,
+  with the music's peak and RMS.
 - **Stills:** `scorecard/l1-r<n>-contact.png`, the same eight spots each time
   (cols 8, 45, 80, 110, 128 on the chair, 150 on the desk, 185, 290).
 
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
+| 5 | 350 / 350 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 491 KB | 3 should-fix, 12 nits: 3 + 7 fixed, 2 to the parking lot, 3 to Fahad; the melody rewritten | 0 of 2 | 16 |
 | 4 | 342 / 342 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 481 KB | 2 should-fix, 7 nits: 2 + 5 fixed, 2 to Fahad or the parking lot | 0 of 2 | 12 |
 | 3 | 337 / 337 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.60 ms | 24.0 MB in 14 canvases | 470 KB | 3 should-fix, 9 nits, 1 blocker from before: 3 + 4 fixed, 1 to round 4, 1 to the parking lot, 4 no action | 0 of 2 | 10 |
 | 2 | 333 / 333 (after its review's fixes) | unchanged | unchanged; ranks C ×6 | unchanged; ranks A ×6 | unchanged; ranks C C C C D C (median 45.2) | unchanged | unchanged | unchanged | 0.30 / 0.70 ms | 22.6 MB in 13 canvases | 459 KB | 6 should-fix, 6 nits: 5 + 5 fixed, 1 partly true (disputed in part), 1 to Fahad | 0 of 2 | 9 |
@@ -357,6 +359,120 @@ and seven nits.
 The two reworked checks were each broken on purpose: a full-size grille,
 the grille back on the floor's layer, and no lid cap all fail their checks.
 
+### Round 5: the music, the jingle, the mix, the switches, shake and small text (2026-12-14)
+
+**Built:**
+- **The bedroom music.** An original eight bars in C at 100 bpm: music
+  box, plucked bass and a low snare, booked on the audio clock. It stops
+  when the game pauses and starts again after.
+- **The splash jingle** on the first tap, and the music after it.
+- **Effects and music switch apart**: the sound button for effects, a ♪
+  for music, each kept on the device. A device muted under the old single
+  button keeps both off.
+- **The mix**, measured as a phone speaker plays it (through a 300 Hz
+  high-pass):
+  - the footstep's scuff is louder, so every voice now clears −40 dBFS;
+  - the music sits under the effects;
+  - the music ducks under a kill.
+- **A screen-shake switch** on the pause screen (H, or its button), kept on
+  the device.
+- **Text:** every word drawn on the canvas was already 12 px or more once
+  "TOYS" (9 px) went in round 4. A check now holds that line at 11 px.
+
+**Sound scorecard** (through the high-pass):
+
+| Voice | Peak |
+|---|---|
+| shoot | −24.3 dB |
+| jump | −32.0 dB |
+| land | −23.3 dB |
+| step | −37.2 dB (−41 before) |
+| rewind | −38.6 dB, the quietest |
+| killToy | −20.1 dB |
+| levelClear | −19.3 dB |
+| jingle | −21.3 dB |
+| the music | −29.5 dB peak, −46.0 dB RMS |
+
+**Proved:**
+- 348 of 348 checks. Four new ones in `test-audio.js`:
+  - every voice through the phone's high-pass;
+  - the music heard and under the effects, with no dropout;
+  - the switches each silencing only their own half;
+  - the duck under a kill.
+
+  Two new ones in `test-teach.js`: canvas text 11 px or more, and the shake
+  switch.
+- **Six deliberate breaks**, each failing its own checks:
+  - the music too loud;
+  - the music routed through the effects, which fails both the switch and
+    the duck;
+  - the old quiet footstep;
+  - no duck;
+  - a 9 px label;
+  - shake that ignores the switch.
+- **The bots** are unchanged.
+- **First tries the checks caught:**
+  - the music at first peaked level with the shot, and was lowered about
+    4 dB;
+  - the switch check at first compared renders made in different orders.
+    The shot and the snare share the seeded random numbers, so the order
+    changed the snare's noise.
+- **A leak found by the full run, and fixed.**
+  - What happened: the teach suite's pause check called `unpause()`, which
+    started the live music. Its timer went on booking notes into whatever
+    audio context was current, including the audio suite's offline renders.
+    The music measured −20.8 dB there, against −29.5 in a fresh page.
+  - The fix: going on from a pause restarts only the music the pause
+    stopped, and the audio suite stops any live music while it renders.
+  - The pause check now asks that no music is playing after a pause it
+    wasn't playing before. Breaking that fails it. The clean run passes with
+    audio initialised, so the check isn't vacuous.
+  - Teach, game and audio, run in that order, pass 15/15, 74/74 and 42/42.
+- **`test-game.js`'s unseeded playthrough failed again** in the first full
+  run of this round ("finished with no help" and "ignoring the gun", which
+  share its runs), and passed on the next. It is in the parking lot, and
+  three rounds running is a reason to seed it in a fix round.
+- **Not checked:** that the first tap really plays the jingle and starts
+  the music. `launch()` runs once a page, so a suite can't call it again.
+  The review should hear it in a real-time preview.
+
+**The review** (`REVIEW-L1-R5.md`; lens: phone and touch, plus the melody
+check). It found no blocker, three should-fixes and twelve nits. The bots
+match `l1-r4` line for line.
+
+**The melody.** The reviewer didn't recognise it. But its first five notes,
+C E G A G, share their outline with "Michael, Row the Boat Ashore" (C E G E
+G A G). Its doubt was low but not zero, and the plan makes doubt a
+stop-and-ask. Rather than ship a tune in doubt, I **rewrote the opening**:
+- bars 1–4 now run E C F E A | B D C, then F D G F B | C E D;
+- falling and leaping, not climbing a triad.
+
+Bars 5–8 are unchanged. Fahad is asked to confirm it by ear, and the next
+reviewer re-checks it.
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| S1 | A pause in the first 1.7 s loses the music for the whole run | should-fix | **Fixed.** The music's first cue, falling while paused, leaves it to come in when play goes on. Checked through the cue's own function. |
+| S2 | On a phone the bass and snare are under −40 dB: the music is a music box alone | should-fix | **Fixed.** The bass is an octave up with a bright partial, and the snare is louder. Each part is now measured: box −30.7, bass −31.6, snare −31.6 dB. |
+| S3 | The footstep's level depends on the seed (−41.6 to −33.9), and under the music half the time | should-fix | **Fixed.** A tick of tin under the scuff. Its worst over 24 renders is −34.4 dB peak, and its 35 ms level (−47.2) is above the music's median moment (−52.4). The suite measures the worst of 24 now, not one seed. |
+| N1 | The shake check tests the helper, not the frame | nit | **Fixed.** It reads the world's translation in `draw()`. |
+| N2 | Nothing checks that pausing stops the music and going on restarts it | nit | **Fixed**, in a new check. |
+| N3 | After a stall the sequencer books every missed step at once | nit | **Fixed.** Missed steps are skipped. |
+| N4 | The two switches show "off" differently, and neither tells a screen reader | nit | **Fixed.** Both are dimmed and struck through, with `aria-pressed` and labels. |
+| N5 | The icons are 36 px, under the usual 44–48 | nit | **Parking lot.** They never covered play over 112,192 frames. |
+| N6 | The desktop pause screen offers shake twice | nit | **Fixed.** One button, with "(H)" on a keyboard. |
+| N7 | The music plays on under the clear screen | nit (ear) | **Fixed, as a judgement.** The music stops at the clear, so the sting is the full stop, and comes back with the next run. In Fahad's questions. |
+| N8 | The loop is 19.2 s | nit (ear) | **To Fahad.** |
+| N9 | With effects off, the first 1.7 s are silent | nit | **No action.** The jingle is an effect. |
+| N10 | The desk suite fails one check after the teach suite (at `l1-r4` too) | nit, from before | **Parking lot.** It matches the flake logged in round 2; the review places it after teach. |
+| N11 | On the touch camera the sprayer earns a B on two seeds | nit, from before | **Parking lot and Fahad.** The rank was set on the desktop camera. |
+| N12 | An iPhone's silent switch may mute Web Audio | nit (phone) | **To Fahad's phone check.** |
+
+The two breaks the review found slipping through now fail: a pause that
+doesn't stop the music, and `draw()` ignoring the shake switch. So do an
+early pause losing the music, the bass back down two octaves, and the
+footstep without its tin.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -367,6 +483,15 @@ by priority.
   round 1, so a pass or fail is partly luck. Seeding it, or running it over
   a few fixed seeds, would make the check mean the same thing every time.
   (Systems; nit.)
+- **The desk suite's cushion check fails after the teach suite** in the
+  same page (REVIEW-L1-R5, N10). It is the round 2 flake, now placed: some
+  state leaks out of teach. Alone it passes. (Systems; nit.)
+- **On the touch camera the rank differs:** the sprayer earns a B on seeds
+  1 and 6, because the camera holds him further left (REVIEW-L1-R5, N11).
+  The rank check runs on the desktop camera only. (Systems; nit; and a
+  question for Fahad.)
+- **The top-right icons are 36 px, 8 px apart**, under the usual 44–48 px
+  (REVIEW-L1-R5, N5). They are distinct and never cover play. (Touch; nit.)
 - **The radiator's valve pipe lines up behind a ruler's end** at cols
   100–106 for a moment, and reads as a post holding it up. Moving the valve
   a few pixels would clear it. (REVIEW-L1-R4, finding 5; nit.)
