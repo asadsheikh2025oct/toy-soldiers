@@ -39,6 +39,8 @@ How each column is measured:
 | Round | Checks | Walker | Sprayer | Careful | Person | Person collapses (cols) | Teaching: shot / climb / rewind (person) | Lowest readability | draw() median / p95 | Memory | Page | Findings | Overrides | Fahad's queue |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 319 / 319 | 0/6 clear | 6/6 clear, 51.1 s med, collapses 1 1 1 1 2 1 | 6/6, 42.8 s med (42.7–44.6), collapses 0 0 0 0 0 1 | 6/6, 58.8 s med (53.8–69.2), collapses 3 4 3 3 4 4 | 267 ×7, 285 ×4, 277 ×2, 268, 278, 281, 283, 284, 302 ×2 | 6.8 s / 13.7 s / 7.6 s | jack: 19 lid px at 3 : 1 (bar 12) | 0.30 / 0.90 ms | 22.6 MB in 13 canvases | 441 KB | — | 0 of 2 | 0 |
+| 7 | 354 / 354 | 0/6 clear, unchanged | unchanged | unchanged | 6/6, 58.6 s med (53.5–69.2), collapses 4 2 3 3 4 4; ranks D C C C D C (median 45.8) | 267 ×6, 285 ×3, 277 ×3, 268, 281, 283, 301, 302 | 7.0–26.8 s / 13.7 s / – | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 496 KB | *(review pending)* | 0 of 2 | 19 |
+| 6 | 350 / 350 | — (a review round; nothing built) | | | | | | | | | | 0 blockers, 4 should-fix, 10 nits | 0 of 2 | 16 |
 | 5 | 350 / 350 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 491 KB | 3 should-fix, 12 nits: 3 + 7 fixed, 2 to the parking lot, 3 to Fahad; the melody rewritten | 0 of 2 | 16 |
 | 4 | 342 / 342 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.70 ms | 24.0 MB in 14 canvases | 481 KB | 2 should-fix, 7 nits: 2 + 5 fixed, 2 to Fahad or the parking lot | 0 of 2 | 12 |
 | 3 | 337 / 337 (after its review's fixes) | unchanged to the hundredth | unchanged | unchanged | unchanged | unchanged | unchanged | mouse at col 94: 78% (bar 70%) | 0.20 / 0.60 ms | 24.0 MB in 14 canvases | 470 KB | 3 should-fix, 9 nits, 1 blocker from before: 3 + 4 fixed, 1 to round 4, 1 to the parking lot, 4 no action | 0 of 2 | 10 |
@@ -473,6 +475,74 @@ doesn't stop the music, and `draw()` ignoring the shake switch. So do an
 early pause losing the music, the bass back down two octaves, and the
 footstep without its tin.
 
+### Round 6: the cold whole-level review (2026-12-14)
+
+A fresh reviewer played level 1 from the splash to the clear screen:
+- **desktop:** 13 collapses, 541.7 s, rank C;
+- **touch, 740 × 360:** 2 collapses, 176.6 s, rank C.
+
+It wrote its first impressions before reading any code or plan
+(`REVIEW-L1-R6.md`). Its verdict is that the level is close to done:
+- no blocker;
+- all 350 checks pass;
+- four should-fixes on teaching and legibility.
+
+It didn't recognise the rewritten melody: its first two notes, E–C, are how
+the Westminster chimes begin, and nothing after matches. Nothing was built
+in round 6. Round 5's fixes were already committed, so the review was
+committed alone as `l1-r6`.
+
+### Round 7: what the cold review found (2026-12-14)
+
+| # | Finding | Severity | Outcome |
+|---|---|---|---|
+| S1 | The first climb is taught only after 10 s stuck, and never says to let go of the arrow, which ends a climb the frame it starts | should-fix | **Fixed.** The first time he stands at a climb in a run, he is told at once: "LET GO OF → · PRESS SPACE TO CLIMB", in the device's words. The ten-second reminder says the same. |
+| S2 | The run-down toy reads as an enemy; both cold runs ended "rescued 0/1" | should-fix | **Fixed.** Passing within 160 px of it unwound, once a run: "A TOY HAS RUN DOWN · TOUCH IT TO WIND IT". |
+| S3 | Two very different clears both C, and the card says only "play again" | should-fix | **Fixed.** The card names the part with the most points still to win: the toys still going, a quicker run (full marks at 45 s), fewer collapses, or the run-down toy. The table itself stays Fahad's. |
+| S4 | Flag 1 respawns him 40 px (0.21 s) from a pin | should-fix | **Fixed.** The pin moved from col 58 to 60: 80 px, 0.42 s. A check now holds every flag to more than 0.4 s of running before the first pin. |
+| N1 | The stretch from flag 1 to flag 2 holds the most new things | nit | **To Fahad**: whether flag 2 should come down to the floor before the desk. |
+| N2 | The mouse punishes standing still | nit | **To Fahad.** |
+| N3 | A bullet that hits a block leaves no mark | nit | **Parking lot.** |
+| N4 | "IT ROLLS!" comes as you leave the pencil | nit | **Parking lot.** |
+| N5 | From the seat, the climb on up needs a step back | nit | **No action**: the reminder covers it. |
+| N6 | The touch pads have no accessible names | nit | **Fixed.** Each has an `aria-label`. |
+| N7 | "toys 13/13" reads as collected | nit | **Fixed.** "toys stopped 13/13". |
+| N8 | The rusty soldier's weathered shako may read as a brimmed hat | nit (opinion) | **To Fahad**, to look at once. Nothing on the banned list as drawn. |
+| N9 | Touch words stay on after the viewport goes back to desktop | nit | **No action.** The words follow the last thing pressed, by design. |
+| N10 | The HUD's bar and ticks are unlabelled | nit | **No action**, as the review advises. |
+
+**Proved:**
+- 354 of 354 checks. Four new ones in `test-teach.js`:
+  - the first climb told at once and once;
+  - the run-down toy told once and not once wound;
+  - the card's lever, for each of the four parts;
+  - every flag's respawn clear of pins for 0.4 s.
+- **Four deliberate breaks**, each failing its own check:
+  - no first-climb hint;
+  - the rescue hint even when wound;
+  - the second-best lever named;
+  - the pin back at col 58.
+
+  The first try at the pin break didn't build. My edit missed the map's
+  quote style, so that copy ran unchanged and passed. It was remade and
+  then failed at 40 px.
+- **A test that depended on what ran before it, fixed.** The pause check
+  asked that no music be playing after a pause. But a key the teach suite
+  sends can launch the game from the splash, and the launch's music cue
+  comes 1.7 s later. The check now asks that a pause leaves the music as it
+  was, and it passes twice in one page.
+- **The bots, a play round** (the pin moved):
+  - the walker, sprayer and careful bot are unchanged to the hundredth;
+  - the person bot moved within its band: 6/6 clear, median 58.6 s,
+    collapses 2–4, median rank 45.8, a C;
+  - its first shot moved from about 7 s to 26.8 s on three seeds. It used
+    to stop near col 59 to shoot the soldier at col 78. The pin is now at
+    col 60, so it jumps there instead and is in the air when the shot would
+    come; it shoots only from the ground.
+
+  That's the bot's jump rule meeting the pin's new place, not a teaching
+  change.
+
 ## Parking lot
 
 Out-of-scope findings that are not blockers, taken on only in a fix round,
@@ -492,6 +562,11 @@ by priority.
   question for Fahad.)
 - **The top-right icons are 36 px, 8 px apart**, under the usual 44–48 px
   (REVIEW-L1-R5, N5). They are distinct and never cover play. (Touch; nit.)
+- **A bullet that hits an alphabet block leaves no mark**, so a player can
+  empty the gun into one without knowing (REVIEW-L1-R6, N3). A small puff
+  from the existing Fx would do. (Feel; nit.)
+- **"IT ROLLS!" comes after 0.4 s on a pencil**, often as you leave it
+  (REVIEW-L1-R6, N4). (Teaching; nit.)
 - **The radiator's valve pipe lines up behind a ruler's end** at cols
   100–106 for a moment, and reads as a post holding it up. Moving the valve
   a few pixels would clear it. (REVIEW-L1-R4, finding 5; nit.)

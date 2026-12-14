@@ -101,6 +101,18 @@ or less, in order, with what to look for. Nothing here blocks the rounds.*
    left, the run-and-spray bot earns a B on two seeds. On the desktop it
    never does. Fine as is, or should the rank hold the same on both?
 
+9. **Flag 2's place** (REVIEW-L1-R6, N1). Between flags 1 and 2 come the
+   second duct, a pin, the first mouse, the book stairs, another pin and the
+   first climb. The cold reviewer collapsed four times there, each time
+   sent back across the duct. Bring flag 2 down to the floor before the
+   desk?
+10. **The mouse** bites about every 1.2 s, emptying a full wind in under
+    four seconds beside it (REVIEW-L1-R6, N2). Fine for a player who keeps
+    moving and turns to shoot; it was the cold reviewer's commonest death.
+11. **The rusty soldier's weathered shako** might read as a brimmed hat at
+    play size (REVIEW-L1-R6, N8). Nothing on the banned list as drawn. Look
+    once.
+
 ## Overrides of your decisions
 
 None. The cap is two; each would be listed here with the one line that

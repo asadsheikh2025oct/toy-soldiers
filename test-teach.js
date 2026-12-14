@@ -160,6 +160,10 @@ async function runTeachTests() {
       let r;
       try {
         window.requestAnimationFrame = () => 0; started = true;
+        // Whether the music was playing as the pauses began: a key sent to
+        // the page can launch it from the splash, whose cue starts the music
+        // a moment later. What is checked is that pausing leaves it as it was.
+        var musicBefore = Music.playing;
         let now = last + 16;
         const run = ms => { const t0 = stats.time; frame(now); now += ms; frame(now); return stats.time - t0; };
         keys.right = true; keys.fire = true;
@@ -194,9 +198,9 @@ async function runTeachTests() {
           jumpPad.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
         }
         unpause();
-        // ...and going on from a pause never starts music that was not
-        // playing when it paused.
-        const musicNow = Music.playing;
+        // ...and going on from a pause leaves the music as it was: never
+        // starts music that was not playing when it paused.
+        const musicNow = Music.playing === musicBefore;
         r = { p1, letGo, still, stillAfterFocus, back, moved, byKey, enterGoes, unfocused, tapOnly, musicNow };
       } finally { window.requestAnimationFrame = raf; started = keepStarted; unpause(); clear(); }
       rec('pause', 'leaving the window pauses it and lets go of every button; nothing runs, coming back does not start it, a key does; P pauses',
@@ -204,8 +208,8 @@ async function runTeachTests() {
           `on blur paused ${r.p1}, buttons let go ${r.letGo}; clock over 0.5s paused +${r.still.toFixed(3)}s; ` +
           `still paused after focus ${r.stillAfterFocus}; a key goes on ${r.back} (clock +${r.moved.toFixed(3)}s); P pauses ${r.byKey}`);
       rec('pause', 'what ends a pause does nothing else: Enter is swallowed, the pause button lets go of the focus, and a tap on ▲ does not jump',
-          r.enterGoes && r.unfocused === true && r.tapOnly === true && r.musicNow === false,
-          `Enter goes on and is swallowed ${r.enterGoes}; pause button unfocused after its click ${r.unfocused}; ▲ tapped while paused: goes on without jumping ${r.tapOnly}; music playing after, having been off: ${r.musicNow}`);
+          r.enterGoes && r.unfocused === true && r.tapOnly === true && r.musicNow === true,
+          `Enter goes on and is swallowed ${r.enterGoes}; pause button unfocused after its click ${r.unfocused}; ▲ tapped while paused: goes on without jumping ${r.tapOnly}; the music as it was before the pauses: ${r.musicNow}`);
     }
 
     // ---------------------------------- the page, at a phone's sizes --
@@ -385,7 +389,7 @@ async function runTeachTests() {
           const shown = texts();
           const mark = (name, test) => { if (firstAt[name] === undefined && shown.some(test)) firstAt[name] = outro.t; };
           mark('clear', t => t === 'LEVEL CLEAR');
-          mark('toys', t => /^toys \d+\/\d+$/.test(t)); mark('rescued', t => /^rescued \d+\/\d+$/.test(t));
+          mark('toys', t => /^toys stopped \d+\/\d+$/.test(t)); mark('rescued', t => /^rescued \d+\/\d+$/.test(t));
           mark('time', t => /^time /.test(t)); mark('collapses', t => /^collapses /.test(t));
           mark('rank', t => /^[ABCD]$/.test(t)); mark('best', t => /best /.test(t)); mark('after', t => /^Level 1 of 1/.test(t));
           if (firstAt.again === undefined && againBtn && againBtn.style.display === 'block') firstAt.again = outro.t;
@@ -472,6 +476,70 @@ async function runTeachTests() {
       rec('text', 'every word drawn on the canvas is 11 px or larger: in play, paused, and on the clear screen',
           sizes.length > 10 && small.length === 0,
           `${sizes.length} words drawn, smallest ${Math.min(...sizes.map(z => z.px))}px` + (small.length ? ` — UNDER 11: ${[...new Set(small.map(z => '"' + z.t + '" ' + z.px + 'px'))].join(', ')}` : ''));
+    }
+    // ------------------------------- what the cold review missed (round 7) --
+    // THE FIRST CLIMB IS TOLD WHEN IT IS MET (REVIEW-L1-R6, S1): at the foot
+    // of the leg, pushing into it as every new player does, he is told within
+    // half a second, and the words name the arrow to let go of as well as the
+    // jump; told once a run, not again on the next climb.
+    {
+      calm();
+      let foot = null;
+      for (let c = 0; c < COLS && !foot; c++) for (let r = 0; r < ROWS - 1; r++) {
+        if (!climbable(tileAt(c, r))) continue;
+        let b = r; while (climbable(tileAt(c, b + 1))) b++;
+        const f = b + 1, st = tileAt(c - 1, f);
+        if ((solidTile(st) || shelfTile(st)) && !solidTile(tileAt(c - 1, f - 1))) { foot = { c, f }; break; }
+      }
+      player.x = foot.c * TILE - player.w - 2; player.y = foot.f * TILE - player.h; player.vx = player.vy = 0; player.facing = 1; steps(2);
+      hint = null; let at = null, text = null;
+      for (let i = 0; i < 90 && at === null; i++) { keys.right = true; player.wind = 100; steps(1); if (hint) { at = i / 60; text = hint.text; } }
+      clear();
+      const atFoot = !!climbAt(player);
+      hint = null; for (let i = 0; i < 30; i++) { keys.left = true; steps(1); } clear(); for (let i = 0; i < 30; i++) { keys.right = true; steps(1); } clear();
+      const again = hint && hint.text;
+      rec('climb', 'at the foot of the first climb, pushing into it, he is told at once: let go of the arrow and press jump - and only once',
+          atFoot && at !== null && at < 0.6 && text.includes(btn('right')) && text.includes(btn('jump')) && /LET GO/.test(text) && !again,
+          `at col ${foot.c}: told "${text}" after ${at === null ? '-' : at.toFixed(2)}s of pushing in; at a climb ${atFoot}; back again: ${again ? '"' + again + '"' : 'nothing'}`);
+    }
+    // THE RUN-DOWN TOY IS SAID FOR WHAT IT IS (S2), once, passing near it;
+    // not when it is already wound.
+    {
+      const near = freed => {
+        calm(); const t = rescues[0]; t.freed = freed;
+        player.x = cx(t) - 400; player.y = GROUND_ROW * TILE - player.h; player.vx = player.vy = 0; steps(2);
+        hint = null; const said = [];
+        for (let i = 0; i < 70; i++) { player.x += 8; player.wind = 100; player.invuln = 99; steps(1); if (hint && !said.includes(hint.text)) said.push(hint.text); }
+        clear(); return said;
+      };
+      const unwound = near(false), wound = near(true);
+      reset();
+      rec('rescue', 'passing the run-down toy, he is told once what it is; once it is wound, nothing',
+          unwound.filter(t => /RUN DOWN/.test(t)).length === 1 && !wound.some(t => /RUN DOWN/.test(t)),
+          `unwound: ${unwound.map(t => '"' + t + '"').join(', ') || 'nothing'}; wound: ${wound.map(t => '"' + t + '"').join(', ') || 'nothing'}`);
+    }
+    // BACK AT A FLAG, THE FIRST MOMENT IS SAFE (S4): from where each flag
+    // puts him, running on, no pin in the first 0.4 s - at flag 1 there was
+    // one 40 px off, a fifth of a second, and a respawn is when you look ahead.
+    {
+      const rows = spawn.checks.map(c => {
+        const x = c.flagX + 2 + player.w, r = Math.floor(c.standY / TILE) - 1;
+        let d = Infinity;
+        for (let col = Math.floor(x / TILE); col < Math.floor(x / TILE) + 20; col++) if (tileAt(col, r) === '^') { d = col * TILE - x; break; }
+        return { at: Math.floor(c.flagX / TILE), d };
+      });
+      const safe = RUN * 0.4;
+      rec('respawn', `from every flag, running on, the first pin is more than 0.4 s away (${safe.toFixed(0)} px at a run)`,
+          rows.every(q => q.d > safe), rows.map(q => `flag at col ${q.at}: ${q.d === Infinity ? 'no pin in 20 tiles' : q.d + 'px to the first pin'}`).join('; '));
+    }
+    // THE CARD SAYS WHAT WOULD LIFT THE RANK MOST (S3): whichever part has the
+    // most points still to win.
+    {
+      const lever = o => rankLever(runScore(Object.assign({ kills: enemies.length, rescued: rescues.length, deaths: 0, time: 40 }, o)));
+      const slow = lever({ time: 200 }), few = lever({ kills: 3 }), lost = lever({ deaths: 6 }), alone = lever({ rescued: 0 });
+      rec('rank', 'the clear card names the part that would lift the rank most: time, toys, collapses or the run-down toy',
+          /quicker/.test(slow) && /stop the \d+ toys/.test(few) && /fewer collapses/.test(lost) && /run-down toy/.test(alone),
+          `all but time: "${slow}"; all but toys: "${few}"; all but collapses: "${lost}"; all but the rescue: "${alone}"`);
     }
     // --------------------------------- the music and the pause (round 5) --
     // Pausing stops the music and going on starts it again (REVIEW-L1-R5,

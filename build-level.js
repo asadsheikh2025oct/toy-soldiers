@@ -208,7 +208,10 @@ const CABLES  = [[135, -13, -3]];                // [col, fromRow, toRow]
 const CUSHIONS = [[-2, 127, 133]];               // [row, fromCol, toCol]
 // The first tack comes AFTER the first soldier (stage C item 4): it used to
 // cost a quarter of your wind in the first half second.
-const TACKS   = [58, 114, 245];                  // on the floor
+// The first moved from col 58 to 60 (REVIEW-L1-R6, S4): back at flag 1
+// you stood 40 px - a fifth of a second at a run - in front of it, and a
+// respawn is when you hold right and look ahead, not down.
+const TACKS   = [60, 114, 245];                  // on the floor
 // Thumb pins on the desk top, five tiles of them: too many to jump, so the
 // ruler springs you over (Fahad, 2026-12-11).
 const DESK_PINS = [144, 145, 146, 147, 148].map(c => [c, -14]);

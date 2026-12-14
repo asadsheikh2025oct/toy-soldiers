@@ -36,7 +36,7 @@ const LEVEL = {
     "..........................................................................................................=====............KKccccccccccccDDDD...........................D..............................................................................................................BBBBBBBB................##",
     ".........................................................................................................k.................KKccccccccccccDDDD...........................D...........................................................s..................................................BBBBBBBB................##",
     "........................................................................................................=======..........KKKKccccccccccccDDDD...........................D........................................................=======......#............k...................................................##",
-    "...P..................##......t.....##.................C..^...k...............t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "...P..................##......t.....##.................C....^.k...............t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
@@ -268,6 +268,7 @@ document.querySelectorAll('.pad').forEach(btn => {
 // `shake` used to live here as a bare countdown and draw() turned it into a
 // 4px jitter. It is Fx's now, with an amplitude, because a kill and a face
 // full of tin have to feel different and a flag can only ever say yes.
+let told = {};                 // what the game has said once this run
 let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, spawn, state, grace, trouble, hint, rollers = [];
 
 // A short line across the top of the screen, used sparingly.
@@ -313,6 +314,8 @@ const KEYNAME = { ArrowLeft: '←', KeyA: 'A', ArrowRight: '→', KeyD: 'D', Spa
                   KeyJ: 'J', KeyZ: 'Z', ShiftLeft: 'SHIFT' };
 function nameKey(k, code) { if (input.keys[k] !== undefined && KEYNAME[code]) input.keys[k] = KEYNAME[code]; }
 const btn = k => (input.touch ? WORDS.pads : input.keys)[k];
+// How to climb, in the device's words: let go of the arrow, press jump.
+const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  PRESS  ${btn('jump')}  TO CLIMB`;
 if (settings.touch) document.documentElement.classList.add('touch-ui');
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
@@ -347,6 +350,7 @@ const STUCK_SECS = 10;         // standing still this long earns a reminder
 // the 20px. That is stage B.
 const FIRE_RANGE = 230;
 const JINGLE_SECS = 1.7;        // the splash jingle's length: the music starts after it
+const RESCUE_TELL = 160;        // px either side of a run-down toy at which the game says what it is
 const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
 const KEY_WIND = 50;            // what a key puts back
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
@@ -691,6 +695,7 @@ function reset() {
   grace = GRACE;
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
+  told = {};
   paused = false;                       // a fresh run is not a paused one
   outro = null;
   boxLid.slide = 0;
@@ -1027,6 +1032,22 @@ function update(dt) {
       trouble.fireWait = near ? (trouble.fireWait || 0) + dt : 0;
       if (trouble.fireWait > FIRE_TELL) { trouble.toldFire = true; say(`PRESS  ${btn('fire')}  TO FIRE`); }
     }
+    // THE FIRST CLIMB, said when it is met (REVIEW-L1-R6, S1): the leg is
+    // the first climb in the game, and the only word on it came after ten
+    // seconds stuck - and said "press", when what defeats every new player is
+    // the arrow they are holding into the leg, which lets go of a climb on
+    // the frame it starts. Said once a run, the first time he stands at a
+    // climb, with the release in it.
+    if (!told.climb && !player.climb && (player.onGround || player.coyote > 0) && climbAt(player)) {
+      told.climb = true; say(climbWords());
+    }
+    // THE RUN-DOWN TOY (S2): a still yellow figure on a ruler, among toys that
+    // shoot, read as one more of them. Passing it unwound, once a run, the
+    // game says what it is.
+    if (!told.rescue) {
+      const t = rescues.find(r => !r.freed && onScreen(r) && Math.abs(cx(r) - cx(player)) < RESCUE_TELL);
+      if (t) { told.rescue = true; say('A TOY HAS RUN DOWN  ·  TOUCH IT TO WIND IT'); }
+    }
     if (player.invuln > 0) player.invuln -= dt;
   }
 
@@ -1151,7 +1172,7 @@ function update(dt) {
       const stood = player.lastGroundY === null ? player : { x: player.lastGroundX, y: player.lastGroundY, w: player.w, h: player.h };
       const back = !onCushion(player) && !player.onRoller && !climbAt(player) ? climbAlong(stood) : null;
       const J = btn('jump'), way = d => btn(d < 0 ? 'left' : 'right');
-      say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? `PRESS  ${J}  TO CLIMB`
+      say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
         : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`);
       player.stuck = 0;
     }
@@ -3563,6 +3584,19 @@ function clipToBox() {
   const g = spawn.goal;
   ctx.beginPath(); ctx.rect(g.x - 200, g.y - 400, g.w + 400, 400 + 3); ctx.clip();
 }
+// WHAT WOULD LIFT THE RANK MOST (REVIEW-L1-R6, S3): of the four parts, the
+// one with the most points still to win, said in a few words - two very
+// different clears both came out C, and the card only said "play again".
+function rankLever(r) {
+  const P = r.parts, toys = enemies.length, left = toys - stats.kills;
+  const gains = [
+    ['toys', 40 - P.toys, `stop the ${left} ${left === 1 ? 'toy' : 'toys'} still going`],
+    ['time', 25 - P.time, `a quicker run - full marks for time at ${RANK_FAST}s`],
+    ['collapses', 25 - P.collapses, 'fewer collapses'],
+    ['rescued', 10 - P.rescued, 'wind up the run-down toy'],
+  ].sort((a, b) => b[1] - a[1]);
+  return gains[0][2];
+}
 function drawOutro() {
   if (!outro) beginOutro();
   const t = outro.t, r = runScore();
@@ -3592,7 +3626,7 @@ function drawOutro() {
   const toys = enemies.length;
   const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
   const lines = [
-    `toys ${stats.kills}/${toys}`,
+    `toys stopped ${stats.kills}/${toys}`,
     `rescued ${stats.rescued}/${rescues.length}`,
     `time ${stats.time.toFixed(1)}s`,
     `collapses ${stats.deaths}` + (stats.rescues ? `   helping hands ${stats.rescues}` : '') + acc,
@@ -3622,7 +3656,7 @@ function drawOutro() {
     const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
     ctx.fillText(r.rank === 'A' && !left ? 'Level 1 of 1 - every toy stopped, at an A: the bedroom floor at its best.'
                : r.rank === 'A' ? `Level 1 of 1 - an A, with ${going}.`
-               : `Level 1 of 1 - play again for a better rank${left ? `: ${going}` : ''}.`, W / 2, 234);
+               : `Level 1 of 1 - for a better rank: ${rankLever(r)}.`, W / 2, 234);
   }
   ctx.textAlign = 'left';
 }
