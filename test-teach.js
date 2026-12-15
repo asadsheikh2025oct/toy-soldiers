@@ -621,6 +621,45 @@ async function runTeachTests() {
           on > 0 && off === 0 && viaH && still && kept === '0',
           `shake on: up to ${on}px; off: ${off}px; H while paused: switched ${viaH}, still paused ${still}, kept "${kept}"`);
     }
+    // ------------------------- the pause screen's switches (excitement r0) --
+    // A switch the game adds is on until this device says off; it shows on
+    // the pause screen only, under the shake switch; its key switches it
+    // while paused without going on; a tap on it switches it without going
+    // on; and what it was left at is what the next load reads.
+    {
+      const keepStarted = started, KEY = 'ts-sw-probe';
+      const read = () => { try { return localStorage.getItem(KEY); } catch (e) { return 'blocked'; } };
+      const shown = el => !!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0;
+      let r = {};
+      try {
+        try { localStorage.removeItem(KEY); } catch (e) { /* blocked */ }
+        const sw = addSwitch('probe', 'Probe', 'KeyY');
+        const box = document.getElementById('options');
+        r.fresh = settings.probe === true;
+        r.under = !!box && box.firstElementChild && box.firstElementChild.id === 'shake-btn' && sw.btn.parentNode === box && sw.btn.previousElementSibling != null;
+        reset(); started = true;
+        r.hiddenInPlay = !shown(sw.btn);
+        pause();
+        r.shownPaused = shown(sw.btn) && /Probe: on/.test(sw.btn.textContent);
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyY', cancelable: true }));
+        r.viaKey = settings.probe === false && paused && read() === '0' && /Probe: off/.test(sw.btn.textContent);
+        sw.btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        sw.btn.click();
+        r.viaTap = settings.probe === true && paused && read() === '1';
+        toggleSwitch(sw);
+        dropSwitch('probe');
+        addSwitch('probe', 'Probe', 'KeyY');
+        r.kept = settings.probe === false;
+        let clash = false; try { addSwitch('probe2', 'Probe 2', 'KeyH'); } catch (e) { clash = true; }
+        r.noClash = clash && !switches.some(s => s.id === 'probe2');
+      } finally {
+        unpause(); dropSwitch('probe'); dropSwitch('probe2'); started = keepStarted; reset();
+        try { localStorage.removeItem(KEY); } catch (e) { /* blocked */ }
+      }
+      rec('switches', 'a pause-screen switch: on by default, shown only paused under shake, switched by its key or a tap without going on, kept on the device',
+          Object.values(r).length === 8 && Object.values(r).every(Boolean),
+          Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
+    }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;
   }

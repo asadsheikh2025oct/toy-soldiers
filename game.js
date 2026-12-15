@@ -3843,11 +3843,14 @@ addEventListener('blur', pause);
 // (REVIEW-L1-R1, finding 1).
 addEventListener('keydown', e => {
   if (paused && e.code === 'KeyH') { e.preventDefault(); if (!e.repeat) toggleShake(); return; }
+  const sw = paused && switches.find(s => s.code === e.code);
+  if (sw) { e.preventDefault(); if (!e.repeat) toggleSwitch(sw); return; }
   if (paused) { e.preventDefault(); if (!e.repeat) { unpause(); for (const k in keys) keys[k] = false; } return; }
   if (e.repeat) return;
   if (e.code === 'KeyP' || e.code === 'Escape') pause();
 });
-addEventListener('pointerdown', e => { if (paused && !(e.target && /^(pause|shake|mute|music)-btn$/.test(e.target.id))) unpause(); });
+// A tap on a switch or a sound button switches it; a tap anywhere else goes on.
+addEventListener('pointerdown', e => { if (paused && !(e.target && e.target.closest && e.target.closest('.option, #pause-btn, #mute-btn, #music-btn'))) unpause(); });
 function frame(t) {
   // Never below zero: a timestamp behind the last one (a test driving its
   // own clock left `last` a second ahead) ran the art backwards and held
@@ -3937,6 +3940,40 @@ const paintShake = () => { if (shakeBtn) { shakeBtn.textContent = `Screen shake:
 function toggleShake() { settings.shake = !settings.shake; store.set('ts-shake', settings.shake ? '1' : '0'); paintShake(); }
 paintShake();
 if (shakeBtn) shakeBtn.addEventListener('click', () => { toggleShake(); shakeBtn.blur(); });
+
+// SWITCHES FOR WHAT FAHAD HAS NOT DECIDED YET (EXCITEMENT-ROUNDS-PLAN, "Behind
+// switches first"). Each bold change is added with addSwitch(): a line on the
+// pause screen under the shake switch, a key that switches it while paused,
+// and settings[id] for the game to read. ON unless this device switched it
+// off, because on is the direction he chose; off gives back the level as it
+// was. Kept on the device like the shake switch, under 'ts-sw-' + id.
+const switches = [];
+const optionsBox = document.getElementById('options');
+function paintSwitch(sw) {
+  if (!sw.btn) return;
+  sw.btn.textContent = `${sw.label}: ${settings[sw.id] ? 'on' : 'off'}${input.touch ? '' : `  (${sw.code.replace(/^Key|^Digit/, '')})`}`;
+  sw.btn.setAttribute('aria-pressed', String(settings[sw.id]));
+}
+function addSwitch(id, label, code) {
+  if (switches.some(s => s.id === id || s.code === code) || code === 'KeyH') throw new Error(`switch ${id} or key ${code} taken`);
+  const sw = { id, label, code, btn: null };
+  settings[id] = store.get('ts-sw-' + id) !== '0';
+  if (optionsBox) {
+    sw.btn = document.createElement('button');
+    sw.btn.className = 'option'; sw.btn.id = `sw-${id}-btn`;
+    sw.btn.addEventListener('click', () => { toggleSwitch(sw); sw.btn.blur(); });
+    optionsBox.appendChild(sw.btn);
+  }
+  switches.push(sw); paintSwitch(sw);
+  return sw;
+}
+function toggleSwitch(sw) { settings[sw.id] = !settings[sw.id]; store.set('ts-sw-' + sw.id, settings[sw.id] ? '1' : '0'); paintSwitch(sw); }
+// For a test to take back a switch it added: the button and the entry go;
+// what the device kept is the caller's to clear.
+function dropSwitch(id) {
+  const i = switches.findIndex(s => s.id === id); if (i < 0) return;
+  const [sw] = switches.splice(i, 1); if (sw.btn) sw.btn.remove(); delete settings[id];
+}
 
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).

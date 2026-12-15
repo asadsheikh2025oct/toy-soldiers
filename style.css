@@ -47,11 +47,13 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 .icon.music { right: 100px; font-size: 17px; }
 /* Off, either switch is dimmed and struck through, the same way. */
 .icon.off { opacity: 0.55; background: linear-gradient(135deg, transparent 46%, #e8e8ea 46%, #e8e8ea 54%, transparent 54%), rgba(0,0,0,0.45); }
-/* An option on the pause screen only. */
-.option { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 26%;
-  padding: 8px 18px; border-radius: 18px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.45);
-  background: rgba(10,12,40,0.75); color: #e8e8ea; touch-action: none; }
-.paused .option { display: block; }
+/* The options, on the pause screen only: a column under "PAUSED" and its
+   line, the shake switch first and any the game adds under it. */
+.options { display: none; position: absolute; left: 50%; transform: translateX(-50%); top: 62%;
+  flex-direction: column; align-items: center; gap: 6px; }
+.paused .options { display: flex; }
+.option { padding: 6px 16px; border-radius: 16px; font-size: 0.8rem; border: 1px solid rgba(255,255,255,0.45);
+  background: rgba(10,12,40,0.75); color: #e8e8ea; touch-action: none; white-space: nowrap; }
 /* Paused, it shows what a tap on it does: play (REVIEW-L1-R1, finding 3). */
 .icon.pause.on { border-color: #ffd36e; }
 .icon.pause.on::before { width: 0; height: 0; background: none; border-radius: 0;

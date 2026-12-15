@@ -168,6 +168,9 @@ function runChallengeTests() {
         if (onCushion(player) && keys.right) { keys.right = (cushionTick % 8) < 3; keys.jump = false; }
         cushionTick++;
         update(1 / 60); t += 1 / 60;
+        // The scorecard's eyes (scorecard-ex.js): read-only, once a frame,
+        // after the frame it reads. Absent, nothing changes.
+        if (runChallengeTests.hook) runChallengeTests.hook(t);
         trouble.assist = false;                               // the level, not the safety net
         for (const e of enemies) if (e.alive && (e.wind > 0 || e.gather > 0 || e.state === 'judder')) seen.add(e);
         if (player.x > far) { far = player.x; lastProgress = t; }
@@ -191,7 +194,10 @@ function runChallengeTests() {
     }
   }
 
-  const fmt = r => `seed ${r.seed}: ${r.cleared ? 'cleared' : 'NOT cleared'} in ${r.secs.toFixed(1)}s, ` +
+  // The bots alone, for the scorecard (scorecard-ex.js): no checks run.
+  if (runChallengeTests.botsOnly) return { run, done() { Sfx.muted = wasMuted; clear(); reset(); } };
+
+  const fmt = r => `seed ${r.seed}:${r.cleared ? 'cleared' : 'NOT cleared'} in ${r.secs.toFixed(1)}s, ` +
     `collapses ${r.deaths}, wind lost ${Math.round(r.hurt)} (${Math.round(r.byToys)} to toys), ${r.kills} toys stopped, ` +
     `${r.toysSaw} toys telegraphed at it, ${r.firedAt} shots at it` + (r.stalled ? ', STALLED' : '') +
     `, reached x ${Math.round(r.far)}/${spawn.goal.x}`;

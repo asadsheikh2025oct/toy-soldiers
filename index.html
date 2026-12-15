@@ -14,7 +14,10 @@
     <button id="mute-btn" class="icon sfx" title="Sound effects">🔊</button>
     <button id="pause-btn" class="icon pause" title="Pause (P)" aria-label="Pause"></button>
     <button id="music-btn" class="icon music" title="Music" aria-label="Music">♪</button>
-    <button id="shake-btn" class="option">Screen shake: on</button>
+    <!-- The pause screen's switches: shake first, then any the game adds. -->
+    <div id="options" class="options">
+      <button id="shake-btn" class="option">Screen shake: on</button>
+    </div>
 
     <!-- Arrows left, actions right: the layout players expect from a controller -->
     <!-- Each button is a tall, invisible hit area with its face at the

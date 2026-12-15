@@ -1,0 +1,218 @@
+// THE EXCITEMENT SCORECARD (EXCITEMENT-ROUNDS-PLAN.md, "Level 1 is exciting
+// when"). Not a test suite: it measures, and the plan's table says what the
+// numbers should be. Every round's row comes from here, on the same bots and
+// seeds, on the desktop camera and the touch camera.
+//
+// In the page, freshly loaded (bot results drift after other suites):
+//   (0, eval)(await (await fetch('/scorecard-ex.js?' + Date.now())).text());
+//   EX.start();                  // both cameras, four bots, six seeds; ~1 min
+//   EX.start({ drain: false });  // the same with a switch set (round 5 on)
+//   EX.out.done                  // poll
+//   EX.table()                   // the targets, per camera
+//
+// The bots are test-challenge.js's own run(), unchanged; this file only
+// watches them, through runChallengeTests.hook, once a frame, after update().
+window.EX = (() => {
+  const SEEDS = [1, 2, 3, 4, 5, 6];
+  const KINDS = ['walker', 'sprayer', 'careful', 'person'];
+  // The level's sections, as REVIEW-L1-EXCITEMENT §3.1 cuts it: by what
+  // happens, not by the flags (there are only five stretches between flags,
+  // and the target asks for five sections hurt). Columns, start inclusive.
+  const SECTIONS = [[0, 'run'], [20, 'first soldier'], [38, 'first duct'], [65, 'second duct'],
+    [86, 'mouse'], [102, 'shelves'], [120, 'chair climb'], [185, 'pencils'], [200, 'jacks'], [261, 'the toy box']];
+  const CHAIR = [120, 185];            // the stretch whose kill gap may run to 10 s
+  const sectionOf = col => { let i = 0; while (i + 1 < SECTIONS.length && col >= SECTIONS[i + 1][0]) i++; return i; };
+  const NEAR = 14;                     // px, edge to edge: §9.1's near-miss
+  const out = { done: false, log: [] };
+
+  async function getRun() {
+    const src = await (await fetch('/test-challenge.js?' + Date.now())).text();
+    const f = Function(src + '\n;return runChallengeTests;')();
+    f.botsOnly = true;
+    return { f, bots: f() };
+  }
+
+  // Edge-to-edge gap between two boxes; 0 or less is touching.
+  const gap = (a, b) => Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w), a.y - (b.y + b.h), b.y - (a.y + a.h));
+
+  // The hazards, each a list of boxes: a row of pins (tiles in one row at
+  // most one tile apart) and a spill of pencils (each within 3 tiles of the
+  // last).
+  function hazardsOnMap() {
+    const list = [];
+    for (let r = -UPPER; r < ROWS; r++) {
+      let run = null, lastC = -9;
+      for (let c = 0; c < COLS; c++) if (tileAt(c, r) === '^') {
+        if (!run || c - lastC > 2) { run = []; list.push(run); }
+        run.push({ x: c * TILE, y: r * TILE, w: TILE, h: TILE }); lastC = c;
+      }
+    }
+    let spill = null;
+    for (const p of [...rollers].sort((a, b) => a.x - b.x)) {
+      if (!spill || p.x - spill[spill.length - 1].x > 3 * TILE) { spill = []; list.push(spill); }
+      spill.push(p);
+    }
+    return list;
+  }
+
+  function watch(t, m) {
+    m.frames++;
+    const col = Math.floor(cx(player) / TILE);
+    if (keys.fire) m.fireFrames++;
+    if (enemies.some(e => e.alive && onScreen(e))) m.toyFrames++;
+    // Kills, when and where, and whether in the air.
+    if (stats.kills > m.kills) {
+      for (let k = m.kills; k < stats.kills; k++) {
+        m.killT.push(t); m.killCol.push(col);
+        if (!player.onGround && player.coyote <= 0) m.airKills++;
+      }
+      m.kills = stats.kills;
+    }
+    // Hurt: wind going down, by section.
+    if (player.wind < m.wind - 1e-6) m.hurtSecs.add(sectionOf(col));
+    if (m.wind >= 50 && player.wind < 50) m.dips++;
+    if (m.wind < 50 && player.wind >= 50) m.recoveries++;
+    m.lowWind = Math.min(m.lowWind, player.wind);
+    m.wind = player.wind;
+    if (stats.deaths > m.deaths) { m.deaths = stats.deaths; m.deathCols.push(col); m.downAt = t; }
+    if (m.downAt !== null && player.down <= 0 && state === 'play') { m.toControl.push(t - m.downAt); m.downAt = null; }
+    // Power held: a gun tier once there are tiers (round 6), the spread gun
+    // until then.
+    if ((player.tier || 0) > 0 || (player.tier === undefined && player.spread > 0)) m.powerFrames++;
+    if (stats.chains3 !== undefined) m.chains3 = stats.chains3;
+    // Decisions (REVIEW-L1-EXCITEMENT §9.6: "a toy arriving, a shot to
+    // dodge, a key at risk, a hazard"): a toy coming on camera; a shot fired
+    // at him from on camera; a hazard coming on camera, where a row of pins
+    // is one hazard and a spill of pencils is one. Each thing once a run.
+    // A key at risk is added when a toy can carry one (round 4).
+    const note = o => { if (!m.seen.has(o)) { m.seen.add(o); m.decT.push(t); } };
+    for (const e of enemies) if (e.alive && onScreen(e)) note(e);
+    for (const h of m.hazards) if (h.some(o => onScreen(o))) note(h);
+    // Enemy bullets: the closest each came; at its end, reached or missed.
+    const now = new Set(ebullets);
+    for (const b of ebullets) {
+      let s = m.shots.get(b);
+      if (!s) { s = { min: Infinity }; m.shots.set(b, s); if (onScreen(b)) note(b); }
+      s.min = Math.min(s.min, gap(b, player));
+      s.last = b;
+    }
+    // A bullet gone this frame, read from its own last state (the game
+    // moves it, then drops it). The game ends one by setting life to 0 in
+    // exactly two places: it reached him (whether or not that cost wind: a
+    // shot soaked up while he blinks was not dodged), or it met a wall. Its
+    // life running out leaves it below 0. Not reached, and within NEAR px at
+    // its closest: a near-miss. Wiped with the rest (a respawn, a rescue)
+    // with life left: neither. Read as "now", his gap is after the knock-back
+    // a hit gives, which is why it is not used to judge a hit.
+    for (const [b, s] of m.shots) if (!now.has(b)) {
+      m.shots.delete(b);
+      if (b.life === 0 && !blocksShot(b.x, b.y)) m.bulletHits++;
+      else if (b.life <= 0) { if (s.min <= NEAR) m.nearMisses++; }
+      else m.wiped++;
+    }
+  }
+
+  function oneRun(run, f, kind, seed) {
+    const m = { frames: 0, fireFrames: 0, toyFrames: 0, powerFrames: 0, kills: 0, killT: [], killCol: [], airKills: 0,
+      wind: 100, lowWind: 100, dips: 0, recoveries: 0, deaths: 0, deathCols: [], downAt: null, toControl: [],
+      hurtSecs: new Set(), chains3: null, decT: [], seen: new Set(), hazards: null,
+      shots: new Map(), bulletHits: 0, nearMisses: 0, wiped: 0 };
+    f.hook = t => { if (!m.hazards) m.hazards = hazardsOnMap(); watch(t, m); };
+    try {
+      const r = run(kind, seed, kind === 'careful' || kind === 'person' ? 180 : 120);
+      const gaps = [];
+      for (let i = 1; i < m.killT.length; i++) gaps.push({ secs: m.killT[i] - m.killT[i - 1], from: m.killCol[i - 1], to: m.killCol[i] });
+      // The chair climb's allowance goes to a gap that spans any of it.
+      const inChair = g => g.from < CHAIR[1] && g.to >= CHAIR[0];
+      const first30 = m.killT.filter(t => t <= 30);
+      const marks = [0, ...first30, Math.min(30, r.secs)];
+      let still30 = 0; for (let i = 1; i < marks.length; i++) still30 = Math.max(still30, marks[i] - marks[i - 1]);
+      let worst10 = Infinity;
+      for (let a = 0; a + 10 <= r.secs; a += 0.5) worst10 = Math.min(worst10, m.decT.filter(t => t >= a && t < a + 10).length);
+      const sc = runScore();
+      return {
+        kind, seed, cleared: r.cleared, secs: r.secs, deaths: r.deaths, kills: r.kills, toys: enemies.length,
+        firedAt: r.firedAt, score: sc.score, rank: sc.rank,
+        longestGap: gaps.reduce((a, g) => (g.secs > a.secs ? g : a), { secs: 0, from: null, to: null }),
+        longestGapOutsideChair: gaps.filter(g => !inChair(g)).reduce((a, g) => Math.max(a, g.secs), 0),
+        longestGapChair: gaps.filter(inChair).reduce((a, g) => Math.max(a, g.secs), 0),
+        kills30: first30.length, still30,
+        toyShare: m.toyFrames / m.frames, fireShare: m.fireFrames / m.frames, powerShare: m.powerFrames / m.frames,
+        decisionsPer10: 10 * m.decT.length / r.secs, decisionsWorst10: worst10 === Infinity ? m.decT.length : worst10,
+        nearMisses: m.nearMisses, bulletHits: m.bulletHits, wiped: m.wiped,
+        lowWind: m.lowWind, dips: m.dips, recoveries: m.recoveries,
+        hurtSections: m.hurtSecs.size, hurtWhere: [...m.hurtSecs].sort((a, b) => a - b).map(i => SECTIONS[i][1]),
+        deathCols: m.deathCols, toControl: m.toControl, airKills: m.airKills, chains3: m.chains3,
+      };
+    } finally { f.hook = null; }
+  }
+
+  async function camera(touch, set) {
+    const keep = { touch: settings.touch }; for (const k in set) keep[k] = settings[k];
+    Object.assign(settings, set, { touch });
+    const wasMuted = Sfx.muted; Sfx.muted = true;
+    const { f, bots } = await getRun();
+    const runs = [];
+    try {
+      for (const k of KINDS) for (const s of SEEDS) {
+        runs.push(oneRun(bots.run, f, k, s));
+        await new Promise(res => setTimeout(res, 0));
+      }
+    } finally { bots.done(); Object.assign(settings, keep); Sfx.muted = wasMuted; f.botsOnly = false; }
+    return runs;
+  }
+
+  // `set`: settings to hold for the runs, e.g. a switch off: { drain: false }.
+  function start(set = {}) {
+    Object.assign(out, { done: false, desk: null, touch: null, log: [], set });
+    (async () => {
+      try { out.desk = await camera(false, set); out.touch = await camera(true, set); } catch (e) { out.log.push(String(e && e.stack || e)); }
+      out.done = true;
+    })();
+    return 'started';
+  }
+
+  // The plan's table, per camera. Ranges are min-max over the six seeds.
+  const rng = (xs, d = 1) => { const a = Math.min(...xs), b = Math.max(...xs); return a.toFixed(d) === b.toFixed(d) ? a.toFixed(d) : `${a.toFixed(d)}–${b.toFixed(d)}`; };
+  const pct = xs => rng(xs.map(x => 100 * x), 0) + '%';
+  const median = xs => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  function table(runs) {
+    const by = k => runs.filter(r => r.kind === k);
+    const C = by('careful'), P = by('person'), S = by('sprayer'), Wk = by('walker');
+    const deaths = P.flatMap(r => r.deathCols);
+    let window20 = 0;
+    for (let c = 0; c <= COLS; c++) window20 = Math.max(window20, deaths.filter(x => x >= c && x < c + 20).length);
+    const ranks = P.map(r => r.score);
+    return {
+      'longest gap between kills, careful (s)': rng(C.map(r => r.longestGap.secs)) + ` (cols ${[...new Set(C.map(r => r.longestGap.from + '–' + r.longestGap.to))].join(', ')})`,
+      '  ...not spanning the chair climb': rng(C.map(r => r.longestGapOutsideChair)),
+      '  ...spanning the chair climb': rng(C.map(r => r.longestGapChair)),
+      'toy on camera, careful': pct(C.map(r => r.toyShare)),
+      'fire held, careful': pct(C.map(r => r.fireShare)),
+      'fire held, person': pct(P.map(r => r.fireShare)),
+      'shots fired at the careful bot': rng(C.map(r => r.firedAt), 0),
+      'toys stopped by the sprayer': rng(S.map(r => r.kills), 0) + ' of ' + S[0].toys,
+      'decisions per 10 s, careful': rng(C.map(r => r.decisionsPer10)),
+      '  ...the fewest in any 10 s': rng(C.map(r => r.decisionsWorst10), 0),
+      'near-misses / shots that reached him, person': P.map(r => r.nearMisses + '/' + r.bulletHits).join(' '),
+      'wind: lowest, dips below 50, recoveries, careful': C.map(r => `${Math.round(r.lowWind)},${r.dips},${r.recoveries}`).join(' '),
+      'power held, person': pct(P.map(r => r.powerShare)),
+      'chain x3 or more, careful': C[0].chains3 === null ? '— (no chain yet)' : rng(C.map(r => r.chains3), 0),
+      'sections the person bot is hurt in': rng(P.map(r => r.hurtSections), 0) + ' of ' + SECTIONS.length + ' (' + [...new Set(P.flatMap(r => r.hurtWhere))].join(', ') + ')',
+      'person collapses by column': deaths.slice().sort((a, b) => a - b).join(' ') || 'none',
+      '  ...sections with one; most in a 20-col window': `${new Set(deaths.map(sectionOf)).size}; ${deaths.length ? Math.round(100 * window20 / deaths.length) : 0}%`,
+      'person clears': P.filter(r => r.cleared).length + '/6',
+      'person median score, rank': (() => { const m = median(ranks); return m.toFixed(1) + ' ' + P.find(r => r.score === m).rank; })(),
+      'careful clears, time (s)': C.filter(r => r.cleared).length + '/6, ' + rng(C.map(r => r.secs)),
+      'kills in the first 30 s, careful; longest without': rng(C.map(r => r.kills30), 0) + '; ' + rng(C.map(r => r.still30)) + ' s',
+      'kills in the air, careful': rng(C.map(r => r.airKills), 0),
+      'sprayer: seeds with a collapse': S.filter(r => r.deaths > 0).length + '/6',
+      'walker clears': Wk.filter(r => r.cleared).length + '/6',
+      'collapse to control (s), person': P.flatMap(r => r.toControl).length ? rng(P.flatMap(r => r.toControl), 2) : '—',
+    };
+  }
+
+  return { out, start, table: () => ({ set: out.set, desktop: out.desk && table(out.desk), touch: out.touch && table(out.touch) }),
+           SECTIONS, sectionOf, oneRun, getRun, hazardsOnMap };
+})();
+'scorecard ok';

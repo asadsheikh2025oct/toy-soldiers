@@ -136,6 +136,26 @@ Decisions the rounds left to you, with what was measured.
     spread", and the three pellets are the only explanation. Should it say
     "spread shot"?
 
+## Answered (2026-12-14, after REVIEW-L1-EXCITEMENT §8)
+
+- **Four new toys** in the empty stretches (the first duct, the shelves,
+  the desk top, the landing), with nothing you placed moved and the chair
+  climb kept free of toys: **yes**.
+- **The gun's spring from 8 shots to 12**, with the same rewind rule:
+  **yes**.
+- **The toy-box guards waking one after another**, not all at once:
+  **yes** ("sure").
+- **The music** should be fast-paced, not a lullaby (your note after
+  watching the run).
+- **From REVIEW-L1-EXCITEMENT §9** (each to be built behind a pause-menu
+  switch first, so you can play with it on and off before deciding):
+  - **yes** to **wind that runs down, with kills winding you back up**
+    (Q1);
+  - **yes** to **power that grows over the run, and the overwound charge
+    shot** (Q4 and Q3). This changes your decision 6;
+  - **yes** to **the carousel boss at the toy box** (Q7), a new enemy type;
+  - **no** to the spring-lunge dash (Q2), for now.
+
 ## Overrides of your decisions
 
 **None.** No review asked to change a decision you had made after playing,
