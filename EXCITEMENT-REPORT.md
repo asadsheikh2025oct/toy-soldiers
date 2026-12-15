@@ -88,7 +88,8 @@ layers.
 | Round | Checks | Cost: draw() median / p95 | Memory | Page | Findings | Fahad's queue |
 |---|---|---|---|---|---|---|
 | 0 | 358 / 358, twice in one page (357 at l1-r10, plus the switch check); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24.0 MB in 14 canvases | 499 KB | — (no review) | as `FOR-FAHAD.md` at l1-r10 |
-| 1 | 371 / 371, twice in one page (`test-audio.js` 44 → 57); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24 MB in 14 canvases | +12 KB (`audio.js`, `game.js`) | pending (round 2's reviewer) | pick music A or B |
+| 1 | 371 / 371, twice in one page (`test-audio.js` 44 → 57); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24 MB in 14 canvases | +12 KB (`audio.js`, `game.js`) | all fixed or deferred (round 2) | pick music A or B |
+| 2 | 374 / 375, twice in one page; the one failure is `[rank]`, the person bot's D that Fahad accepted with the desk mouse; `node build-level.js --check` passes | 0.2–0.3 / 0.5–0.7 ms | 24 MB in 14 canvases | +3 KB (`game.js`, `fx.js`) | all fixed, partly true or deferred (round 3) | music: B picked; the rank re-scale comes after all new toys |
 
 ## Rounds
 
@@ -300,6 +301,277 @@ D F A G F; B shares three falling scale runs. At six, none.
 | N6: the music pill is 82 × 28 px on a phone | **Partly true:** measured, and the same size as round 0's shake pill, so not new. Deferred to round 7 (lens: phone and touch). |
 | N7: `play()`'s `which` is never used | **Fixed:** removed. |
 | For Fahad: the music box the quietest on a phone; B's bass thinner; the lift heard most of the time by a slow player | **Deferred to Fahad**, in `FOR-FAHAD.md` §2 as before. |
+
+### Round 2: the combat pass, step 1 (2026-12-15) — stopped mid-round on a decision, then finished (below, "Round 2, finished")
+
+- **Committed first:** round 1 with its review's fixes, as `ex-r1`
+  (tagged). That tree passes all twelve suites in a copy: 372 of 372.
+- **Bands written before building:** in the plan, round 2.
+- **Built** (uncommitted):
+  - **four toys:** a soldier on the first duct's far lip (col 52), a
+    soldier on the upper shelf (col 106), a mouse on the desk past the
+    glass (col 164), a soldier at the landing (col 171) penned by a new
+    floor block at col 175. Why each spot, and why not the review's, is in
+    the plan. 13 toys become 17;
+  - **a map check** (§8.5): no toy's patrol within `AIM_RANGE` of a
+    climbable or the cushion;
+  - **`SPRING` 12**, the rewind rule unchanged; the HUD shows 12 pips;
+  - **hints that clear once done:** `say(text, done)`; the fire, rewind,
+    climb, cushion, pencil, gap, run-down toy, toy-box and stuck hints each
+    fade within 0.6 s of being followed (taste call 11);
+  - **a hit flash** (`Fx.hitFlash`, white, 3 frames, at the strike) on a
+    hit that does not kill, and **a pickup sparkle** (`Fx.sparkle`, eight
+    brass glints) on a key taken;
+  - `parseLevel` lists the toys left to right. Read row by row, the shelf
+    soldier and the desk mouse came first, and a dozen checks took "the
+    first soldier" or "the first mouse" to be them.
+- **Test fixes for a toy above the floor:** the readability checks in
+  `test-room.js` and `test-game.js` drew the desk mouse with the camera
+  at the floor and measured "0% of 0 pixels"; the camera now rises with
+  it, and every place must draw pixels. `test-game.js`'s floating check
+  now uses the game's own standing rule (the desk is not `#` or `=`).
+- **New checks, and their breaks:**
+
+  | Check | Break | Failed |
+  |---|---|---|
+  | `[melody]` six notes against three known tunes (round 1's fix) | B's bar 3 put back | `[melody]` six-note alone (Bella Ciao 5,2,1,−1,−2) |
+  | map: no toy near a climb (`build-level.js`) | a soldier on the floor at col 115; a mouse on the seat | both refused |
+  | `[hints]` (test-teach) | the clearing line removed | `[hints]` alone (every hint stood 4.5 s) |
+  | `[hit flash]` (test-feel) | no flash; a flash on the kill too | `[hit flash]` alone, both (0 flashes; 1 on the killing frame) |
+  | `[sparkle]` (test-feel) | no sparkle | `[sparkle]` alone (0 glints) |
+  | `[readable]` raised camera (test-room) | camera back at 0 | `[readable]` alone (the desk mouse, 0 of 0 pixels) |
+
+  Each break failed its own check and nothing else in its suite; the
+  copies were deleted. **Readability at the new spots** (`test-room.js`):
+  the duct soldier 100%, the shelf soldier 95%, the desk mouse 93%, the
+  landing soldier 100% (bar 70%; the floor mouse at col 94 is still the
+  lowest, 78%).
+
+- **The scorecard, all four toys, `SPRING` 12** (desktop / touch), against
+  the bands:
+
+  | Measure | Band | Desktop | Touch | |
+  |---|---|---|---|---|
+  | Longest kill gap, spanning the climb | ≤ 11 s | 11.3 (cols 96–160) | 11.0 | **missed on desktop** |
+  | ...not spanning it | ≤ 8 s | 3.1 | 3.3 | met |
+  | Kills in the first 30 s | ≥ 6 | 7 | 7 | met |
+  | Toy on camera | ≥ 55% | 58% | 64% | met |
+  | Fire held, careful | ≥ 11% | 11–12% | 12% | met |
+  | Fire held, person | ≥ 4% | 3–5% | 3–5% | **missed** (3% on some seeds) |
+  | Shots fired at the careful bot | 4–12 | 3 | 3 | **missed** (as R0: the new soldiers die first) |
+  | Toys stopped by the sprayer | ≥ 7 of 17 | 5–6 | 6 | **missed** |
+  | Decisions per 10 s; fewest | ≥ 5; ≥ 2 | 5.7; 2 | 5.9; **1** | **missed on touch** |
+  | Sections the person bot is hurt in | ≥ 3 | 3–4 | 3–5 | met |
+  | Careful time | 43–50 / 41–50 s | 43.9–44.2 | 42.4–42.5 | met |
+  | Walker / sprayer collapses / careful / person | 0, ≥ 4, 6, 6 | 0, 4, 6, 6 | 0, 6, 6, 6 | met |
+  | Person median rank | C | 40.4 C | **35.0 D** | **missed on touch** |
+  | Collapse to control | ≤ 2 s | 0.42–1.10 | 0.42–1.10 | met |
+
+  Person collapses moved: from 90% at the toy box to **every seed once at
+  col 244** (the two soldiers), then the toy box: 2 sections, 58% / 50% in
+  one 20-column window.
+- **The suites with round 2:** all pass but test-challenge `[rank]`
+  (person median D) and test-game's `[assist]` and two `[playthrough]`
+  checks (its own bot no longer clears).
+- **The diagnosis** (copies with one change taken back, both cameras):
+
+  | Copy | Longest gap | Person median | Collapse at 244? |
+  |---|---|---|---|
+  | as built | 11.3 / 11.0 | 40.4 C / 35.0 D | every seed |
+  | `SPRING` 8 | 11.3 / 11.0 | 40.4 C / 35.0 D (the same runs) | every seed |
+  | no new toys | 17.4 / 16.9 | 48.8 C / 48.9 C | none |
+  | without the duct soldier | 11.2 / 11.0 | 42.6 C / 39.2 D | every seed |
+  | without the shelf soldier | 12.2 / 12.2 | 38.7 D / 61.2 C | every seed |
+  | **without the desk mouse** | **16.5 / 15.8** | **49.9 C / 43.1 C** | **none** |
+  | without the landing soldier | 11.3 / 11.0 | 43.3 C / 36.6 D | every seed |
+  | the mouse on the pile top instead | 11.0 / 10.6 | 37.8 D / 62.6 C, two touch seeds loop 18 times at col 245 | every seed |
+
+  - **The desk mouse is the toy that closes the gap,** the only new kill
+    between cols 96 and 203, **and the toy that costs the rank:** it hurts
+    the person bot just before flag 3, the flag records the lower wind,
+    and the two soldiers at 242–248 then collapse it once on every seed.
+  - **The landing soldier does nothing for the gap:** a running drop lands
+    past it, and the careful bot never kills it.
+  - **The spring** changes no person-bot result; the sprayer stops 6–7
+    with 8 shots and 5–6 with 12.
+  - Without the desk mouse, test-game's bot clears again, but its no-help
+    run (`[assist]`) and test-challenge's `[toggle]` (the sprayer with
+    free aim) still fail. The other new toys have checks to answer for.
+- **Why it stops here.** The band rule says revert the desk mouse, which
+  gives back the rank and loses the gap, the round's main point. The plan
+  also allows keeping the person bot at C "by re-scaling the toy share of
+  the rank", but the rank table is Fahad's open taste call 2. That is a
+  target needing a decision he hasn't made, which is one of the plan's
+  stop rules. The options are in `FOR-FAHAD.md`.
+
+### Round 2, finished (2026-12-15), after Fahad's decision
+
+**The decision** (relayed by the coordinator): **"Yes, keep the mouse".**
+The desk mouse stays at col 164, and the rank's toy share and band stay
+as they are.
+
+- **Deferred: re-scaling the rank.** It is done once, after all the new
+  toys are in (round 3's bursts and guards add more), not toy by toy.
+  Until then **the person bot's D on touch (36.6) is a known, accepted
+  miss**, by Fahad's decision, and so is test-challenge's `[rank]`, which
+  now reads a person median of 39.9 on its own runs, a D by 0.1. The
+  check is not changed: it is right, and the miss is accepted.
+
+**The landing soldier: dropped.** The coordinator's rule: move or drop,
+whichever gets more kills. Kills over the careful, person and sprayer
+bots, six seeds each (desktop):
+
+| Copy | Kills | Band cost |
+|---|---|---|
+| where it stood (col 171) | 162 | none new (never killed) |
+| dropped, with its book | 170 | none |
+| moved to col 216, a book at 212 | 175 | careful bot's touch time 51.1 s (band ≤ 50); a 8.6 s gap on touch (band ≤ 8) |
+| col 215, books at 212 and 218 | 175 | careful bot collapses, 50.8–52.3 s on desktop; the sprayer loops to 120 s |
+| col 217, a book at 213 | 175 | person median D on both cameras (35.1 / 38.2) |
+
+Past the pencils (cols 175–210 are in sight of them) the soldier was
+killed every careful run, but every spot cost a band, and a change that
+misses its band is reverted. Dropped, there are more kills than with him
+where he stood (the person and sprayer bots get further), and no band
+moves. **16 toys, not 17.**
+
+**test-game's own bot, `[assist]` and two `[playthrough]`: the check's
+bot was wrong, and is fixed.** Traced (the hit log and the bot's state
+every quarter second):
+- it is not the desk mouse: the bot was never hurt on the desk;
+- a copy with **no new toys and the 12-shot spring** failed the same
+  way, and one with **all the toys and an 8-shot spring** cleared every
+  seed;
+- the cause: this crude bot fires at nothing on the walk from a flag, so
+  it reached the jack under the bookcase (col 283) empty, and its rule
+  was to hold fire again only once the spring was full. That is 3.6 s
+  with 12 shots (2.4 s with 8), stood in front of the open jack. It was
+  shot down there on 7 of 9 seeds, gave up on the jack, and the guarded
+  box would not open.
+- **The fix, in the bot:** with a toy in its sights it holds fire again
+  at half a spring, as a person facing a toy fires with what is wound.
+  Seeds 1–8: all clear, one collapse each, 45.5–46.1 s. (Firing as soon
+  as a toy is in sight also cleared all eight, but every run was then the
+  same 41.0 s, which fails the check's own "three seeds are three runs".)
+- **Broken on purpose:** the old rule back in a copy fails `[assist]`
+  and both `[playthrough]` checks, and nothing else in test-game
+  (72 of 75: the bot collapsed at the squad, col 250, and stalled).
+
+**test-challenge `[toggle]`: fixed by dropping the landing soldier, not
+by the check.** With him gone, planted aim costs the sprayer 525 wind to
+the toys over seeds 1–3, and free aim 300 (it was the other way round,
+with free aim collapsing 21 times). No change to the check.
+
+**test-challenge `[readable]` (the rusty soldier's wind-up): a new
+failure, fixed in the map.** Dropping the landing soldier broke it: the
+check reads the wind-up against the common tones behind every soldier's
+start, and the duct soldier started at col 52, where the plain wall
+(luminance 0.081) meets a bright one (0.568, from col 53). With the
+shelf soldier's dark spot (0.057) as well, the pooled range was
+0.057–0.250, and no pixel can be 3 : 1 against both ends: wind-up 0
+pixels, march and stand 0. The landing soldier's plain spot had hidden
+that. **The duct soldier now starts at col 50**, the same lip and
+patrol, in front of the plain wall: wind-up 31–33 pixels, march and
+stand 16, as before round 2. The scorecard is unchanged by it but for
+the person bot's desktop median (43.3 → 40.9, still C). For the review:
+the check pools every spot's tones, so a toy in front of a bright patch
+can fail it however the sprite is drawn.
+
+**The scorecard, final tree** (16 toys, `SPRING` 12; desktop / touch),
+against the bands (none moved):
+
+| Measure | Band | Desktop | Touch | |
+|---|---|---|---|---|
+| Longest kill gap, spanning the climb | ≤ 11 s | 11.3 | 11.0 | **missed on desktop** by 0.3 s (17.4 at R0) |
+| ...not spanning it | ≤ 8 s | 3.2 | 3.3 | met |
+| Kills in the first 30 s | ≥ 6 | 7 | 7 | met |
+| Toy on camera | ≥ 55% | 56% | 65% | met |
+| Fire held, careful | ≥ 11% | 11–12% | 12% | met |
+| Fire held, person | ≥ 4% | 3–4% | 3–5% | **missed** |
+| Shots fired at the careful bot | 4–12 | 3 | 3 | **missed** (3–4 at R0) |
+| Toys stopped by the sprayer | ≥ 7 | 6 of 16 | 6 of 16 | **missed** |
+| Decisions per 10 s; fewest | ≥ 5; ≥ 2 | 5.4–5.5; 2 | 5.6–5.7; **1** | **fewest missed on touch** (1 at R0) |
+| Sections the person bot is hurt in | ≥ 3 | 3–4 | 3–5 | met |
+| Careful time | 43–50 / 41–50 s | 44.0–44.1 | 42.4–42.5 | met |
+| Walker / sprayer collapses / careful / person | 0, ≥ 4, 6, 6 | 0, 6, 6, 6 | 0, 6, 6, 6 | met |
+| Person median rank | C | 40.9 C | 36.6 D | **missed on touch: accepted** (Fahad) |
+| Collapse to control | ≤ 2 s | 0.42–1.10 | 0.42–1.10 | met |
+| `draw()` p95 | ≤ 1 ms | 0.5–0.7 (median 0.2–0.3) | | met |
+| Readability, every toy spot (`test-room.js`) | ≥ 70% | duct 100%, shelf 95%, desk 93% | | met |
+
+Tracked, not banded: the person bot's collapses are at col 244/245 (the
+two soldiers) on every seed, then the jacks and the toy box; the music's
+L1 share is 78% / 77% (the finished track's 40–70% belongs to the
+round that writes it).
+
+**The misses left, and why none is reverted.** The five misses that are
+not the rank (the desktop gap by 0.3 s, person fire held, shots at the
+careful bot, the sprayer's toys, the fewest decisions on touch) were
+there before the decision. Fahad kept the mouse knowing its cost. Taking
+out the duct or shelf soldier instead does not meet the gap and rank
+bands either (round 2's diagnosis table above: 11.2 / 11.0 s and a D on
+touch without the duct soldier; 12.2 s and a D on desktop without the
+shelf soldier), and the other misses were already short of their bands
+at R0 or with no new toys. They carry to round 3 (bursts, the guards in turn, waves), whose bands
+must be written against these figures, not R0's.
+
+**The suites, final tree, twice in one page:** 374 of 375 both times;
+the one failure is test-challenge `[rank]` (the accepted D, above).
+test-game 75/75, challenge 27/28, desk 23, feel 39, jack 23, mouse 19,
+rescue 13, room 15, rusty 21, soldier 38, teach 23, audio 58.
+`node build-level.js --check` passes. Draw cost: median 0.2–0.3 ms, p95 0.5–0.7 ms over two runs; memory 24 MB in 14 canvases.
+Contact sheet: `scorecard/ex-r2-contact.png`.
+
+**Fahad's music pick: "music B"** (2026-12-15, relayed by the coordinator during round 2). Not written in round 2: round 3 first writes B's full 32-bar track (the intro, A′, the relative-major B section, the turnaround, L2 at the toy box) and the ≥ 45 s loop, measures the L1 share (40–70%), and keeps B's melody passing the six-note check. Sketch A and the music switch stay in the code until then; taking them out is round 3's call.
+
+**Not committed:** round 2 waits for its review; `ex-r2` is made at the
+start of round 3.
+
+### Round 2's review: the outcomes (2026-12-15, at the start of round 3)
+
+`REVIEW-EX-R2.md`: no blockers, four should-fixes and seven nits.
+
+| Finding | Outcome |
+|---|---|
+| **S1:** the "HOLD JUMP TO JUMP" hint went 1.07 s after it came up: its done test was true wherever he stood | **Fixed.** Done is now "on the floor past the gap's far edge" (`gapEnd`). `[hints]` (test-teach) gains the gap: fallen in three times at cols 47–48, the hint stands its full 4.5 s at the spawn and on the near lip, and clears 0.62 s after he stands past it. **Broken on purpose:** the old done test back fails `[hints]` alone (round 3's breaks). |
+| **S4:** test-challenge's rusty `[readable]` pooled every soldier spot, and the pool hid the shelf | **Fixed, in the check and then in the map.** The check now judges each soldier's start against its own backdrop. Spot by spot, col 106 failed: wind-up 0 pixels, march 0, behind a two-toned wall (0.057–0.250). Cols 106–109 are all two-toned; col 110, the far end of the same patrol, is plain: wind-up 31, march or stand 18. **The shelf soldier now starts at col 110**: same shelf, same patrol (cols 106–110), the bar unchanged. **Broken on purpose:** him back at col 106 fails `[readable]` (round 3's breaks). The duct soldier's patrol in front of the bright counter (col 59) is **partly true, deferred** to round 4's art-and-readability lens: the check reads where toys start, and he goes there only chasing a hero who has passed him. |
+| **S2, S3:** five bands missed; the new toys do not fire at the careful bot, and the person bot jumps the duct soldier | **One attempt made, measured, no toy reverted.** See below. |
+| N1: the playBot comment said "shot down 7 of 9" | **Fixed:** it now says what the review measured (§4.3: the old rule cleared 1 of 9; it stalled at col 250 on 5, after one or two collapses, and 3 ended at col 302 uncleared after 94–96 s; the rule as it is cleared 9 of 9), and the contract line names the half-spring exception. The decision is logged in round 2's section above. |
+| N2: a respawn at flag 1 can put you 6 px from a live duct soldier | **Partly true, not changed:** the review measured no damage in 4 s (grace, then his walk). Moving him was tried (below). Whether it reads as a bug is **for Fahad's eyes**. |
+| N3: the two rank measures disagree near C/D on desktop | **True, recorded for the re-scale:** the suite's own runs gave 39.7 (D) in round 3's first run, the scorecard 40.5 (C). Both are inputs to the one re-scale. |
+| N4: the L1 share is 78% / 77% | **Fixed in round 3** with the full track (below): 65–68%. |
+| N5: the melody check's blind spots | **True, acknowledged in the code; not changed.** Ears are the rest. |
+| N6: stale counts ("four toys added"; "≥ 7 of 17") | **Fixed:** `build-level.js` says four were planned and three kept; the plan's band reads "≥ 7 (of 17 as planned; of 16 once the landing soldier went)". |
+| N7: the hit flash is 3 × 3 px; whether it fixes "barely registered" | **Deferred to Fahad** (his eyes), with the flash in `FOR-FAHAD.md`'s list. |
+| For Fahad: the desk mouse bites the person bot once a run; his ear on B's bars 5–7 and bar 1 | **Deferred to Fahad**, as before. |
+
+**S2 and S3, the attempt.** Copies with one toy moved, all six seeds and four
+bots on both cameras (desktop / touch):
+
+| Copy | What it did |
+|---|---|
+| duct soldier on the near lip, col 44 | a fight for the person bot, but it **collapsed at col 48 nineteen times** (into the duct), median D on both cameras (35.3 / 34.2); shots at the careful bot still 3 |
+| duct soldier at the far end, col 66 | **refused by the map check** (`flag-in-range`: his patrol, cols 49–69, comes back past flag 1 at col 55) |
+| without the duct soldier | the toy-on-camera share falls **56% → 53%** (band ≥ 55%): **he moves a band, so he stays** |
+| shelf soldier at col 104 (the lower shelf) | gap 11.5 s; nothing else moved |
+| shelf soldier at col 108 | the fewest decisions on touch 1 → 2; nothing else moved |
+| **shelf soldier at col 110** | **the fewest decisions on touch 1 → 2 (met), the sprayer 7 of 16 on desktop (met)**, and the readability fix: kept |
+| without the shelf soldier | the gap **11.3 → 12.3 s**: **he moves a band, so he stays** |
+
+**Why no toy fires at the careful bot:** it stops the frame a toy enters
+`AIM_RANGE` (260 px) and kills a soldier in two shots; a soldier sees only
+within 230 px, then needs his cooldown and a 0.35 s wind-up, and a hit
+cancels the wind. No spot changes that arithmetic. **Why the person bot
+jumps the duct soldier:** it sees him on one ground frame at col 45, then
+jumps the duct and lands past him; its 0.2–0.4 s reaction never lands on
+the ground. Both are traced, not guessed.
+
+**The misses that remain, with their figures (round 2 final, desktop /
+touch):** the gap across the climb 11.3 / 11.2 s (band ≤ 11); person fire
+held 3–4% / 3–5% (≥ 4%); shots at the careful bot 3 / 3 (4–12); the
+sprayer's toys 7 / 5–6 of 16 (≥ 7: met on desktop); the person rank 40.5 C
+/ 37.0 D (accepted). The desk mouse is exempt: Fahad kept it. Round 3's
+bands are written against these figures.
 
 ## Parking lot
 

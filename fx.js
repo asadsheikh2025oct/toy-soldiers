@@ -181,6 +181,27 @@ const Fx = (() => {
             col, life: 0.035, shape: 'flash', fade: 1 });
   }
 
+  // THE HIT FLASH (excitement round 2): a hit that does not kill. A white
+  // cross opening from the strike for three frames, over a dimmer warm ring
+  // a frame longer - the muzzle flash's two-part shape, in white, so it is
+  // told from a shot leaving a barrel by its colour and from a kill by its
+  // size: nothing comes off the toy.
+  function hitFlash(x, y) {
+    piece({ x: x - 1, y, g: 0, w: 3, h: 3, col: '#f2d9a0', life: 0.07, shape: 'glow', fade: 1 });
+    piece({ x: x - 1, y, g: 0, w: 3, h: 3, col: '#ffffff', life: 0.05, shape: 'flash', fade: 1 });
+  }
+
+  // THE PICKUP SPARKLE (excitement round 2, REVIEW-L1-EXCITEMENT F4): a key
+  // taken throws eight brass glints out from where it lay, slow and floating,
+  // gone in under half a second. 1-2 px each: a glint, never a bullet's size.
+  function sparkle(x, y, cols = ['#ffd36e', '#f2e2a8', '#c8a85c']) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + rnd(-0.25, 0.25), sp = rnd(30, 70);
+      piece({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+              g: -10, drag: 3, w: i % 3 === 0 ? 2 : 1, col: cols[i % cols.length], life: rnd(0.3, 0.45), fade: 0.6 });
+    }
+  }
+
   // Run the pieces spawned since the mark forward a few frames, so a burst
   // held by hit-stop is ALREADY out when the freeze starts. Without it the
   // three most valuable frames in the phase show a 8x9 huddle of debris
@@ -365,7 +386,7 @@ const Fx = (() => {
   function clear() { ps = []; hold = 0; sh = { t: 0, dur: 1, amp: 0, dx: 0, dy: 1, born: false }; }
 
   return {
-    dust, scuff, shards, cog, key, spring, spark, flash, piece, preroll,
+    dust, scuff, shards, cog, key, spring, spark, flash, piece, preroll, hitFlash, sparkle,
     update, draw, clear, held, offset, shake,
     hold: holdFor,
     get count() { return ps.length; },

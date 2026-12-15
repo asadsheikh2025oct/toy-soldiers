@@ -523,6 +523,71 @@ async function runTeachTests() {
           unwound.filter(t => /RUN DOWN/.test(t)).length === 1 && !wound.some(t => /RUN DOWN/.test(t)),
           `unwound: ${unwound.map(t => '"' + t + '"').join(', ') || 'nothing'}; wound: ${wound.map(t => '"' + t + '"').join(', ') || 'nothing'}`);
     }
+    // HINTS THAT CLEAR ONCE DONE (excitement round 2): a hint followed is
+    // gone within HINT_CLEAR of the frame it is followed; one not followed
+    // stands its full 4.5 s. Three hints, each driven by its own action:
+    // the first shot (fire pressed), the rewind (fire let go, a shot wound
+    // back) and the run-down toy (bumped and wound).
+    {
+      const shown = () => !!hint && stats.time < hint.until;
+      // Seconds from `act` starting until the hint is gone (null if it stays
+      // past 6 s); `act(i)` is called each frame.
+      const until = act => { let n = 0; for (; n < 360 && shown(); n++) { player.wind = 100; player.invuln = 99; act(n); steps(1); } clear(); return shown() ? null : n / 60; };
+      const res = {};
+      // The first shot.
+      const atToy = () => { reset(); clear(); Fx.clear();
+        const e = enemies.filter(t => t.alive && Math.abs(t.y + t.h - floorY) < 2).sort((a, b) => a.x - b.x)[0];
+        player.x = e.x - 150; player.y = floorY - player.h; player.vx = player.vy = 0; hint = null;
+        for (let i = 0; i < Math.ceil((FIRE_TELL + 1) * 60) && !hint; i++) { player.invuln = 99; player.wind = 100; steps(1); }
+        return hint && hint.text; };
+      res.fireText = atToy(); res.fire = until(i => { keys.fire = i === 0; });
+      res.fireIdle = (atToy(), until(() => {}));
+      // The rewind: fire held on an empty gun, then let go.
+      const dry = () => { calm(); player.spring = 0; hint = null; for (let i = 0; i < 90 && !hint; i++) { keys.fire = true; steps(1); } return hint && hint.text; };
+      res.rewindText = dry(); keys.fire = false; res.rewind = until(() => {});
+      res.rewindHeld = (dry(), until(() => { keys.fire = true; }));
+      // The run-down toy, bumped: put on it once the hint is up.
+      { calm(); const t = rescues[0]; player.x = cx(t) - 400; player.y = floorY - player.h; hint = null;
+        for (let i = 0; i < 80 && !hint; i++) { player.x += 8; player.wind = 100; player.invuln = 99; steps(1); }
+        res.rescueText = hint && hint.text;
+        res.rescue = until(i => { if (i === 0) { t.freed = true; } }); }
+      // The gap (REVIEW-EX-R2 S1): fallen in three times at the first floor
+      // gap, so the jump hint is up. Standing back at the spawn is not
+      // jumping it; standing on the floor past its far edge is.
+      {
+        let g0 = -1, g1 = -1;
+        for (let c = 1; c < COLS && g1 < 0; c++) {
+          if (g0 < 0 && tileAt(c, GROUND_ROW) !== '#' && tileAt(c - 1, GROUND_ROW) === '#') g0 = c;
+          else if (g0 >= 0 && tileAt(c, GROUND_ROW) === '#') g1 = c;
+        }
+        const fallen = () => { calm(); hint = null; for (let i = 0; i < ASSIST_AFTER; i++) noteFall(g0 * TILE + 10); return hint && hint.text; };
+        const stand = c => { player.x = c * TILE + 1; player.y = floorY - player.h; player.vx = player.vy = 0; };
+        res.gapAt = g0 + '-' + (g1 - 1);
+        res.jumpText = fallen(); stand(3);
+        res.jumpIdle = until(() => {});
+        fallen(); stand(g0 - 2);
+        res.jumpLip = until(() => {});
+        fallen(); stand(3);
+        res.jump = until(i => { if (i === 30) stand(g1 + 1); });
+        if (res.jump !== null) res.jump = Math.max(0, res.jump - 0.5);
+      }
+      reset();
+      // Four frames over: the action lands a frame after the press (a shot, a
+      // rewind click) and the hint reads it at the top of the next update.
+      const SLACK = 4 / 60 + 1e-9;
+      const okDone = x => x !== null && x <= HINT_CLEAR + SLACK;
+      const okStay = x => x === null || x >= 4.4;
+      rec('hints', `a hint followed clears within ${HINT_CLEAR} s - fire pressed, the gun rewound, the toy wound, the gap jumped - and one not followed stays`,
+          /FIRE/.test(res.fireText || '') && okDone(res.fire) && okStay(res.fireIdle) &&
+          /REWIND/.test(res.rewindText || '') && res.rewind !== null && res.rewind <= REWIND_STEP + HINT_CLEAR + SLACK && (res.rewindHeld === null || res.rewindHeld >= 4.4) &&
+          /RUN DOWN/.test(res.rescueText || '') && okDone(res.rescue) &&
+          /JUMP/.test(res.jumpText || '') && okStay(res.jumpIdle) && okStay(res.jumpLip) && okDone(res.jump),
+          `fire: "${res.fireText}" gone ${res.fire} s after the press, ${res.fireIdle === null ? 'still up' : res.fireIdle + ' s'} with none; ` +
+          `rewind: "${res.rewindText}" gone ${res.rewind} s after letting go, ${res.rewindHeld === null ? 'still up' : res.rewindHeld + ' s'} held; ` +
+          `run-down toy: "${res.rescueText}" gone ${res.rescue} s after it was wound; ` +
+          `the gap at cols ${res.gapAt}: "${res.jumpText}" ${res.jumpIdle === null ? 'still up' : 'gone after ' + res.jumpIdle + ' s'} standing at the spawn, ` +
+          `${res.jumpLip === null ? 'still up' : 'gone after ' + res.jumpLip + ' s'} on the near lip, gone ${res.jump} s after standing past it`);
+    }
     // BACK AT A FLAG, THE FIRST MOMENT IS SAFE (S4): from where each flag
     // puts him, running on, no pin in the first 0.4 s - at flag 1 there was
     // one 40 px off, a fifth of a second, and a respawn is when you look ahead.

@@ -38,7 +38,9 @@ function runTests() {
 
   const floating = enemies.filter(e => {
     const below = tileAt(Math.floor(cx(e) / TILE), Math.floor((e.y + e.h + 2) / TILE));
-    return below !== '#' && below !== '=';
+    // Standing is what the game stands toys on (patrolBounds): anything
+    // solid, or a shelf - the desk top too (excitement round 2's mouse).
+    return !solidTile(below) && !shelfTile(below);
   }).map(e => e.kind);
   rec('level', 'no enemy is floating in mid-air', floating.length === 0, floating.join(', ') || 'all standing');
 
@@ -646,11 +648,14 @@ function runTests() {
     // rim and two jack corpses "vanished" against their own living lids.
     enemies.forEach(e => { e.alive = false; });
     cam.x = camX;
+    // Up on the desk (excitement round 2's mouse) the camera goes up with
+    // it, as it does in play; on the floor it stays at 0, as it always was.
+    cam.y = sp.y < 0 ? Math.round(sp.y) - 220 : 0;
     draw();
-    const sxp = sp.x - Math.round(cam.x);
-    const ox = Math.max(0, sxp - 6), oy = Math.max(0, sp.y - 20);
+    const sxp = sp.x - Math.round(cam.x), syp = sp.y - Math.round(cam.y);
+    const ox = Math.max(0, sxp - 6), oy = Math.max(0, syp - 20);
     const bg = ctx.getImageData(ox, oy, RW, RH).data;
-    drawFallen(sp.kind, sxp, sp.y, false);
+    drawFallen(sp.kind, sxp, syp, false);
     const fg = ctx.getImageData(ox, oy, RW, RH).data;
     const own = new Uint8Array(RW * RH);
     const drawnPx = [];
@@ -932,7 +937,15 @@ function playBotRun(maxSecs, opts) {
   // Since stage B the gun is a spring: holding fire empties it and it only
   // rewinds with the button up. A firing bot lets go when it clicks empty
   // and holds again once it is full - the habit the game's own hint asks
-  // for. Holding an empty trigger for ever is the walker, not this bot.
+  // for - except with a toy in its sights, when it holds again at half a
+  // spring. Holding an empty trigger for ever is the walker, not this bot.
+  // The half-spring exception (excitement round 2), as a person facing a toy
+  // fires with what is wound: with the spring at 12 a full rewind is 3.6 s,
+  // and this bot, which fires at nothing on the walk from a flag, arrived
+  // empty at the jacks and waited there. REVIEW-EX-R2 §4.3 measured the old
+  // rule with no help, seeds 1-9: it cleared 1 of 9; on 5 it stalled at
+  // col 250 after one or two collapses, and 3 ended at col 302 uncleared
+  // after 94-96 s. The rule as it is cleared 9 of 9, 45.4-45.9 s.
   let reload = false, climbPress = false, cushionTick = 0;
   const tileAhead = (px, dy) => tileAt(Math.floor(px / TILE), Math.floor((player.y + player.h + dy) / TILE));
   // Solid by the game's rule, so a book in a pile is a step to jump like a block.
@@ -980,7 +993,7 @@ function playBotRun(maxSecs, opts) {
       if (behind) { keys.right = false; keys[cx(behind) > cx(player) ? 'right' : 'left'] = true; turning = true; }
     }
     if (tg && Math.sign(cx(tg) - cx(player)) !== player.facing) keys[cx(tg) > cx(player) ? 'right' : 'left'] = true;
-    if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
+    if (player.spring <= 0) reload = true; else if (player.spring >= SPRING || (tg && player.spring >= SPRING / 2)) reload = false;
     keys.fire = firing && !reload;
     keys.jump = jumpMode === 'always' ? true
               : jumpMode === 'never' ? false

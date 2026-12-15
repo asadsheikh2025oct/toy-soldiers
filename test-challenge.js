@@ -530,10 +530,10 @@ function runChallengeTests() {
       // backdrop's dark and light are its 10th and 90th percentile
       // luminance: its common tones, not a one-pixel highlight on the
       // moulding, which nothing could beat at 3 : 1 and nothing sits on.
-      const backdrop = kind => {
+      const backdrop = (kind, one = null) => {
         const L = [];
         reset();
-        const spots = enemies.filter(e => e.kind === kind).map(e => ({ x: e.x, y: e.y, w: e.w, h: e.h }));
+        const spots = enemies.filter(e => e.kind === kind && (!one || e.x === one.x && e.y === one.y)).map(e => ({ x: e.x, y: e.y, w: e.w, h: e.h }));
         for (const sp of spots) for (const shift of [0, 128]) {
           calm(); pickups.forEach(p => p.taken = true); player.x = -9999;
           cam.x = Math.max(0, Math.min(WORLD_W - W, sp.x - 200 - shift)); cam.look = 0;
@@ -565,12 +565,20 @@ function runChallengeTests() {
           wLight > wDark && lid >= 12 && box >= 30,
           `behind its ${jb.spots} spots, luminance ${wDark.toFixed(3)}-${wLight.toFixed(3)}; ${lid} lid pixels at 3 : 1 ` +
           `and ${box} in the whole box (the old navy lid had none: 1.91 : 1 at best)`);
-      const rb = backdrop('t'); wDark = rb.dark; wLight = rb.light;
-      const winds = Rusty.clips.wind.frames.map(([p]) => readable(Rusty.sheet, p));
-      const rest = Math.max(...['stand', 'stand2', 'stand3'].concat(Rusty.clips.march.frames.map(([p]) => p)).map(p => readable(Rusty.sheet, p)));
-      rec('readable', 'the rusty soldier\'s wind-up stands out: every frame of it ten pixels brighter than any march or stand',
-          winds.length === 7 && Math.min(...winds) >= rest + 10,
-          `behind his ${rb.spots} spots, luminance ${wDark.toFixed(3)}-${wLight.toFixed(3)}; pixels at 3 : 1 - winding ${winds.join(', ')}; most in any march or stand ${rest}`);
+      // SPOT BY SPOT (REVIEW-EX-R2 S4): pooled, one plain spot could carry
+      // an unusual one past the percentiles - the shelf soldier's two-tone
+      // wall (0.057-0.250) read 0 wind-up pixels there while the pool
+      // passed. Each soldier's start is judged against its own backdrop.
+      const rows = enemies.filter(e => e.kind === 't').map(e => ({ col: Math.floor(e.x / TILE), x: e.x, y: e.y }));
+      const per = rows.map(sp => {
+        const b = backdrop('t', sp); wDark = b.dark; wLight = b.light;
+        const winds = Rusty.clips.wind.frames.map(([p]) => readable(Rusty.sheet, p));
+        const rest = Math.max(...['stand', 'stand2', 'stand3'].concat(Rusty.clips.march.frames.map(([p]) => p)).map(p => readable(Rusty.sheet, p)));
+        return { col: sp.col, dark: b.dark, light: b.light, winds, rest, ok: winds.length === 7 && Math.min(...winds) >= rest + 10 };
+      });
+      rec('readable', 'the rusty soldier\'s wind-up stands out at every spot he starts: every frame of it ten pixels brighter than any march or stand, against that spot\'s own backdrop',
+          per.length >= 7 && per.every(p => p.ok),
+          per.map(p => `col ${p.col} ${p.dark.toFixed(3)}-${p.light.toFixed(3)}: winding ${Math.min(...p.winds)}+, march or stand ${p.rest}${p.ok ? '' : ' FAILS'}`).join('; '));
       reset();
     }
 

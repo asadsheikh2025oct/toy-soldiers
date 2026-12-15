@@ -42,13 +42,14 @@ game's page, so the first "NEW BEST" you see is real.
 
 ### 2. Listening (4 minutes; the laptop is fine, a phone speaker is better)
 
-- **The splash jingle**, then **the new music: pick A or B** (excitement
-  round 1). The lullaby is gone. In its place are two 8-bar sketches of a
+- **The splash jingle**, then **the new music** (excitement round 1). **You
+  picked B (2026-12-15); no need to pick again.** Its full 32-bar track is
+  written next (round 3); until then you hear the 8-bar sketch. The lullaby is gone. In its place are two 8-bar sketches of a
   fast track, at 152 bpm, built from a kick, a snare, hats, a struck tin,
   a square bass, the old music box running as a quick arpeggio, and a new
   "tin whistle" lead. Pause (P), press **M** (or tap "Music: A") to switch
   between them, then go on. Each loops every 12.6 s for now. The whole
-  32-bar track comes after you pick.
+  32-bar track is B's, being written now.
   - **A, E minor:** a dotted hook that pushes against the beat.
   - **B, D dorian:** staccato, repeated notes, more of a march.
   - **The lead comes in when a toy is near you** and drops out two bars
@@ -107,9 +108,13 @@ Decisions the rounds left to you, with what was measured.
 
    | Bot | Ranks |
    |---|---|
-   | Person bot (human reactions) | median about 46, a C |
+   | Person bot (human reactions) | median about 46, a C, before round 2's new toys; with them about 40 on a desktop (C by a hair) and 37 on a phone (D) |
    | Careful bot | all A |
    | Sprayer | all C on a desktop |
+
+   You kept the desk mouse knowing it costs the phone rank. The table is
+   re-scaled once, after all the new toys are in, and brought to you
+   then.
 
    - Is an A, which needs nearly every toy, the rescue and no collapse in
      about 72 s, the right bar?
@@ -141,8 +146,9 @@ Decisions the rounds left to you, with what was measured.
     play size, and the banned item that comes nearest is the cowboy. Nothing
     on the banned list as drawn. Look once.
 11. **The run-down toy's hint** ("A TOY ON THE RULER HAS RUN DOWN · BUMP INTO
-    IT") and the cushion's stay up about three seconds after you've done
-    what they ask. Fine, or clear them when done?
+    IT") and the cushion's stayed up about three seconds after you'd done
+    what they ask. Round 2 (built, not yet reviewed) clears every hint
+    within 0.6 s of your doing it, as you approved in the cheap feedback.
 12. **The slipper under the bed** reads to the last reviewer as a ledge
     within jump height, which it isn't (room rule 7). Move it back, dim it,
     or leave it?
@@ -150,12 +156,29 @@ Decisions the rounds left to you, with what was measured.
     spread", and the three pellets are the only explanation. Should it say
     "spread shot"?
 
+## Answered (2026-12-15, during round 2)
+
+- **Music A or B:** **"music B"**. B (D dorian, the staccato march) is
+  the track. Round 3 writes its full 32 bars and the 45-second loop, and
+  the melody must still pass the six-note originality check. Sketch A
+  stays in the code until the full track exists; whether it and the
+  music switch then come out is round 3's call.
+
+- **The mouse on the desk past the glass**, which fixes the longest wait
+  between kills (17 s down to 11 s) but drops a human-paced player's rank
+  on a phone from C to D: **"Yes, keep the mouse"**. Kept; the rank table
+  is re-scaled once, after all the new toys are in. Until then the D on a
+  phone is a known miss.
+- **The soldier at the landing** was never shot by any bot (a running
+  drop lands past him). Moved past the pencils he cost other things, so
+  he was taken out: three new toys, not four, 16 in all.
+
 ## Answered (2026-12-15, after the round 1 review)
 
 - **Sketch B's Bella Ciao and Greensleeves phrases, and sketch A's
   Korobeiniki one** (REVIEW-EX-R1, B-1 and B-2): **"rewrite them"**. Done
   in round 2: B's bar 3 and bar 7 and A's bar 7 are new; the hum lines
-  above are the current ones. You still pick A or B by ear.
+  above are the current ones.
 
 ## Answered (2026-12-14, after REVIEW-L1-EXCITEMENT §8)
 

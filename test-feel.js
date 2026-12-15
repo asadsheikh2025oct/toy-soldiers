@@ -758,6 +758,50 @@ function runFeelTests() {
       Fx.count === 0 && corpses.length === 0 && Fx.holding === 0 && Fx.shaking === 0 && cam.look === 0,
       `${Fx.count} pieces, ${corpses.length} bodies, ${Fx.holding}s hold, ${Fx.shaking.toFixed(2)}px shake, ${cam.look}px lead`);
 
+  // ------------------------------------- the cheap feedback (ex round 2) --
+  // THE HIT FLASH: a hit that does not kill puts a white flash on the toy
+  // where the bullet struck; the kill does not (it has its own). Shot for
+  // real at the first soldier (2 hp): one flash, at the first hit, on him.
+  {
+    reset(); keysOff();
+    const v = enemies.find(e => e.kind === 't');
+    player.x = v.x - 70; player.y = v.y + v.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+    step(20); Fx.clear(); keys.fire = true;
+    let flashes = 0, onHim = 0, atKill = 0, hp = v.hp;
+    for (let i = 0; i < 300 && v.alive; i++) {
+      update(1 / 60);
+      const fresh = Fx.list.filter(p => p.shape === 'flash' && p.col === '#ffffff');
+      const hitNow = v.hp < hp; hp = v.hp;
+      if (hitNow && fresh.length) {
+        flashes++;
+        if (fresh.some(p => p.x >= v.x - 6 && p.x <= v.x + v.w + 6 && p.y >= v.y - 6 && p.y <= v.y + v.h + 6)) onHim++;
+        if (!v.alive) atKill++;
+      }
+    }
+    keysOff(); reset();
+    rec('hit flash', 'a hit that does not kill flashes white where it struck the toy; the kill does not',
+        flashes === 1 && onHim === 1 && atKill === 0,
+        `${flashes} white flash(es) on a hit frame, ${onHim} on the soldier, ${atKill} on the killing frame`);
+  }
+  // THE PICKUP SPARKLE: a key taken throws brass glints from where it lay,
+  // 1-2 px each; a key not taken throws none.
+  {
+    const BRASS = ['#ffd36e', '#f2e2a8', '#c8a85c'];
+    const at = take => {
+      reset(); keysOff(); enemies.forEach(e => { e.alive = false; }); grace = 99; Fx.clear();
+      const k = pickups[0];
+      player.x = take ? k.x + k.w / 2 - player.w / 2 : k.x - 200; player.y = k.y + k.h - player.h; player.vx = player.vy = 0;
+      update(1 / 60);
+      const g = Fx.list.filter(p => BRASS.includes(p.col) && p.w <= 2 && p.h <= 2 && Math.hypot(p.x - (k.x + k.w / 2), p.y - (k.y + k.h / 2)) < 12);
+      return { taken: k.taken, n: g.length };
+    };
+    const yes = at(true), no = at(false);
+    reset();
+    rec('sparkle', 'a key taken throws a brass sparkle from where it lay; a key not taken, none',
+        yes.taken && yes.n >= 6 && !no.taken && no.n === 0,
+        `taken: ${yes.taken}, ${yes.n} glints; walked past: taken ${no.taken}, ${no.n} glints`);
+  }
+
   // ---------------------------------------------------------------------
   state = wasState; Sfx.muted = wasMuted; keysOff(); artDt = 1 / 60;
   const failures = out.filter(r => !r.pass);

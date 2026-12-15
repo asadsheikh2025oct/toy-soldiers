@@ -242,3 +242,107 @@ off, the level must measure as the round before it added that switch.
   (with the intro, A′, the relative-major B section, the turnaround, and
   L2 at the toy box) and the ≥ 45 s loop are written from his pick.
 
+### Round 2: the combat pass, step 1 — bands written before building (2026-12-15)
+
+**What the round changes:** four toys added at the first duct, the
+shelves, the desk top and the landing (nothing Fahad placed moves; the
+chair climb, cols 120–135, stays free of toys); `SPRING` 8 → 12, same
+rewind rule; a stronger hit flash, hints that clear once done, a pickup
+sparkle. 13 toys become 17.
+
+**Why these bands:** the four toys fill the two empty stretches §3.1
+measured (cols 38–64 and 102–184), so the kill gap, the toy-on-camera
+share, the first 30 s and the toys' shots move; the spring moves fire held.
+Bursts, the guards in turn and waves (round 3) carry the rest of each final
+target, so the bands sit between today and the target. A result outside
+its band is reverted, not re-banded.
+
+| Measure (careful unless named; both cameras) | R0 | Round 2 band | Final target |
+|---|---|---|---|
+| Longest gap between kills | 17.4 s / 16.9 s | ≤ 11 s if it spans the chair climb; ≤ 8 s anywhere else | ≤ 10 s / ≤ 8 s |
+| Kills in the first 30 s | 4 / 6 | ≥ 6 | ≥ 6 |
+| Toy on camera | 45–47% / 51% | ≥ 55% | ≥ 65% |
+| Fire held | 8–9% / 9–10% | ≥ 11% | ≥ 18% |
+| Fire held, person | 2–4% / 3–4% | ≥ 4% | ≥ 12% |
+| Shots the toys fire | 3–4 | 4–12 | 12–25 |
+| Toys stopped by the sprayer | 5–6 / 6–7 of 13 | ≥ 7 (of 17 as planned; of 16 once the landing soldier went) | ≥ half |
+| Decisions per 10 s | 4.9 / 5.1–5.3 (fewest 1) | ≥ 5, fewest in any 10 s ≥ 2 | ≥ 4 |
+| Sections the person bot is hurt in | 2–3 | ≥ 3 | ≥ 5 |
+| Careful bot's time | 42.7–44.6 / 41.0–41.4 s | 43–50 s desktop, 41–50 s touch | 45–52 s |
+| Walker / sprayer / careful / person | 0/6, ≥4/6 collapse, 6/6, 6/6 | unchanged, both cameras | unchanged |
+| Person median rank | C / C | C | C |
+| Collapse to control, person | 0.42–1.10 s | ≤ 2 s | ≤ 2 s |
+| `draw()` p95 | 0.90 ms | ≤ 1 ms | ≤ 1 ms |
+| Readability at every toy spot (`test-room.js`) | ≥ 70% | ≥ 70%, the four new spots included | ≥ 70% |
+
+Not moved by design this round, so tracked and not banded: where the
+person bot collapses (round 3's guards), near-misses (round 4's dodge),
+wind dips (round 5), tiers and chains (rounds 6–7). The music's L1 share
+(review N2) is recorded beside the scorecard: §8.6's 40–70% is for the
+finished track, so a figure over 70% goes to the round that writes it,
+not back onto the toys.
+
+**The four spots, decided before building** (the map's own rules decide
+what fits):
+- **The first duct:** a rusty soldier on the far lip, col 52. Not the
+  review's mouse: the mouse is met first, alone, at col 86 (stage C's
+  curve, a `build-level.js` check: one new idea a section), and a mouse
+  here would make "a gap" bring in two. The duct section then pairs a gap
+  with a soldier before any flag, so it is listed as a hard beat
+  (`pair-without-checkpoint`, col 38): the spawn is 35 tiles back.
+- **The shelves:** a rusty soldier on the upper shelf, col 106 (§8.4's
+  spot), firing down at the climb up. Its patrol ends 14 tiles short of
+  the chair's leg, outside `AIM_RANGE`.
+- **The desk top:** a mouse on the strip past the glass, cols 162–168,
+  met coming down off the book pile. Not the review's cols 149–151: the
+  ruler's throw comes down there, and a `build-level.js` rule keeps that
+  plain surface.
+- **The landing:** a rusty soldier on the floor below the desk's far end,
+  between the desk leg and a book lying on the floor at col 175, added
+  so his patrol stays out of sight of the pencils (Fahad's rule, a
+  `build-level.js` check). Past flag 3, where the review put him, every
+  spot can see the pencils. A slow step off the desk lands beside him;
+  a running drop lands past the book.
+- **A new map check**, from §8.5: no toy's patrol comes within
+  `AIM_RANGE` of a climbable or the cushion.
+
+**Round 2's state (2026-12-15): built, measured, stopped mid-round on a
+decision.** The four toys, the 12-shot spring and the cheap feedback are
+in, uncommitted. Met: the toy-on-camera share, the first 30 s, careful
+fire held, decisions, hurt sections, times, the four bots' clears.
+Missed: the gap spanning the climb on desktop (11.3 s against ≤ 11), the
+person median rank on touch (D), shots fired at the careful bot (3), the
+sprayer's toys (5–6 of 17), the fewest decisions on touch (1), person fire
+held on some seeds (3%). The desk mouse is both the toy that closes the
+gap and the one that costs the rank (`EXCITEMENT-REPORT.md`, round 2).
+Reverting it, as the band rule says, undoes the round's main gain;
+re-scaling the rank, which the plan allows, is Fahad's taste call 2. So
+the decision goes to him (`FOR-FAHAD.md`, "A question first") before the
+round is finished. Not re-banded.
+
+**Round 2, finished (2026-12-15), after Fahad's decision** ("Yes, keep
+the mouse"):
+- **The desk mouse stays** at col 164. The rank's toy share and its band
+  are left as they are. **The person bot's D on touch (36.6) is a known,
+  accepted miss**, by his decision; the rank is re-scaled once, after all
+  the new toys are in (deferred, logged in `EXCITEMENT-REPORT.md`).
+- **The landing soldier is gone**, with its book at col 175. No bot
+  killed it. Moved past the pencils it was killed (kills over the three
+  firing bots, six seeds, desktop: 175 at cols 215, 216 or 217, against
+  170 dropped and 162 where it stood), but each move missed a band: the
+  careful bot's touch time (51.1 s) and a 8.6 s gap at col 216, the
+  careful bot collapsing at 215, the person median D on both cameras at
+  217. So it went, and 17 toys are 16.
+- **The duct soldier starts at col 50, not 52:** the same lip and
+  patrol, in front of the plain wall. From col 53 the wall behind is
+  bright, and test-challenge's rusty-soldier readability check reads the
+  wind-up against what stands behind every soldier's start.
+- **Bands:** none moved. The sprayer's band stays "≥ 7", now of 16.
+- **Fahad's music pick (2026-12-15, during round 2): "music B".** Not
+  written in round 2. **Round 3 first writes B's full 32-bar track** (the
+  intro, A′, the relative-major B section, the turnaround, L2 at the toy
+  box) and the ≥ 45 s loop, then measures the L1 share (§8.6: 40–70%),
+  then goes on to its own plan. B's melody must still pass the six-note
+  originality check. Sketch A stays in the code for now; whether it and
+  the music switch come out is round 3's call, once the full track exists.
+

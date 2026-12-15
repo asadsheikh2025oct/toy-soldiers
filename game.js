@@ -32,11 +32,11 @@ const LEVEL = {
     "............................................................................................................................HccccccccccccDDDD...........................D........................................................................................................................................",
     "............................................................................................................................HccccccccccccDDDD...........................D......................................................................................................................................##",
     "............................................................................................................................HccccccccccccDDDD...........................D......................................................................................................................................##",
-    ".............................................................................................................R..............HccccccccccccDDDD...........................D......................................................................................................................................##",
+    ".............................................................................................................Rt.............HccccccccccccDDDD...........................D......................................................................................................................................##",
     "..........................................................................................................=====............KKccccccccccccDDDD...........................D..............................................................................................................BBBBBBBB................##",
     ".........................................................................................................k.................KKccccccccccccDDDD...........................D...........................................................s..................................................BBBBBBBB................##",
     "........................................................................................................=======..........KKKKccccccccccccDDDD...........................D........................................................=======......#............k...................................................##",
-    "...P..................##......t.....##.................C..k.^.................t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "...P..................##......t.....##............t....C..k.^.................t.....##........r.....##............^......KKKKccccccccccccDDDD...........................D.............C.....o..o..o..o.............s.........##..........r...##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...################################################################################################################################################################################################...#####################################",
@@ -56,7 +56,7 @@ const LEVEL = {
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................L.DDDD...........................D........................................................................................................................................",
     ".......................................................................................................................................LDzzzzzzzDDDDDDDDDDDDDDDDDDDDDDDDD........................................................................................................................................",
-    "........................................................................................................................................C.......^^^^^....KKKKKK.gg...............................................................................................................................................",
+    "........................................................................................................................................C.......^^^^^....KKKKKK.gg..r............................................................................................................................................",
     "........................................................................................................................................................KKKKKKKKgg...............................................................................................................................................",
     "...........................................................................................................................................................KKKKKgg...............................................................................................................................................",
     "..........................................................................................................................................................KKKKKKgg...............................................................................................................................................",
@@ -272,7 +272,12 @@ let told = {};                 // what the game has said once this run
 let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, spawn, state, grace, trouble, hint, rollers = [];
 
 // A short line across the top of the screen, used sparingly.
-function say(text) { hint = { text, until: stats.time + 4.5 }; }
+// HINTS THAT CLEAR ONCE DONE (excitement round 2, REVIEW-L1-EXCITEMENT
+// §8.8's cheap feedback): `done`, if given, is what the hint asks for; the
+// frame it is true the hint starts its HINT_CLEAR fade, instead of standing
+// over the screen for 4.5 s after it was followed.
+const HINT_CLEAR = 0.6;
+function say(text, done = null) { hint = { text, until: stats.time + 4.5, done }; }
 
 // A moment's peace after arriving, so nothing can shoot you while you work out
 // which button is which.
@@ -325,7 +330,9 @@ if (settings.touch) document.documentElement.classList.add('touch-ui');
 // itself back one shot every REWIND_STEP seconds - but only while the fire
 // button is UP. Holding fire used to be always right and cost nothing; now
 // a player who holds it through a quiet stretch meets the next toy empty.
-const SPRING = 8;
+// 12, not 8 (excitement round 2; Fahad's yes to REVIEW-L1-EXCITEMENT §8.4
+// #3): a held trigger runs 1.8 s, not 1.2 s. The rewind rule is unchanged.
+const SPRING = 12;
 const REWIND_STEP = 0.3;
 const GROUND_ROW = 15;         // first solid row of the floor, matching build-level.js
 // Quiet assist: how many falls in one place before help arrives, how many free
@@ -614,6 +621,10 @@ function parseLevel() {
   // in the list than one further along the floor. Progress is judged by index,
   // so sort by position or reaching a high flag can move you backwards.
   checks.sort((a, b) => a.flagX - b.flagX);
+  // The toys too, left to right (excitement round 2): read row by row, a
+  // toy on a shelf or the desk came before every toy on the floor, and
+  // "the first mouse" was the one on the desk, 70 columns on.
+  enemies.sort((a, b) => a.x - b.x);
   // The toys that start within GUARD_TILES of the toy box guard it.
   if (goal) for (const e of enemies) e.guard = e.x >= goal.x - GUARD_TILES * TILE;
   const guardXs = enemies.filter(e => e.guard).map(e => e.x);
@@ -855,8 +866,19 @@ function noteFall(x) {
     // The player who needs this most is the one who has not worked out that
     // they must jump. Silent help alone would never tell them.
     // Generic on purpose: the same advice has to cover a gap and a wall.
-    say(`HOLD  ${btn('jump')}  TO JUMP`);
+    // Done when he is over that gap and standing: on the floor past its far
+    // edge. (REVIEW-EX-R2 S1: "standing anywhere but in the gap" was true at
+    // the respawn spot, and the hint went 1.07 s after it came up.)
+    const far = gapEnd(g);
+    say(`HOLD  ${btn('jump')}  TO JUMP`, () => player.onGround && player.x >= far);
   }
+}
+
+// The x where the gap that starts at column g ends: its first floor column.
+function gapEnd(g) {
+  let c = g;
+  while (c < COLS - 1 && tileAt(c, GROUND_ROW) !== '#') c++;
+  return c * TILE;
 }
 
 // The last solid ground before wherever you fell off, and the first after it.
@@ -900,6 +922,7 @@ function update(dt) {
   if (state === 'play') stepBoxLid(dt);
   if (state !== 'play') return;
   stats.time += dt;
+  if (hint && hint.done && hint.until > stats.time + HINT_CLEAR && hint.done()) hint.until = stats.time + HINT_CLEAR;
   if (grace > 0) grace -= dt;
   let firing = false;
   // The music's lift (audio.js, the layers): a live toy within AIM_RANGE
@@ -983,7 +1006,7 @@ function update(dt) {
     if (player.wade > 0) { player.wade -= dt; if (sunk) player.vx = player.wadeDir * WADE; }
     else if (sunk) player.vx = 0;
     player.strain = sunk && (dir || player.wade > 0) ? 0.15 : Math.max(0, player.strain - dt);
-    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT!  TAP  ${d} ${d}  QUICKLY`); }
+    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT!  TAP  ${d} ${d}  QUICKLY`, () => !onCushion(player)); }
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
     if (!keys.jump) player.climbHeld = player.rollHeld = false;
@@ -1003,7 +1026,7 @@ function update(dt) {
     // on a touch he is already leaving.
     if (player.onRoller && !player.climb) {
       player.vx = 0; player.rideT += dt;
-      if (player.rideT > ROCK_TELL && !trouble.toldRock) { trouble.toldRock = true; say(`IT ROLLS!  PRESS  ${btn('jump')}  TO JUMP OFF`); }
+      if (player.rideT > ROCK_TELL && !trouble.toldRock) { trouble.toldRock = true; say(`IT ROLLS!  PRESS  ${btn('jump')}  TO JUMP OFF`, () => !player.onRoller); }
     } else player.rideT = 0;
     // THROWN BY THE RULER he goes where it throws him, to just past the pins
     // (rulerLanding), whatever he presses on the way.
@@ -1028,7 +1051,7 @@ function update(dt) {
       }
     } else player.rewind = 0;
     player.dryFor = keys.fire && player.spring <= 0 ? player.dryFor + dt : 0;
-    if (player.dryFor > 0.6 && !trouble.toldRewind) { trouble.toldRewind = true; say(`LET GO OF  ${btn('fire')}  TO REWIND`); }
+    if (player.dryFor > 0.6 && !trouble.toldRewind) { trouble.toldRewind = true; say(`LET GO OF  ${btn('fire')}  TO REWIND`, () => player.spring > 0); }
     // THE FIRST SHOT (stage D). Every other control has a hint for the
     // moment it is needed; firing had none, and a player who skipped the
     // splash stood in front of the first toy pressing everything but fire.
@@ -1037,7 +1060,7 @@ function update(dt) {
     if (stats.shots === 0 && !trouble.toldFire) {
       const near = enemies.some(e => e.alive && onScreen(e) && Math.abs(cx(e) - cx(player)) < FIRE_RANGE && Math.abs(cy(e) - cy(player)) < 80);
       trouble.fireWait = near ? (trouble.fireWait || 0) + dt : 0;
-      if (trouble.fireWait > FIRE_TELL) { trouble.toldFire = true; say(`PRESS  ${btn('fire')}  TO FIRE`); }
+      if (trouble.fireWait > FIRE_TELL) { trouble.toldFire = true; say(`PRESS  ${btn('fire')}  TO FIRE`, () => stats.shots > 0); }
     }
     // THE FIRST CLIMB, said when it is met (REVIEW-L1-R6, S1): the leg is
     // the first climb in the game, and the only word on it came after ten
@@ -1046,7 +1069,7 @@ function update(dt) {
     // the frame it starts. Said once a run, the first time he stands at a
     // climb, with the release in it.
     if (!told.climb && !player.climb && (player.onGround || player.coyote > 0) && climbAt(player)) {
-      told.climb = true; say(climbWords());
+      told.climb = true; say(climbWords(), () => !!player.climb);
     }
     // THE RUN-DOWN TOY (S2): a still yellow figure on a ruler, among toys that
     // shoot, read as one more of them. Passing it unwound, once a run, the
@@ -1055,7 +1078,7 @@ function update(dt) {
       const t = rescues.find(r => !r.freed && onScreen(r) && Math.abs(cx(r) - cx(player)) < RESCUE_TELL);
       // "Touch" read as "tap" on a phone, and two yellow things were on the
       // screen for "it" (REVIEW-L1-R7): where it is, and what to do.
-      if (t) { told.rescue = true; say('A TOY ON THE RULER HAS RUN DOWN  ·  BUMP INTO IT'); }
+      if (t) { told.rescue = true; say('A TOY ON THE RULER HAS RUN DOWN  ·  BUMP INTO IT', () => t.freed); }
     }
     if (player.invuln > 0) player.invuln -= dt;
   }
@@ -1180,9 +1203,12 @@ function update(dt) {
       // under him to walk along (REVIEW-DESK-2, finding 1).
       const stood = player.lastGroundY === null ? player : { x: player.lastGroundX, y: player.lastGroundY, w: player.w, h: player.h };
       const back = !onCushion(player) && !player.onRoller && !climbAt(player) ? climbAlong(stood) : null;
-      const J = btn('jump'), way = d => btn(d < 0 ? 'left' : 'right');
+      const J = btn('jump'), way = d => btn(d < 0 ? 'left' : 'right'), from = player.bestX;
+      // Done when he climbs, or is out of the cushion or off the pencil, or
+      // gets two tiles further on than he had.
+      const moved = () => !!player.climb || player.bestX > from + 2 * TILE;
       say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
-        : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`);
+        : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`, moved);
       player.stuck = 0;
     }
   }
@@ -1254,7 +1280,7 @@ function update(dt) {
   // it is still going. Walking into a shut box says so, once a run; the
   // lid lifts when the last guard stops.
   if (spawn.goal && player.down <= 0 && hit(player, spawn.goal) && guarded()) {
-    if (!trouble.toldGuard) { trouble.toldGuard = true; say('THE TOY BOX IS GUARDED'); }
+    if (!trouble.toldGuard) { trouble.toldGuard = true; say('THE TOY BOX IS GUARDED', () => !guarded()); }
   } else if (spawn.goal && player.down <= 0 && hit(player, spawn.goal)) {
     // levelClear, not rescue: rescue() is the rescue toy being wound, and it
     // already plays at the touch below. This line used to call it here too,
@@ -1552,6 +1578,12 @@ function update(dt) {
         // whatever sub-position the overlap test happened to catch.
         const s = impact(b, e, 1);
         Fx.spark(s.x, s.y, s.nx, s.ny);
+        // THE HIT FLASH (excitement round 2, REVIEW-L1-EXCITEMENT F1): a hit
+        // that does not kill was a spark and the highlights' 4 frames, and
+        // two of every three shots on a jack barely registered. A white
+        // burst at the strike, 3 frames, over the highlights. Not on a kill:
+        // kill() has its own.
+        if (e.hp > 0) Fx.hitFlash(s.x, s.y);
         // Three frames, graded: 2px, 1px, 1px. Six frames at a flat 2px
         // read as the toy having MOVED and then snapping back, which is two
         // events where there should be one. `ky` was a timer with a
@@ -1577,7 +1609,7 @@ function update(dt) {
   // ---- touching things ----
   if (player.down <= 0) {
     for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) unwind(25, cx(e));
-    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + KEY_WIND); Sfx.key(); keyTaken(); }
+    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + KEY_WIND); Sfx.key(); keyTaken(); Fx.sparkle(p.x + p.w / 2, p.y + p.h / 2); }
     // The gun arrives on the TOUCH, not at the end of the animation. The
     // winding, the spring-up and the salute take 76 ticks between them -
     // measured, by the check in test-rescue.js that was written to catch

@@ -231,16 +231,41 @@ const THINGS  = [                                // [col, row, char]
   // The key before the first pin, not just past it: with the pin moved to
   // col 60 (REVIEW-L1-R6, S4), a full jump over it missed the key at 62 on 2
   // of 6 tries (REVIEW-L1-R7). Here a run from the flag takes it.
+  // EXCITEMENT ROUND 2 (REVIEW-L1-EXCITEMENT §8.4 #2, Fahad's yes): four
+  // toys planned in the empty stretches and three kept (the landing's
+  // went: below), nothing he placed moved, the chair climb kept free of toys. The first: a soldier on the first duct's far
+  // lip, so the first jump is also a fight. A soldier, not the review's
+  // mouse: the mouse is met first, alone, at col 94 (the curve below).
+  // He starts at col 50, in front of the plain wall: from col 53 on the
+  // wall behind him is bright, and test-challenge reads the rusty
+  // soldier's wind-up against what stands behind every soldier's start.
+  // His patrol is the same lip either way.
+  [50, 14, 't'],
   [55, 14, 'C'], [58, 14, 'k'],
   [78, 14, 't'],
   [94, 14, 'r'],
   [105, 12, 'k'], [109, 10, 'R'],
+  // Round 2's second: a soldier on the upper shelf, firing down at the
+  // climb up to the run-down toy. His patrol (cols 106-110) ends 14 tiles
+  // short of the chair's leg, outside AIM_RANGE (the check below). He
+  // starts at its far end, col 110 (round 3, REVIEW-EX-R2 S4): at cols
+  // 106-109 the wall behind him is two-toned (luminance 0.057-0.250), and
+  // read spot by spot no frame of his wind-up reached 3 : 1 against both.
+  [110, 10, 't'],
   // On the desk top: a flag, so a collapse up there does not mean the
   // whole climb again (decision 13), and a spare key lying about.
   [136, -14, 'C'], [157, -18, 'k'],
   // THE LANDING. A running drop off the desk's far end comes down at col
   // 179-180 (measured 2026-12-11; test-desk.js prints it): the flag is just
   // past, where he runs on through it, and the pencils six columns on.
+  // Round 2's third: a mouse on the desk past the glass, cols 162-168,
+  // met coming down off the book pile. Not on the strip past the pins: the
+  // ruler's throw comes down there, and that stays plain surface.
+  [164, -14, 'r'],
+  // Round 2 tried a fourth here, a soldier at the landing penned by a book
+  // at col 175 (past it every spot can see the pencils). No bot killed it:
+  // a running drop lands past the pen. Moved past the pencils (cols 215-217)
+  // it was killed, but cost a band each time; so it went (round 2's log).
   [182, 14, 'C'],
   // THE PENCILS (Fahad, 2026-12-11): colour pencils lying loose on the floor,
   // apart from the desk. Try to jump them and you come down on one, and it
@@ -268,6 +293,7 @@ const THINGS  = [                                // [col, row, char]
 // not listed still fails, and so does a listing that no longer breaks
 // anything - a stale exemption is a hole waiting for the next edit.
 const HARD_BEATS = [                             // [rule, col, why]
+  ['pair-without-checkpoint', 38, 'excitement round 2: the duct soldier makes the first gap a fight; the spawn, 35 tiles back, is its checkpoint'],
   ['flag-in-range', 261, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 255-256 keeps it, and your line of fire, off flag 4'],
 ];
 
@@ -569,6 +595,22 @@ const LAND = PIN_END + 2;                         // the column the throw comes 
   }
 }
 
+// THE CLIMBS ARE NOT PLACES TO BE SHOT (REVIEW-L1-EXCITEMENT §8.5,
+// excitement round 2): no toy's patrol - a jack's spot - comes within
+// AIM_RANGE of a climbable or the cushion, measured column to column. On a
+// leg, a cable or wading the cushion the hero cannot fire back.
+{
+  const soft = [...CLIMBS.map(([c]) => c), ...CABLES.map(([c]) => c)];
+  for (const [, a, b] of CUSHIONS) for (let c = a; c <= b; c++) soft.push(c);
+  for (const [c, r, ch] of THINGS) {
+    if (!'trs'.includes(ch)) continue;
+    const [a, b] = ch === 's' ? [c, c] : patrolOf(c, r);
+    for (const x of soft) {
+      const d = x < a ? a - x : x > b ? x - b : 0;
+      if (d * TILE <= AIM_RANGE) { problems.push(`"${ch}" at col ${c} patrols to within ${d} tiles of the climb or cushion at col ${x} - inside AIM_RANGE (${AIM_RANGE} px)`); break; }
+    }
+  }
+}
 // The first tack after the first toy (stage C item 4): it used to take a
 // quarter of your wind in the first half second, before anything else.
 {

@@ -106,7 +106,12 @@ function runRoomTests() {
     reset();
     const spawns = enemies.map((e, i) => ({ i, kind: e.kind, x: e.x, y: e.y }));
     for (const sp of spawns) {
-      const m = worst(sp.i, sp.x, sp.y);
+      // A toy up on the furniture (excitement round 2's desk mouse) is seen
+      // from the cameras the hero is seen from up there; on the floor, the
+      // floor's camera. At camera 0 the desk is off the frame, and a toy
+      // there measured 0 of 0 pixels.
+      const feet = sp.y + enemies[sp.i].h;
+      const m = worst(sp.i, sp.x, sp.y, feet < 0 ? [feet - 300, feet - 120] : [0]);
       rows.push({ who: NAMES[sp.kind], at: Math.round(sp.x / TILE), share: m.share, drawn: m.drawn });
     }
     // The hero, standing on the floor at the middle of every section of the
@@ -136,7 +141,7 @@ function runRoomTests() {
   const faint = rows.filter(r => r.share < 0.7);
   const low = rows.reduce((a, r) => (r.share < a.share ? r : a));
   rec('readable', 'every toy and the hero parts from what is behind it, everywhere it stands - the desk and chair included',
-      rows.length > 10 && rows.filter(r => r.up).length >= 15 && faint.length === 0,
+      rows.length > 10 && rows.filter(r => r.up).length >= 15 && faint.length === 0 && rows.every(r => r.drawn > 0),
       `${rows.length} places; worst ${low.who} at col ${low.at}, ${(low.share * 100).toFixed(0)}% of ${low.drawn} pixels — ` +
       rows.map(r => `${r.who}@${r.at} ${(r.share * 100).toFixed(0)}%`).join(', ') +
       (faint.length ? ` — FAINT: ${faint.map(r => `${r.who}@${r.at}`).join(', ')}` : ''));
