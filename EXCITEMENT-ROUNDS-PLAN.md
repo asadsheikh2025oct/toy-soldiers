@@ -215,3 +215,30 @@ off, the level must measure as the round before it added that switch.
   `test-teach.js`, broken three ways.
 - **The baseline** is in `EXCITEMENT-REPORT.md`, with where it differs
   from the review's figures.
+
+### Round 1: the music (2026-12-15)
+
+- **Two 8-bar sketches,** A (E minor, a dotted hook) and B (D dorian,
+  staccato tin). They replace the lullaby, and the pause screen picks
+  between them: `addSwitch('music', 'Music', 'KeyM')`, on is A. Both are
+  written out in `audio.js`. Both meet §8.6's measurable bars for an 8-bar
+  sketch, measured in `test-audio.js` (44 checks to 57):
+  - tempo;
+  - lead notes a second;
+  - percussion onsets a second in L0 and L1;
+  - a kick on every bar's first beat, heard on a phone;
+  - the shot on top;
+  - RMS against the old track;
+  - no 5-note interval run shared with the old tune or the jingle.
+- **Two layers** gated on bar lines from "a live toy within `AIM_RANGE`",
+  held at least two bars. The L1 share in a careful-bot run (40–70%) is
+  for the full track, measured once the track is chosen.
+- **The footstep check gates the mix** more than the +3 dB allowance, so
+  the music sits at the old track's RMS.
+- **Decision logged:** the duck check now compares the same window with
+  and without a kill, not before against after. With drums in the track
+  the old comparison measured the beat, not the duck.
+- **Next:** Fahad picks A or B in his session. The full 32-bar track
+  (with the intro, A′, the relative-major B section, the turnaround, and
+  L2 at the toy box) and the ≥ 45 s loop are written from his pick.
+

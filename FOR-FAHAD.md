@@ -42,16 +42,30 @@ game's page, so the first "NEW BEST" you see is real.
 
 ### 2. Listening (4 minutes; the laptop is fine, a phone speaker is better)
 
-- **The splash jingle**, then **the bedroom music**:
-  - pleasant on the tenth hearing of its 19-second loop?
-  - under the effects, not on top of them?
-- **Is the tune a known one?** Hum its first four bars once:
-  E C F E A | B D C, then F D G F B | C E D.
-  - The opening was rewritten because the first version began like
-    "Michael, Row the Boat Ashore".
-  - The last reviewer heard only the first two notes of the Westminster
-    chimes in it.
-  - Doubt is your call.
+- **The splash jingle**, then **the new music: pick A or B** (excitement
+  round 1). The lullaby is gone. In its place are two 8-bar sketches of a
+  fast track, at 152 bpm, built from a kick, a snare, hats, a struck tin,
+  a square bass, the old music box running as a quick arpeggio, and a new
+  "tin whistle" lead. Pause (P), press **M** (or tap "Music: A") to switch
+  between them, then go on. Each loops every 12.6 s for now. The whole
+  32-bar track comes after you pick.
+  - **A, E minor:** a dotted hook that pushes against the beat.
+  - **B, D dorian:** staccato, repeated notes, more of a march.
+  - **The lead comes in when a toy is near you** and drops out two bars
+    after the last one. Do you notice the lift, without it sounding like a
+    switch?
+  - Does a foot start tapping in the first two bars? Is it still the same
+    bedroom, the music box and the tin, only wound tight?
+  - Are the shot and the kill still on top?
+- **Is either tune a known one?** Hum the first four bars of each once:
+  - **A:** B E A, B G E | A B D B A F♯ E F♯ A | E G C, D E G | F♯ E D A B A F♯ D.
+  - **B:** A A D C A F G | B G D G B A G | A A F E C D A | C G E G C B A.
+  - The reviewer heard Bella Ciao in B's bar 3 and Greensleeves in its
+    bars 7–8, and six notes of Korobeiniki (the Tetris theme) in A's bar
+    7. You said rewrite them, and they were (2026-12-15). A check now
+    fails if either sketch shares six notes' intervals with any of those
+    three, and still five with the old tune or the jingle. It catches only
+    those; doubt is still your call.
 - **The music stops at the level clear,** so the sting is the full stop,
   and comes back with the next run. Right, or should it play on under the
   stats?
@@ -135,6 +149,13 @@ Decisions the rounds left to you, with what was measured.
 13. **"spread" in the HUD.** After the rescue the HUD reads "rescued 1/1
     spread", and the three pellets are the only explanation. Should it say
     "spread shot"?
+
+## Answered (2026-12-15, after the round 1 review)
+
+- **Sketch B's Bella Ciao and Greensleeves phrases, and sketch A's
+  Korobeiniki one** (REVIEW-EX-R1, B-1 and B-2): **"rewrite them"**. Done
+  in round 2: B's bar 3 and bar 7 and A's bar 7 are new; the hum lines
+  above are the current ones. You still pick A or B by ear.
 
 ## Answered (2026-12-14, after REVIEW-L1-EXCITEMENT §8)
 

@@ -902,6 +902,10 @@ function update(dt) {
   stats.time += dt;
   if (grace > 0) grace -= dt;
   let firing = false;
+  // The music's lift (audio.js, the layers): a live toy within AIM_RANGE
+  // of him this frame. Read by the music on its next bar line; it draws no
+  // random numbers and changes nothing in play.
+  if (Music.playing) for (const e of enemies) if (e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE) { Music.near(); break; }
 
   // ---- player ----
   if (player.down > 0) {
@@ -3951,12 +3955,14 @@ const switches = [];
 const optionsBox = document.getElementById('options');
 function paintSwitch(sw) {
   if (!sw.btn) return;
-  sw.btn.textContent = `${sw.label}: ${settings[sw.id] ? 'on' : 'off'}${input.touch ? '' : `  (${sw.code.replace(/^Key|^Digit/, '')})`}`;
+  sw.btn.textContent = `${sw.label}: ${sw.words[settings[sw.id] ? 0 : 1]}${input.touch ? '' : `  (${sw.code.replace(/^Key|^Digit/, '')})`}`;
   sw.btn.setAttribute('aria-pressed', String(settings[sw.id]));
 }
-function addSwitch(id, label, code) {
+// `o.words` names its two states (on first; 'on' and 'off' unless given),
+// and `o.change` is called with the new value when it is switched.
+function addSwitch(id, label, code, o = {}) {
   if (switches.some(s => s.id === id || s.code === code) || code === 'KeyH') throw new Error(`switch ${id} or key ${code} taken`);
-  const sw = { id, label, code, btn: null };
+  const sw = { id, label, code, btn: null, words: o.words || ['on', 'off'], change: o.change || null };
   settings[id] = store.get('ts-sw-' + id) !== '0';
   if (optionsBox) {
     sw.btn = document.createElement('button');
@@ -3967,7 +3973,12 @@ function addSwitch(id, label, code) {
   switches.push(sw); paintSwitch(sw);
   return sw;
 }
-function toggleSwitch(sw) { settings[sw.id] = !settings[sw.id]; store.set('ts-sw-' + sw.id, settings[sw.id] ? '1' : '0'); paintSwitch(sw); }
+function toggleSwitch(sw) { settings[sw.id] = !settings[sw.id]; store.set('ts-sw-' + sw.id, settings[sw.id] ? '1' : '0'); paintSwitch(sw); if (sw.change) sw.change(settings[sw.id]); }
+// THE MUSIC, A OR B (excitement round 1): two 8-bar sketches of the fast
+// track for Fahad to choose between (audio.js, the music). On is A. Switched
+// while paused, so the next bar he hears after going on is the other one.
+addSwitch('music', 'Music', 'KeyM', { words: ['A', 'B'], change: v => { Music.sketch = v ? 'A' : 'B'; } });
+Music.sketch = settings.music ? 'A' : 'B';
 // For a test to take back a switch it added: the button and the entry go;
 // what the device kept is the caller's to clear.
 function dropSwitch(id) {

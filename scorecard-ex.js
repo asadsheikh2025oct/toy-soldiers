@@ -60,6 +60,14 @@ window.EX = (() => {
     const col = Math.floor(cx(player) / TILE);
     if (keys.fire) m.fireFrames++;
     if (enemies.some(e => e.alive && onScreen(e))) m.toyFrames++;
+    // The music's layer (§8.6: L1 on 40-70% of a careful run; ex-r1's review
+    // N2). game.js tells the music a toy is in reach with this same test,
+    // and the music reads it on each bar line; walked through the music's
+    // own Music.nextLayer at the end of the run. Game time, not the audio
+    // clock, so it holds with no sound.
+    const barSecs = Music.STEP * Music.BAR;
+    if (enemies.some(e => e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE)) m.barNear = true;
+    while (t >= (m.bars.length + 1) * barSecs) { m.bars.push(m.barNear); m.barNear = false; }
     // Kills, when and where, and whether in the air.
     if (stats.kills > m.kills) {
       for (let k = m.kills; k < stats.kills; k++) {
@@ -116,7 +124,7 @@ window.EX = (() => {
     const m = { frames: 0, fireFrames: 0, toyFrames: 0, powerFrames: 0, kills: 0, killT: [], killCol: [], airKills: 0,
       wind: 100, lowWind: 100, dips: 0, recoveries: 0, deaths: 0, deathCols: [], downAt: null, toControl: [],
       hurtSecs: new Set(), chains3: null, decT: [], seen: new Set(), hazards: null,
-      shots: new Map(), bulletHits: 0, nearMisses: 0, wiped: 0 };
+      shots: new Map(), bulletHits: 0, nearMisses: 0, wiped: 0, bars: [], barNear: false };
     f.hook = t => { if (!m.hazards) m.hazards = hazardsOnMap(); watch(t, m); };
     try {
       const r = run(kind, seed, kind === 'careful' || kind === 'person' ? 180 : 120);
@@ -130,6 +138,12 @@ window.EX = (() => {
       let worst10 = Infinity;
       for (let a = 0; a + 10 <= r.secs; a += 0.5) worst10 = Math.min(worst10, m.decT.filter(t => t >= a && t < a + 10).length);
       const sc = runScore();
+      let lay = { layer: 0, held: 2, quiet: 2 }, l1 = 0, changes = 0, sinceChange = Infinity, closest = Infinity;
+      for (const near of m.bars) {
+        const was = lay.layer; lay = Music.nextLayer(lay, near); sinceChange++;
+        if (lay.layer !== was) { changes++; closest = Math.min(closest, sinceChange); sinceChange = 0; }
+        if (lay.layer === 1) l1++;
+      }
       return {
         kind, seed, cleared: r.cleared, secs: r.secs, deaths: r.deaths, kills: r.kills, toys: enemies.length,
         firedAt: r.firedAt, score: sc.score, rank: sc.rank,
@@ -142,6 +156,7 @@ window.EX = (() => {
         nearMisses: m.nearMisses, bulletHits: m.bulletHits, wiped: m.wiped,
         lowWind: m.lowWind, dips: m.dips, recoveries: m.recoveries,
         hurtSections: m.hurtSecs.size, hurtWhere: [...m.hurtSecs].sort((a, b) => a - b).map(i => SECTIONS[i][1]),
+        l1Share: m.bars.length ? l1 / m.bars.length : 0, layerChanges: changes, layerClosest: closest,
         deathCols: m.deathCols, toControl: m.toControl, airKills: m.airKills, chains3: m.chains3,
       };
     } finally { f.hook = null; }
@@ -208,6 +223,7 @@ window.EX = (() => {
       'kills in the air, careful': rng(C.map(r => r.airKills), 0),
       'sprayer: seeds with a collapse': S.filter(r => r.deaths > 0).length + '/6',
       'walker clears': Wk.filter(r => r.cleared).length + '/6',
+      'music L1 share, careful (§8.6: 40-70%); closest changes (bars)': pct(C.map(r => r.l1Share)) + '; ' + Math.min(...C.map(r => r.layerClosest)),
       'collapse to control (s), person': P.flatMap(r => r.toControl).length ? rng(P.flatMap(r => r.toControl), 2) : '—',
     };
   }
