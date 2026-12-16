@@ -174,11 +174,20 @@ function runDeskTests() {
         }
         if (player.onGround && player.y + player.h >= GROUND_ROW * TILE - 1) landed = true;
       }
+      const at = (player.x + player.w) / TILE;
       clear();
-      // ...and comes down short of the pencils, not on them.
-      const at = (player.x + player.w) / TILE, pen = Math.min(...rollers.map(r => r.x0)) / TILE;
-      rec('camera', 'a drop off the desk shows the floor for the last fifth of a second before he lands, short of the pencils', landed && shown >= 12 && at < pen,
-          `dropped off the desk's end at col ${end}: landed ${landed}, his front edge at col ${at.toFixed(1)} (the first pencil at ${pen.toFixed(1)}); ` +
+      // ...and comes down on the landing: past the desk, short of the flag
+      // there, and clear of every toy. Before layout C (excitement round 5)
+      // this read "short of the pencils", which then lay past the landing;
+      // since then the landing holds no toy, and its flag sits where the drop
+      // comes down. "Clear": no toy stands or patrols on the floor between
+      // the desk's far end and that flag, read from the toys' own bounds.
+      const flag = spawn.checks.filter(k => Math.abs(k.standY - GROUND_ROW * TILE) < 1 && k.flagX > end * TILE).sort((a, b) => a.flagX - b.flagX)[0];
+      const flagCol = flag ? flag.flagX / TILE : null;
+      const span = e => [e.min !== undefined ? e.min : e.x, (e.max !== undefined ? e.max : e.x) + e.w];
+      const onLanding = flag ? enemies.filter(e => { const [a, b] = span(e); return b > (end + 1) * TILE && a < flag.flagX && e.y + e.h > GROUND_ROW * TILE - TILE; }) : [];
+      rec('camera', 'a drop off the desk shows the floor for the last fifth of a second before he lands, on the landing: clear of every toy, short of its flag', landed && shown >= 12 && !!flag && at > end + 1 && at < flagCol && onLanding.length === 0,
+          `dropped off the desk's end at col ${end}: landed ${landed}, his front edge at col ${at.toFixed(1)} (the landing's flag at ${flagCol}; toys on the landing: ${onLanding.map(e => e.kind + '@' + Math.floor(e.x / TILE)).join(' ') || 'none'}); ` +
           `the floor on screen for the last ${shown} of ${airborne} falling frames`);
     }
     // -------------------------------------------------- flags know their row --

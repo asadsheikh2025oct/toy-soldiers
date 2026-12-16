@@ -70,7 +70,7 @@ const TACK_CLEARANCE = 6;
 // Headroom a jump needs: the body, plus the height of the jump itself.
 const HEADROOM = MAX_CLIMB + 2;
 
-const COLS = 305, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
+const COLS = 320, ROWS = 18, GROUND = 15;       // rows GROUND..17 are solid floor
 const UP = 28;                                   // rows -1..-UP, above the screen's top
 
 // THE CURVE (challenge stage C). The level is read left to right as
@@ -87,47 +87,54 @@ const SECTIONS = [                               // [fromCol, name]
   [65,  'a soldier across a gap'],
   [86,  'the mouse'],
   [102, 'the shelves, and the toy that needs winding'],
+  // The loose pencils are on the floor, a section of their own (Fahad,
+  // 2026-12-11, after watching it). Since layout C (excitement round 5) they,
+  // the first jack and the shelf pair come before the chair, not after the
+  // desk, and the desk with everything on it is 56 columns further on.
+  [116, 'the floor: loose pencils that rock you to and fro'],
+  [138, 'the jack'],
+  [150, 'a jack over the mouse\'s runway'],
   // The desk is three sections, one new idea each (Fahad, 2026-12-11: "the
   // desk needs more depth"): the climb, a ruler springboard over thumb pins,
-  // and a pile of books to climb. The loose pencils are on the floor below,
-  // a section of their own (Fahad, 2026-12-11, after watching it).
-  [120, 'the desk: climbing up, and nothing hostile up there'],
-  [127, 'the chair: a soft cushion to wade, a swinging cable up'],
-  [136, 'the desk: a ruler wedged in books, springing you over thumb pins'],
-  [152, 'the desk: a pile of books to climb, the glass, and the drop'],
-  [185, 'the floor: loose pencils that rock you to and fro'],
-  [200, 'the jack'],
-  [220, 'a jack over the mouse\'s runway'],
-  [239, 'two soldiers'],
-  [261, 'a gap the jack fires across'],
-  [274, 'the toy box, guarded by a jack under a bookcase'],
+  // and a pile of books to climb.
+  [176, 'the desk: climbing up, and nothing hostile up there'],
+  [183, 'the chair: a soft cushion to wade, a swinging cable up'],
+  [192, 'the desk: a ruler wedged in books, springing you over thumb pins'],
+  [208, 'the desk: a pile of books to climb, the glass, and the drop'],
+  [254, 'two soldiers'],
+  [276, 'a gap the jack fires across'],
+  [289, 'the toy box, guarded by a jack under a bookcase'],
 ];
 
-const PITS    = [[47, 48], [70, 72], [265, 267]];
+const PITS    = [[47, 48], [70, 72], [280, 282]];
 // Shelves step upward: each must sit within MAX_CLIMB tiles of a surface below
 // it, FOR EVERY COLUMN - an upper shelf may not reach out past the one holding
 // it up, or its far end is stranded. (A shelf a climbable reaches is exempt:
 // the chair's seat is reached by its leg, not by a jump.)
 const SHELVES = [                                // [row, fromCol, toCol]
   [13, 104, 110], [11, 106, 110],
-  [13, 225, 231],
+  [13, 155, 161],
 ];
 const BLOCKS  = [                                // [row, fromCol, toCol] solid stacks
   [14, 22, 23],                                  // the first soldier's beat starts here
   [14, 36, 37],                                  // ...and ends here
   [14, 84, 85],                                  // the far soldier's back wall, the mouse's front one
   [14, 100, 101],                                // the mouse's back wall
-  [14, 221, 222],                                // the runway mouse's back wall, so it stays under the jack
-  [14, 237, 238], [13, 238, 238],                // the squad's walls
-  [14, 251, 252],                                // the squad's right wall...
-  [14, 255, 256],                                // ...and the lip mouse's left: flag 4 sits between
-  [14, 273, 273],                                // the guards' arena starts here
+  [14, 151, 152],                                // the runway mouse's back wall, so it stays under the jack
+  // The runway mouse's right wall (layout C): it stops the mouse 14 tiles
+  // short of the chair's leg at col 180, outside AIM_RANGE (the climb check
+  // below). Before layout C the squad's wall did this job.
+  [14, 167, 168],
+  [14, 252, 253], [13, 253, 253],                // the squad's walls
+  [14, 266, 267],                                // the squad's right wall...
+  [14, 270, 271],                                // ...and the lip mouse's left: flag 4 sits between
+  [14, 288, 288],                                // the guards' arena starts here
 ];
 // THE BOOKCASE: a slab of books on legs, its underside two tiles above the
 // floor. He can walk under it and cannot jump in it, so the jack inside
 // cannot be hopped: it has to be waited out and shot. Drawn as book spines
 // (review 2 found it read as a ledge of floor you should jump onto).
-const BOOKS   = [[11, 279, 286], [12, 279, 286]];        // [row, fromCol, toCol]
+const BOOKS   = [[11, 294, 301], [12, 294, 301]];        // [row, fromCol, toCol]
 // BOOK PILES, a book a row (Fahad, 2026-12-11: "they look like stairs, perhaps
 // piling them a little haphazardly"): each [row, fromCol, toCol] is one book
 // lying flat, solid like a block, drawn as a book. The steps are uneven - two
@@ -137,7 +144,7 @@ const BOOKS   = [[11, 279, 286], [12, 279, 286]];        // [row, fromCol, toCol
 const PILES = [
   // on the floor, the way up to the chair: a fat atlas, two books on it, and
   // two more on the end of those
-  [14, 121, 124], [13, 121, 124], [12, 123, 124], [11, 123, 124],
+  [14, 177, 180], [13, 177, 180], [12, 179, 180], [11, 179, 180],
   // on the desk, the pile to climb, with a key on top. Not a staircase
   // (REVIEW-DESK-1, finding 5: four one-tile risers, every book starting
   // further right than the one under it, still climbed a hop a step): the
@@ -148,36 +155,36 @@ const PILES = [
   // stairs): the top book sticks out left past the one under it, over its
   // own 20 px slot, so the pile climbs 40 then 40, each to a lip.
   // Past the key it is level with the glass (REVIEW-DESK-3, finding 2: a
-  // ledge going down to col 159 and 40 px back up the glass was a pointless
+  // ledge going down to col 215 and 40 px back up the glass was a pointless
   // held jump on the only way on).
-  [-14, 153, 158], [-15, 152, 159], [-16, 155, 159], [-17, 154, 159],
+  [-14, 209, 214], [-15, 208, 215], [-16, 211, 215], [-17, 210, 215],
 ];
 const WALLS   = [                                // [fromRow, toRow, fromCol, toCol]
   // A back wall past the exit. Without it the world clamp strands a player
   // who hops over the toy box in a corner they cannot walk back out of.
-  [8, 14, 303, 304],
+  [8, 14, 318, 319],
 ];
 // THE DESK (stage R3a; drawn in R3b, painted grey-green): [fromRow, toRow, fromCol, toCol].
 const DESK = [
   // The desk top, 75 cm up. The ruler is set into it, flush, from the cable's
   // top to the pins: a ruler you had to hop up onto was jumped straight past
   // (seen 2026-12-11), and so was a short one with desk before it
-  // (independent review, 2026-12-11). It ends at 168 since the spill went.
-  [-13, -13, 136, 136], [-13, -13, 144, 168],
+  // (independent review, 2026-12-11). It ends at 224 since the spill went.
+  [-13, -13, 192, 192], [-13, -13, 200, 224],
   // The drawer pedestal, floor to desk top: the floor does not go on under the
   // desk, so the way up is the way on (review 1 of the room plan, finding 6),
   // and the stuck reminder fires at the foot of the climb.
-  [-12, 14, 137, 140],
+  [-12, 14, 193, 196],
   // The leg at its far end (stage R3b). Drawn, it has to be solid (rule 7):
   // the floor under the desk between it and the pedestal is closed off.
-  [-12, 14, 168, 168],
+  [-12, 14, 224, 224],
   // The pedestal's side, where the chair is pushed in under the desk, from
   // the rung up to the seat (REVIEW-DESK-2, finding 2; Fahad, 2026-12-14).
   // This was the chair's front leg, drawn just like the back leg he climbs,
   // and solid but not climbable - which broke rule 7 at the rung's far end,
   // the one place he was told "press jump on the leg". A flat desk panel
   // does not invite a climb. Below the rung the front leg stays chair.
-  [-1, 4, 136, 136],
+  [-1, 4, 192, 192],
 ];
 // THE CHAIR (Fahad, 2026-12-11: "more depth to the chair"; drawn in R3b).
 // Its frame, solid: under the rung it is a boxed base, floor to rung - the
@@ -185,42 +192,42 @@ const DESK = [
 // the chair is pushed in under the desk: what he meets there is the desk's
 // pedestal (DESK), not a leg.
 const CHAIR = [                                  // [fromRow, toRow, fromCol, toCol]
-  [6, 14, 125, 136],
+  [6, 14, 181, 192],
 ];
 // ...its seat, 46 cm up - wood at each end, the cushion between (CUSHIONS) -
 // and the rung a third of the way up: the back leg is two climbs with the
 // rung to stand on between them. Stood on like shelves.
-const CHAIR_RAILS = [[-2, 125, 126], [-2, 134, 136], [5, 124, 136]];   // [row, fromCol, toCol]
+const CHAIR_RAILS = [[-2, 181, 182], [-2, 190, 192], [5, 180, 192]];   // [row, fromCol, toCol]
 // The glass of water, upright: 4 tiles, 12 cm, a wall you pass by the book
 // pile beside it - a real glass is taller than any jump (decision 7).
-const GLASS = [[-17, -14, 160, 161]];            // [fromRow, toRow, fromCol, toCol]
+const GLASS = [[-17, -14, 216, 217]];            // [fromRow, toRow, fromCol, toCol]
 // CLIMBABLES (decision 6): a fresh press of jump grabs one, holding climbs.
 // The chair leg from the books up to the seat (260 px), and the lamp's cable
 // from the seat up over the desk's front edge (220 px): no climb over 2 s.
 const CLIMBS  = [                                // [col, fromRow, toRow]
-  [124, 6, 10],                                  // the back leg, books to rung (100 px)
-  [124, -2, 4],                                  // ...and rung to seat (140 px)
+  [180, 6, 10],                                  // the back leg, books to rung (100 px)
+  [180, -2, 4],                                  // ...and rung to seat (140 px)
 ];
 // The lamp's cable, from the seat's front up over the desk's edge (220 px):
 // climbed like the leg, and it swings while you are on it.
-const CABLES  = [[135, -13, -3]];                // [col, fromRow, toRow]
+const CABLES  = [[191, -13, -3]];                // [col, fromRow, toRow]
 // The cushion on the seat: you sink in it (Fahad, 2026-12-11).
-const CUSHIONS = [[-2, 127, 133]];               // [row, fromCol, toCol]
+const CUSHIONS = [[-2, 183, 189]];               // [row, fromCol, toCol]
 // The first tack comes AFTER the first soldier (stage C item 4): it used to
 // cost a quarter of your wind in the first half second.
 // The first moved from col 58 to 60 (REVIEW-L1-R6, S4): back at flag 1
 // you stood 40 px - a fifth of a second at a run - in front of it, and a
 // respawn is when you hold right and look ahead, not down.
-const TACKS   = [60, 114, 245];                  // on the floor
+const TACKS   = [60, 114, 260];                  // on the floor
 // Thumb pins on the desk top, five tiles of them: too many to jump, so the
 // ruler springs you over (Fahad, 2026-12-11).
-const DESK_PINS = [144, 145, 146, 147, 148].map(c => [c, -14]);
+const DESK_PINS = [200, 201, 202, 203, 204].map(c => [c, -14]);
 // THE RULER, its free end sticking out from under a book at the back of the
 // desk, lying flush with the desk top: walk onto it going right and it throws
 // you high, to just past the pins (game.js, rulerLanding). It runs from the
 // cable's top right up to the pins - seven tiles, longer than a running jump -
 // so there is no desk to jump from that clears it and lands on them.
-const SPRINGS = [137, 138, 139, 140, 141, 142, 143].map(c => [c, -13]);   // [col, row]
+const SPRINGS = [193, 194, 195, 196, 197, 198, 199].map(c => [c, -13]);   // [col, row]
 // FLAGS OUT OF REACH OF THE PAIR THEY GUARD (review 2, finding 3): a flag
 // inside the gun's reach of the next pair meant every respawn began with a
 // free shot at it, and the pair never had to be approached. Each now sits
@@ -246,45 +253,57 @@ const THINGS  = [                                // [col, row, char]
   [94, 14, 'r'],
   [105, 12, 'k'], [109, 10, 'R'],
   // Round 2's second: a soldier on the upper shelf, firing down at the
-  // climb up to the run-down toy. His patrol (cols 106-110) ends 14 tiles
-  // short of the chair's leg, outside AIM_RANGE (the check below). He
+  // climb up to the run-down toy. His patrol (cols 106-110) ended 14 tiles
+  // short of the chair's leg, outside AIM_RANGE (the check below); since
+  // layout C the leg is at col 180, 70 tiles on. He
   // starts at its far end, col 110 (round 3, REVIEW-EX-R2 S4): at cols
   // 106-109 the wall behind him is two-toned (luminance 0.057-0.250), and
   // read spot by spot no frame of his wind-up reached 3 : 1 against both.
   [110, 10, 't'],
-  // On the desk top: a flag, so a collapse up there does not mean the
-  // whole climb again (decision 13), and a spare key lying about.
-  [136, -14, 'C'], [157, -18, 'k'],
-  // THE LANDING. A running drop off the desk's far end comes down at col
-  // 179-180 (measured 2026-12-11; test-desk.js prints it): the flag is just
-  // past, where he runs on through it, and the pencils six columns on.
-  // Round 2's third: a mouse on the desk past the glass, cols 162-168,
-  // met coming down off the book pile. Not on the strip past the pins: the
-  // ruler's throw comes down there, and that stays plain surface.
-  [164, -14, 'r'],
-  // Round 2 tried a fourth here, a soldier at the landing penned by a book
-  // at col 175 (past it every spot can see the pencils). No bot killed it:
-  // a running drop lands past the pen. Moved past the pencils (cols 215-217)
-  // it was killed, but cost a band each time; so it went (round 2's log).
-  [182, 14, 'C'],
+  // LAYOUT C's fifth flag (excitement round 5; LAYOUT-REWORK-PLAN.md §2):
+  // past the shelves, before the pencils. Columns 118-121 make sensible
+  // respawns; most others from 105 to 139 put you under the shelf, between
+  // rocking pencils or in the first jack's reach.
+  [118, 14, 'C'],
   // THE PENCILS (Fahad, 2026-12-11): colour pencils lying loose on the floor,
   // apart from the desk. Try to jump them and you come down on one, and it
   // rocks you to and fro until you jump off it. Three columns apart, so each
   // has room to rock without touching the next; four of them, so the group is
-  // longer than any jump.
-  [188, 14, 'o'], [191, 14, 'o'], [194, 14, 'o'], [197, 14, 'o'],
-  [211, 14, 's'],
-  [228, 12, 's'], [233, 14, 'r'],
-  [242, 14, 't'], [248, 14, 't'],
+  // longer than any jump. Since layout C they lie before the chair, not past
+  // the desk's landing.
+  [124, 14, 'o'], [127, 14, 'o'], [130, 14, 'o'], [133, 14, 'o'],
+  [147, 14, 's'],
+  [158, 12, 's'], [163, 14, 'r'],
+  // On the desk top: a flag, so a collapse up there does not mean the
+  // whole climb again (decision 13), and a spare key lying about.
+  [192, -14, 'C'], [213, -18, 'k'],
+  // Round 2's third: a mouse on the desk past the glass, cols 218-224,
+  // met coming down off the book pile. Not on the strip past the pins: the
+  // ruler's throw comes down there, and that stays plain surface.
+  [220, -14, 'r'],
+  // THE LANDING. A running drop off the desk's far end comes down at col
+  // 235-236 (measured in excitement round 5; test-desk.js prints it): the
+  // flag is just past, where he runs on through it. It may sit anywhere in
+  // 236-240: the squad's first patrol tile is 254, and a flag stands at least
+  // 14 tiles short of it. So since layout C the landing holds no toy.
+  // Round 2 tried a fourth toy at the landing (on the map before layout C),
+  // a soldier penned by a book short of the pencils. No bot killed it: a
+  // running drop lands past the pen. Moved past the pencils it was killed,
+  // but cost a band each time; so it went (round 2's log).
+  [238, 14, 'C'],
+  [257, 14, 't'], [263, 14, 't'],
   // The key ON the block, where the jump over it goes, and BEFORE flag 4,
   // so the flag records your wind with the key in it. On the floor behind a
   // block no bot ever took it (review 2, finding 1), and the flag recorded
   // whatever you arrived with; just past the flag, it was gone for every
   // respawn after the first, and a person-like bot looped there four times.
-  [251, 13, 'k'], [253, 14, 'C'],
-  [262, 14, 'r'],                                // a mouse on the near lip: waiting for the jack costs
-  [271, 14, 's'],                                // not 272: its box is wider than a tile, and the arena wall is at 273
-  [283, 14, 's'], [290, 14, 't'], [295, 14, 'r'], [300, 14, 'G'],
+  [266, 13, 'k'], [268, 14, 'C'],
+  [277, 14, 'r'],                                // a mouse on the near lip: waiting for the jack costs
+  // The jack across the last gap, 4 columns past its far lip (the rule "a
+  // gap the jack fires across" below). Not 287: its box is wider than a
+  // tile, and the arena wall is at 288.
+  [286, 14, 's'],
+  [298, 14, 's'], [305, 14, 't'], [310, 14, 'r'], [315, 14, 'G'],
 ];
 
 // HARD BEATS (stage C item 2). The rules below are right for the floor of
@@ -294,7 +313,7 @@ const THINGS  = [                                // [col, row, char]
 // anything - a stale exemption is a hole waiting for the next edit.
 const HARD_BEATS = [                             // [rule, col, why]
   ['pair-without-checkpoint', 38, 'excitement round 2: the duct soldier makes the first gap a fight; the spawn, 35 tiles back, is its checkpoint'],
-  ['flag-in-range', 261, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 255-256 keeps it, and your line of fire, off flag 4'],
+  ['flag-in-range', 276, 'the lip mouse is meant to reach you while you wait for the jack; the block at cols 270-271 keeps it, and your line of fire, off flag 4'],
 ];
 
 // Indexed by row + UP: map[0] is row -UP, map[UP + 15] the floor.
@@ -423,17 +442,22 @@ for (const [a, b] of PITS) {
 const checkCols = THINGS.filter(t => t[2] === 'C').map(t => t[0]).sort((x, y) => x - y);
 // Up to FOUR since the desk (decision 13): the fourth is on the desk top, so a
 // collapse up there does not send you back to climb the whole desk again.
-if (checkCols.length < 2 || checkCols.length > 4) problems.push(`${checkCols.length} checkpoints; two to four are allowed`);
+// Up to five since layout C (LAYOUT-REWORK-PLAN.md §2): without the landing
+// flag the squad is 62 tiles past the desk's, beyond PAIR_REACH.
+if (checkCols.length < 2 || checkCols.length > 5) problems.push(`${checkCols.length} checkpoints; two to five are allowed`);
 // 35, not 25: with the flags moved out of aim range of the pairs (review 2),
 // "two soldiers" sits 33 tiles past flag 2 - under four seconds of running.
 // 50, not 35, since the desk: the landing flag sits where a drop off the desk
 // comes down, and "two soldiers" is 46 tiles on - about five seconds' run.
-// 60, not 50, since the pencils (2026-12-11): the landing flag sits before
-// them, where a drop off the desk comes down, and "two soldiers" is 57 on.
+// 60, not 50, since the pencils (2026-12-11): the landing flag sat before
+// them, where a drop off the desk comes down, and "two soldiers" was 57 on.
+// Since layout C the pencils come before the chair; "two soldiers" (254) is
+// 16 past the landing flag (238), and 62 past the desk's (192).
 const PAIR_REACH = 60;
 // 90, not 70, since the desk: flag 1 must stay out of the gun's reach of the
-// soldier across the gap, and the next is on the desk top, past the climb -
-// 90 tiles, the climb itself most of them.
+// soldier across the gap, and the next was on the desk top, past the climb -
+// 90 tiles, the climb itself most of them. Since layout C the flag at 118
+// splits that stretch: 63 and 74 tiles.
 const CHECK_SPACING = 90;
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
@@ -610,6 +634,18 @@ const LAND = PIN_END + 2;                         // the column the throw comes 
       if (d * TILE <= AIM_RANGE) { problems.push(`"${ch}" at col ${c} patrols to within ${d} tiles of the climb or cushion at col ${x} - inside AIM_RANGE (${AIM_RANGE} px)`); break; }
     }
   }
+}
+// A GAP THE JACK FIRES ACROSS (excitement round 5, layout C): the last
+// section is named for it, so the map holds it to it. For the last gap, a
+// jack must stand 1 to 6 columns past its far lip - the gap's last hole
+// column - so its shots cross the gap at the lip and waiting for it there
+// costs (the lip mouse). Keyed to the gap, not to any jack: moving either
+// one alone breaks it. At layout C's build the jack stands 4 past (282 to
+// 286), as it stood before (267 to 271).
+{
+  const [, far] = PITS.slice().sort((x, y) => x[0] - y[0])[PITS.length - 1];
+  const jacks = THINGS.filter(t => t[2] === 's' && t[0] - far >= 1 && t[0] - far <= 6);
+  if (!jacks.length) problems.push(`no jack stands 1-6 columns past the last gap's far lip (col ${far}): "a gap the jack fires across" has none`);
 }
 // The first tack after the first toy (stage C item 4): it used to take a
 // quarter of your wind in the first half second, before anything else.

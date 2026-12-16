@@ -962,6 +962,31 @@ soldier 38, rusty 21, rescue 13, jack 23, audio 55. `node build-level.js
 passes (band ≤ 1 ms). Contact sheet: `scorecard/ex-r4-contact.png`,
 remade on this tree (no art or game change since `ex-r3`).
 
+### Round 5: layout 1, the move (2026-12-16)
+
+Layout C2 built exactly (the full log, every moved number and every break
+are in `EXCITEMENT-ROUNDS-PLAN.md`, round log, round 5):
+- **The map, by hand**, comments kept and corrected; the diff guard
+  against the planner's reference equal byte for byte; 320 columns, five
+  flags (the limit now five), the hard beat at 276, and a new rule, "a gap
+  the jack fires across", broken twice.
+- **The scorecard equals the C2 reference run for run** (48 runs, every
+  measure but the rank score, which moved only by the time bands' +1 s, 46
+  and 91). The reference reproduced `LAYOUT-REWORK-PLAN.md` §3 exactly.
+  New, tracked: the fewest-decisions window falls at cols 139–187 (desktop)
+  and 139–191 (touch).
+- **Suites twice in one page: 374/377 both passes.** The three known
+  misses (`[sprayer]` 2/6; `[rank]` the sprayer 77.5 B on four seeds;
+  `[toggle]` planted 375 against free 1450 wind) fail with the reference's
+  figures, word for word.
+- **Re-baselined:** `DESK_LAMP` 221, `GRILLE_COL` 283, `[burst]` and the
+  stepped `[dodge]` +15 (the rule untouched), the camera check now "on the
+  landing, clear of every toy, short of its flag" (the drop lands at col
+  235.6), the bed, slipper and shoebox moved, a second wall socket at
+  `P(140)` until round 7, the scorecard's 11 sections, `HX.SPOTS`.
+- **Open:** the `draw()` band needs a shown pane, which this session had
+  not; hidden, the medians match twin to twin and the p95s are noise.
+
 ## Parking lot
 
 - **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up

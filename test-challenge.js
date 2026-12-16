@@ -85,7 +85,7 @@ function runChallengeTests() {
   // the game's own, stepped at 1/60 s as update() steps it (gravity, then
   // the move: 58 px at the top, not the smooth 61.6), and a jump whose head
   // would meet a solid tile on the way up is no full jump, so no dodge
-  // (under the bookcase, cols 279-286, the first code "dodged" by rising
+  // (under the bookcase, cols 294-301, the first code "dodged" by rising
   // 0 px and 24 px, and was hit).
   const ARC = (() => { const a = [0]; let vy = -JUMP, y = 0; for (let k = 1; k <= 60; k++) { vy = Math.min(vy + GRAV / 60, TERMINAL_VY); y += vy / 60; a.push(y < 0 && a[k - 1] >= 0 && (k === 1 || a[k - 1] > 0) ? -y : 0); } return a; })();
   const LAND = ARC.findIndex((r, k) => k > 0 && r === 0);                   // frames to land, on level ground
@@ -233,7 +233,8 @@ function runChallengeTests() {
           // the air, the policy used to let go of jump, so the game fired the
           // buffered jump and cut it at once to a 6 px hop (31-49 a run); a
           // gap met mid-hop then got no jump at all, and every person-bot
-          // collapse logged at col 267 was a fall into the hole at 265-267.
+          // collapse logged at col 282 was a fall into the hole at 280-282
+          // (cols 267 and 265-267 before layout C, excitement round 5).
           // A careful player who sees a pit holds the jump: so does the bot,
           // for 0.25 s from the landing, when a gap is ahead. Only then: held
           // on every buffered landing, it lost the careful bot in the second
@@ -341,7 +342,7 @@ function runChallengeTests() {
         calm(); shots.length = 0;
         const e = pick(); e.alive = true; e.cool = 0; e.hp = 9; e.home = Math.floor(e.x / TILE);
         // On whichever side he can see him from: the squad's wall at cols
-        // 237-238 stands between col 236 and the first of them.
+        // 252-253 stands between col 251 and the first of them.
         player.y = e.y + e.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
         player.x = e.x - 120; if (!clearShot(cx(e), cy(e), cx(player), cy(player))) player.x = e.x + 120;
         cam.x = Math.max(0, player.x - 200);
@@ -370,7 +371,7 @@ function runChallengeTests() {
         fireAt = realFire; reset();
       }
       rec('burst', `the later soldiers fire two shots ${BURST_GAP} s apart per wind-up, the early ones one, and a hit between cancels the second`,
-          r.early.n === 1 && r.late.n === 2 && Math.abs(r.late.gap - BURST_GAP) < 1.5 / 60 && r.cut.n === 1 && r.which === '242 248 290',
+          r.early.n === 1 && r.late.n === 2 && Math.abs(r.late.gap - BURST_GAP) < 1.5 / 60 && r.cut.n === 1 && r.which === '257 263 305',
           `early (col ${r.early.col}): ${r.early.n} shot; late (col ${r.late.col}): ${r.late.n} shots ${r.late.gap === null ? '' : r.late.gap.toFixed(3) + ' s apart'}; hit after the first: ${r.cut.n}; bursting soldiers at cols ${r.which}`);
     }
     // THE BURST DOESN'T PUNISH THE DODGE THE EARLY SOLDIERS TEACH (round 4,
@@ -406,7 +407,7 @@ function runChallengeTests() {
       let got = [];
       try {
         reset();
-        const squad = enemies.filter(e => e.kind === 't' && e.x >= 200 * TILE && e.x < 260 * TILE);
+        const squad = enemies.filter(e => e.kind === 't' && e.x >= 250 * TILE && e.x < 270 * TILE);
         got = squad.map(e => Math.floor(e.x / TILE)).map(col => ({ col, one: sweep(col, false), two: sweep(col, true) }));
       } finally {
         // eslint-disable-next-line no-global-assign
@@ -824,7 +825,7 @@ function runChallengeTests() {
     // all. That was a bug: knocked into the back wall, it was lifted onto
     // the top of it and stood there. See the physics check above.)
     const sprayDown = spray.filter(r => r.deaths > 0).length;
-    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds',
+    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
         spray.every(r => r.byToys > 0 && r.firedAt > 0 && heldAtBox(r)) && sprayDown * 2 > spray.length,
         `${sprayDown}/${spray.length} collapsed — ` + spray.map(fmt).join(' | '));
 
@@ -876,10 +877,10 @@ function runChallengeTests() {
     //  - open floor (col 12), the shot 90 px off: a jump now clears it, so
     //    he jumps, and stepping the frames through, it misses;
     //  - the shot 5 px off: no jump clears it, so no jump;
-    //  - running at col 262 at a shot 150 px off: a jump would clear it but
-    //    land in the hole at cols 265-267, so it is declined and counted
+    //  - running at col 277 at a shot 150 px off: a jump would clear it but
+    //    land in the hole at cols 280-282, so it is declined and counted
     //    (and with the landing test off, it would be taken);
-    //  - under the bookcase (col 282): no jump there (and with the ceiling
+    //  - under the bookcase (col 297): no jump there (and with the ceiling
     //    test off, it would be taken).
     {
       const realUnwind = unwind;
@@ -891,8 +892,8 @@ function runChallengeTests() {
       const ask = (col, D, run, no) => { set(col, D, run); const r = dodgeRule({ no }); return { go: r.now(run, 0), declined: r.declined.length }; };
       let r = {};
       try {
-        const pre = tileAt(12, 15) === '#' && !solidTile(tileAt(12, 11)) && !solidTile(tileAt(12, 12)) && [262, 263, 264].every(c => tileAt(c, 15) === '#') &&
-                    [265, 266, 267].every(c => !solidTile(tileAt(c, 15))) && solidTile(tileAt(282, 12)) && tileAt(282, 15) === '#';
+        const pre = tileAt(12, 15) === '#' && !solidTile(tileAt(12, 11)) && !solidTile(tileAt(12, 12)) && [277, 278, 279].every(c => tileAt(c, 15) === '#') &&
+                    [280, 281, 282].every(c => !solidTile(tileAt(c, 15))) && solidTile(tileAt(297, 12)) && tileAt(297, 15) === '#';
         r.pre = pre;
         // 1: clears, and misses when stepped
         set(12, 90, 0); r.open = dodgeRule().now(0, 0);
@@ -902,8 +903,8 @@ function runChallengeTests() {
         for (let i = 0; i < 60; i++) { keys.jump = i < 18; update(1 / 60); }
         r.openHits = hits;
         r.close = ask(12, 5, 0).go;
-        r.hole = ask(262, 150, RUN); r.holeNoLand = ask(262, 150, RUN, 'land').go;
-        r.roof = ask(282, 90, 0).go; r.roofNoCeil = ask(282, 90, 0, 'ceiling').go;
+        r.hole = ask(277, 150, RUN); r.holeNoLand = ask(277, 150, RUN, 'land').go;
+        r.roof = ask(297, 90, 0).go; r.roofNoCeil = ask(297, 90, 0, 'ceiling').go;
       } finally {
         // eslint-disable-next-line no-global-assign
         unwind = realUnwind; clear(); reset();
@@ -935,7 +936,7 @@ function runChallengeTests() {
       rec('rank', 'the person bot\'s median run is a C (a known miss until the re-scale: Fahad kept the desk mouse)',
           rankOf(med(p)) === 'C',
           `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))})`);
-      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C',
+      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
           care.length === 6 && spray.length === 6 && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
           `careful ${show(care)}; sprayer ${show(spray)}`);
     }
@@ -962,7 +963,7 @@ function runChallengeTests() {
       try { settings.planted = false; free = SEEDS.slice(0, 3).map(s => run('sprayer', s)); }
       finally { settings.planted = keep; }
       const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0), pl = spray.slice(0, 3);
-      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3)',
+      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3) (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
           keep === true && sum(pl, 'byToys') > sum(free, 'byToys'),
           `planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
           `aim=free: collapses ${sum(free, 'deaths')}, ${Math.round(sum(free, 'byToys'))}, ${sum(free, 'secs').toFixed(1)}s`);

@@ -107,8 +107,12 @@ const Room = (() => {
     // A WALL SOCKET, by the first soldiers: 8.6 cm square, 30 cm up the
     // wall, at the wall's depth; a plug in it and its cable down the wall
     // and along the top of the skirting.
-    {
-      const s = cm(8.6, WALL_F), sx = P(48), sy = floorY - cm(30, WALL_F) - s;
+    // A second one, the same drawing, over the pencils (excitement round 5):
+    // layout C left the wall bare from about col 116 to 175, and test-room's
+    // coverage failed there. A stopgap: excitement round 7 composes that
+    // stretch.
+    for (const [col, what] of [[48, 'the socket'], [140, 'a second socket']]) {
+      const s = cm(8.6, WALL_F), sx = P(col), sy = floorY - cm(30, WALL_F) - s;
       R(sx + 2, sy + 2, s, s, '#262236');                        // its shadow on the wall
       R(sx, sy, s, s, '#a9a3bd'); R(sx + 1, sy + 1, s - 2, s - 2, '#bdb7cf');
       R(sx, sy, s, 1, '#d4cfe2');
@@ -122,7 +126,7 @@ const Room = (() => {
       R(px + 3, sy + s, 3, skirtTop - sy - s, '#2a2636');                                                     // its cable...
       R(px + 3, skirtTop - 3, 160, 3, '#2a2636');                                                           // ...along the moulding
       R(px + 3, skirtTop - 3, 160, 1, '#3d3850');
-      mark('wall', sx, px + 163, 'the socket');
+      mark('wall', sx, px + 163, what);
     }
 
     // A RADIATOR, by the mouse: a column radiator seen from the front, its
@@ -179,12 +183,13 @@ const Room = (() => {
     // stage R3a it is the thing you climb, in the play layer, and a second
     // desk behind it would be the one that looks climbable and is not.
 
-    // THE BED, over the paired toys and on into the arena: a 1.7 m child's
+    // THE BED, over the paired toys and on into the arena, from the squad's
+    // left wall (col 252 since layout C): a 1.7 m child's
     // bed at this layer's depth, its side rail 15 cm deep with its bottom
     // 30 cm up, a short frill under it, a 5 cm leg at each end, and the dark
     // under it falling on the wall behind.
     {
-      const len = cm(170, FURN_F), a = Q(222), b = a + len;
+      const len = cm(170, FURN_F), a = Q(252), b = a + len;
       const railBot = floorY - cm(30, FURN_F), railTop = railBot - cm(15, FURN_F);
       const frill = cm(5, FURN_F), legW = cm(5, FURN_F);
       for (let y = railBot + frill; y < floorY - 20; y += 2) {   // the dark under the bed
@@ -197,8 +202,10 @@ const Room = (() => {
       for (let x = a + 6; x < b; x += 16) F(x, railBot, 2, frill, '#3e3550');
       F(a, railBot + frill - 2, len, 2, '#5c5172');
       for (const x of [a, b - legW]) {
-        // Mid plum, not near-black: the foot leg stands right behind the jack
-        // under the bookcase, and at #2f2436 it was 9 luma from its navy crate.
+        // Mid plum, not near-black: the foot leg stood right behind the jack
+        // under the bookcase, and at #2f2436 it was 9 luma from its navy crate
+        // (before layout C; the bed moved 30 columns and the jack 15, and
+        // excitement round 7 re-composes the room behind the new map).
         F(x, railBot, legW, floorY - railBot, '#4d3f5a'); F(x, railBot, 2, floorY - railBot, '#62526f');
         F(x + 2, floorY - 6, legW - 4, 6, '#56495f');             // the foot
       }
@@ -267,10 +274,11 @@ const Room = (() => {
       mark('things', bx - 8, bx + bw + 8, 'the picture books');
     }
 
-    // A SHOEBOX at the landing, where you come down off the desk: 32 cm long,
+    // A SHOEBOX at the landing, where you come down off the desk (col 236
+    // since layout C, test-desk.js measures it): 32 cm long,
     // 12 tall, its lid a shade lighter and an inch proud, no writing on it.
     {
-      const bw = cm(32, THING_F), bh = cm(12, THING_F), bx = S(196) - Math.round(bw / 2), by = floorY - bh;
+      const bw = cm(32, THING_F), bh = cm(12, THING_F), bx = S(236) - Math.round(bw / 2), by = floorY - bh;
       T(bx, by + 6, bw, bh - 6, '#4f6380'); T(bx + bw - 4, by + 6, 4, bh - 6, '#3e4f68');
       T(bx - 3, by, bw + 6, 9, '#6a7f9e'); T(bx - 3, by, bw + 6, 1, '#8698b4'); T(bx - 3, by + 8, bw + 6, 1, '#3e4f68');
       T(bx, floorY - 3, bw, 3, '#36445a');
@@ -280,7 +288,7 @@ const Room = (() => {
     // A SLIPPER under the bed, by the two soldiers: felt, 25 cm long and
     // 7 cm high, its fleece collar showing.
     {
-      const sl = cm(25, THING_F), sh = cm(7, THING_F), sx = S(251), sy = floorY - sh;
+      const sl = cm(25, THING_F), sh = cm(7, THING_F), sx = S(266), sy = floorY - sh;
       T(sx, sy + 10, sl, sh - 10, '#5d4f7e'); T(sx + Math.round(sl * 0.45), sy, Math.round(sl * 0.55), sh, '#5d4f7e');
       T(sx + Math.round(sl * 0.45), sy, Math.round(sl * 0.55), 6, '#d9d3e4');   // the fleece collar
       T(sx, sy + 10, Math.round(sl * 0.45), 2, '#6f6192');

@@ -6,7 +6,7 @@
 // In the page, freshly loaded (bot results drift after other suites):
 //   (0, eval)(await (await fetch('/scorecard-ex.js?' + Date.now())).text());
 //   EX.start();                  // both cameras, four bots, six seeds; ~1 min
-//   EX.start({ drain: false });  // the same with a switch set (round 5 on)
+//   EX.start({ drain: false });  // the same with a switch set (excitement round 8 on)
 //   EX.out.done                  // poll
 //   EX.table()                   // the targets, per camera
 //
@@ -18,9 +18,14 @@ window.EX = (() => {
   // The level's sections, as REVIEW-L1-EXCITEMENT §3.1 cuts it: by what
   // happens, not by the flags (there are only five stretches between flags,
   // and the target asks for five sections hurt). Columns, start inclusive.
+  // Eleven since layout C (excitement round 5): the pencils and the jacks
+  // now come before the chair, and the squad has the desk between it and
+  // the runway pair, so it is a section of its own - one over both would
+  // hide which of them hurts. The 20-column window, which no cut can game,
+  // is the real guard on the spread.
   const SECTIONS = [[0, 'run'], [20, 'first soldier'], [38, 'first duct'], [65, 'second duct'],
-    [86, 'mouse'], [102, 'shelves'], [120, 'chair climb'], [185, 'pencils'], [200, 'jacks'], [261, 'the toy box']];
-  const CHAIR = [120, 185];            // the stretch whose kill gap may run to 10 s
+    [86, 'mouse'], [102, 'shelves'], [116, 'pencils'], [138, 'jacks'], [176, 'chair climb'], [236, 'squad'], [276, 'the toy box']];
+  const CHAIR = [176, 236];            // the stretch whose kill gap may run to 10 s
   const sectionOf = col => { let i = 0; while (i + 1 < SECTIONS.length && col >= SECTIONS[i + 1][0]) i++; return i; };
   const NEAR = 14;                     // px, edge to edge: §9.1's near-miss
   const out = { done: false, log: [] };
@@ -58,6 +63,7 @@ window.EX = (() => {
   function watch(t, m) {
     m.frames++;
     const col = Math.floor(cx(player) / TILE);
+    m.colT.push([t, col]);
     if (keys.fire) m.fireFrames++;
     if (enemies.some(e => e.alive && onScreen(e))) m.toyFrames++;
     // The music's layer (§8.6: L1 on 40-70% of a careful run; ex-r1's review
@@ -86,7 +92,7 @@ window.EX = (() => {
     m.wind = player.wind;
     if (stats.deaths > m.deaths) { m.deaths = stats.deaths; m.deathCols.push(col); m.downAt = t; }
     if (m.downAt !== null && player.down <= 0 && state === 'play') { m.toControl.push(t - m.downAt); m.downAt = null; }
-    // Power held: a gun tier once there are tiers (round 6), the spread gun
+    // Power held: a gun tier once there are tiers (excitement round 9), the spread gun
     // until then.
     if ((player.tier || 0) > 0 || (player.tier === undefined && player.spread > 0)) m.powerFrames++;
     if (stats.chains3 !== undefined) m.chains3 = stats.chains3;
@@ -125,7 +131,7 @@ window.EX = (() => {
   function oneRun(run, f, kind, seed) {
     const m = { frames: 0, fireFrames: 0, toyFrames: 0, powerFrames: 0, kills: 0, killT: [], killCol: [], airKills: 0,
       wind: 100, lowWind: 100, dips: 0, recoveries: 0, deaths: 0, deathCols: [], downAt: null, toControl: [],
-      hurtSecs: new Set(), chains3: null, decT: [], seen: new Set(), hazards: null,
+      hurtSecs: new Set(), chains3: null, decT: [], seen: new Set(), hazards: null, colT: [],
       shots: new Map(), bulletHits: 0, nearMisses: 0, wiped: 0, bars: [], barNear: false };
     f.hook = t => { if (!m.hazards) m.hazards = hazardsOnMap(); watch(t, m); };
     try {
@@ -137,8 +143,15 @@ window.EX = (() => {
       const first30 = m.killT.filter(t => t <= 30);
       const marks = [0, ...first30, Math.min(30, r.secs)];
       let still30 = 0; for (let i = 1; i < marks.length; i++) still30 = Math.max(still30, marks[i] - marks[i - 1]);
-      let worst10 = Infinity;
-      for (let a = 0; a + 10 <= r.secs; a += 0.5) worst10 = Math.min(worst10, m.decT.filter(t => t >= a && t < a + 10).length);
+      let worst10 = Infinity, worstAt = null;
+      for (let a = 0; a + 10 <= r.secs; a += 0.5) {
+        const n = m.decT.filter(t => t >= a && t < a + 10).length;
+        if (n < worst10) { worst10 = n; worstAt = a; }
+      }
+      // Where that window falls (excitement round 5, tracked): the first
+      // 10 s with the fewest, as the columns he crossed in it.
+      const inWorst = worstAt === null ? [] : m.colT.filter(([t]) => t >= worstAt && t < worstAt + 10).map(([, c]) => c);
+      const worstCols = inWorst.length ? [Math.min(...inWorst), Math.max(...inWorst)] : null;
       const sc = runScore();
       let lay = { layer: 0, held: 2, quiet: 2 }, l1 = 0, changes = 0, sinceChange = Infinity, closest = Infinity;
       for (const near of m.bars) {
@@ -154,7 +167,7 @@ window.EX = (() => {
         longestGapChair: gaps.filter(inChair).reduce((a, g) => Math.max(a, g.secs), 0),
         kills30: first30.length, still30,
         toyShare: m.toyFrames / m.frames, fireShare: m.fireFrames / m.frames, powerShare: m.powerFrames / m.frames,
-        decisionsPer10: 10 * m.decT.length / r.secs, decisionsWorst10: worst10 === Infinity ? m.decT.length : worst10,
+        decisionsPer10: 10 * m.decT.length / r.secs, decisionsWorst10: worst10 === Infinity ? m.decT.length : worst10, decisionsWorstCols: worstCols,
         nearMisses: m.nearMisses, bulletHits: m.bulletHits, wiped: m.wiped,
         lowWind: m.lowWind, dips: m.dips, recoveries: m.recoveries,
         hurtSections: m.hurtSecs.size, hurtWhere: [...m.hurtSecs].sort((a, b) => a - b).map(i => SECTIONS[i][1]),
@@ -212,6 +225,7 @@ window.EX = (() => {
       'toys stopped by the sprayer': rng(S.map(r => r.kills), 0) + ' of ' + S[0].toys,
       'decisions per 10 s, careful': rng(C.map(r => r.decisionsPer10)),
       '  ...the fewest in any 10 s': rng(C.map(r => r.decisionsWorst10), 0),
+      '  ...where it falls, by seed (cols)': C.map(r => r.decisionsWorstCols ? r.decisionsWorstCols.join('–') : '—').join(' '),
       'near-misses / shots that reached him, person': P.map(r => r.nearMisses + '/' + r.bulletHits).join(' '),
       'wind: lowest, dips below 50, recoveries, careful': C.map(r => `${Math.round(r.lowWind)},${r.dips},${r.recoveries}`).join(' '),
       'power held, person': pct(P.map(r => r.powerShare)),

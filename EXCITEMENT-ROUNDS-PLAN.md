@@ -5,6 +5,11 @@
 (`LEVEL1-ROUNDS-PLAN.md`): each round is built, proved, and then reviewed by
 a fresh independent reviewer in a new session. No round has started.*
 
+*Revised 2026-12-16: the layout rework (layout C) is merged in as rounds
+5, 6 and 7, then a pause for Fahad's go-ahead. The old rounds 5–10 are now
+8–13. The rework's rounds are in "The layout rework" below; its design and
+evidence stay in `LAYOUT-REWORK-PLAN.md`.*
+
 ## What Fahad has decided (2026-12-14)
 
 He watched level 1 played through: "built well, but apart from the table
@@ -24,6 +29,10 @@ fast paced".
   tier, and a hit costs one. **The overwound charge shot** (§9 Q3). This
   changes his decision 6.
 - **A carousel boss at the toy box** (§9 Q7): a new enemy type.
+
+**Later, 2026-12-16:** **layout C**, re-laying level 1 more evenly, built
+in rounds 5–7 with a pause after them. Shown what it costs the collapse
+spread, he said "Keep layout C".
 
 **Not now:** the spring-lunge dash (Q2), a different RUN (Q9), manual aim
 (Q10).
@@ -93,17 +102,27 @@ switch on:
 | 1 | **The music.** Two 8-bar sketches, A and B, chosen by a switch, each meeting §8.6's measurable bars. Fahad picks one in his session; the round 2 reviewer, who can't hear, checks originality and the measures. | phone and the melody check |
 | 2 | **The combat pass, step 1:**<br>- the four new toys;<br>- the 12-shot spring;<br>- the cheap feedback: a hit flash, hints that clear when done, a pickup sparkle.<br>The bots' target ranges are written before building, and a change that misses them is reverted, not re-ranged. | systems and tests |
 | 3 | **The combat pass, step 2:**<br>- tougher late toys: later soldiers fire two-shot bursts;<br>- the guards wake one after another;<br>- toys that arrive in waves, with a quiet beat between (A1). | new player |
-| 4 | **Bullets you can dodge (A2)** with near-misses, crossfire on two heights (A3), and the set pieces from things that exist (A5): the shooting run off the ruler launch, and the mouse carrying a key (A7). | art and readability |
-| 5 | **Wind runs down, kills wind you up** (Q1), behind its switch. Tuned so the person bot still clears 6 of 6. | systems and tests |
-| 6 | **Power grows, and the charge shot** (Q4 and Q3), behind their switch: three run-down toys, gun tiers, a hit costs a tier, overwinding fires a charged shot. Shown on the HUD (A6). | new player |
-| 7 | **Reasons to play well:** split times at each flag against your best, "every toy" and "no collapse" marks on the clear screen, the kill chain. | phone and touch |
-| 8 | **The carousel boss** at the toy box, behind its switch: a wind-up tin carousel, a new enemy type. Designed against the hard rules first (nothing like Toy Story or Metal Slug, no banned toy). Its own pattern, telegraphs and contrast checks. | art and readability, plus the content limits |
-| 9 | **A cold whole-level review,** with every switch on, both viewports, then its fixes. | new player |
-| 10 | **Verification only:** a fresh reviewer checks every fix since round 9 and every target above. `FOR-FAHAD.md` becomes one session again. | verification |
+| 4 | **Bullets you can dodge (A2)**, done as `ex-r4` (61c31b8): the dodge rule, changed once and frozen, with its review's two bot fixes; the jack's fan reverted. A3 and A5 moved to round 6; A7 to the parking lot. | art and readability |
+| **5** | **Layout 1, the move:** layout C built exactly; the map's checks; every column-based number re-baselined; the room's landmarks moved with their pieces. Its bands are the C2 reference, run for run. | systems and tests |
+| **6** | **Layout 2, the spread pass:** the desk key (Fahad's call), the waves at the shelf pair and the squad, A3 counted, A5's book-pile soldier, flags last; each kept only by the keep rule. | new player |
+| **7** | **Layout 3, the room behind it:** the back layer re-composed for the new geography, readable at every toy's spot. | art and readability |
+| — | **Pause for Fahad's go-ahead,** with `ex-r7` committed. | — |
+| 8 | **Wind runs down, kills wind you up** (Q1), behind its switch. Tuned so the person bot still clears 6 of 6. | systems and tests |
+| 9 | **Power grows, and the charge shot** (Q4 and Q3), behind their switch: three run-down toys, gun tiers, a hit costs a tier, overwinding fires a charged shot. Shown on the HUD (A6). | new player |
+| 10 | **Reasons to play well:** split times at each flag against your best, "every toy" and "no collapse" marks on the clear screen, the kill chain. | phone and touch |
+| 11 | **The carousel boss** at the toy box, behind its switch: a wind-up tin carousel, a new enemy type. Designed against the hard rules first (nothing like Toy Story or Metal Slug, no banned toy). Its own pattern, telegraphs and contrast checks. | art and readability, plus the content limits |
+| 12 | **A cold whole-level review,** with every switch on, both viewports, then its fixes. | new player |
+| 13 | **Verification only:** a fresh reviewer checks every fix since round 12 and every target above. `FOR-FAHAD.md` becomes one session again. | verification |
 
-If rounds overrun, **round 4's A3, A5 and A7 give way first**, then round
-7's marks. The music, the combat pass, the three bold changes and the boss
-don't.
+**A7, the key-carrying mouse, is in the parking lot.** It is behaviour code
+on two types, round 6's size again, and the one stretch it was meant for,
+the landing, is closed by layout C's fifth flag (`LAYOUT-REWORK-PLAN.md`
+§2). Round 12's cold review may call it back if the middle is still quiet;
+it would then need a round of its own.
+
+If rounds overrun: **in round 6, the flags give way first, then the waves
+(by their budget), then the A3 count;** then round 10's marks. The music,
+the combat pass, the layout, the three bold changes and the boss don't.
 
 ## How each round works
 
@@ -115,8 +134,8 @@ As in `LEVEL1-ROUNDS-PLAN.md`, with these carried over unchanged:
 - disputed findings go to the next reviewer with their evidence;
 - I may not dispute feel, sound or taste;
 - a parking lot for anything out of scope;
-- one tagged commit per round, \`ex-r0\` to \`ex-r10\`, made at the start
-  of the next round;
+- one tagged commit per round, \`ex-r0\` to \`ex-r13\`, made at the start
+  of the next round (but `ex-r7`, made at the pause);
 - every new check broken on purpose before it is trusted;
 - the scorecard row each round, and the same eight stills.
 
@@ -165,6 +184,561 @@ As in `LEVEL1-ROUNDS-PLAN.md`, with these carried over unchanged:
 
 ---
 
+## The layout rework: rounds 5, 6 and 7, then the pause (merged 2026-12-16)
+
+*Merged from `LAYOUT-REWORK-PLAN.md` after its two reviews
+(`REVIEW-LAYOUT-PLAN-1.md`, `REVIEW-LAYOUT-PLAN-2.md`). That file keeps the
+design and the evidence: §1, the map column by column; §2, the fifth flag;
+§3, the reference figures and the levers measured. **This section is the
+one builders follow.** Where the two differ, this section wins. In this
+section, a bare §1, §2 or §3 means `LAYOUT-REWORK-PLAN.md`'s.*
+
+**Decided:**
+- **Fahad (2026-12-16):** layout C. Shown the trade (today's level nearly
+  meets the spread target on `ex-r4`, and C2 gives that up), he said **"Keep
+  layout C"**. A miss in round 6 is reported to him at the pause; it does
+  not stop the work or switch the layout.
+- **The coordinator:** the **corrected** layout C ("C2"): the desk +56; the
+  pencils at 124–133; the first jack at 147; the shelf mouse with its own
+  wall; a new flag at 118; the last gap 4 columns from its jack. The squad
+  keeps today's shape, so the level is **320 columns**.
+- **The desk's spare key (213)** is Fahad's call, asked 2026-12-16. Round 6
+  is written to work either way (lever 1).
+  - **His answer (2026-12-16): "Yes, remove the key".** Round 6 measures
+    it alone; it is kept if it passes the keep rule (no waiver: see lever
+    1).
+
+**Who answers questions while these rounds run:**
+- **Round 5's layout questions** (the map, its columns, the reference, the
+  plan's intent) go to `layout-plan`,
+  `local_045c3ae2-5425-44f7-b23c-9cf4f035f7b9`. If it is gone, they go to
+  the reviewer of round 4 below.
+- **Every other question** goes to the **previous round's reviewer**:
+  - for round 5, `ex-r4-review`,
+    `local_a9209060-616d-4e7d-842c-2e9e371bbcab`;
+  - for rounds 6 and 7, the reviewer of round 5 or 6, whose id is in that
+    round's log entry.
+- **Copy every question** to the coordinator,
+  `local_2b5223e0-51f4-405c-92ad-f75c80b02f5e`.
+- **The steps:**
+  1. Send the question by `SendMessage`.
+  2. **Don't wait idle.** Work on around the question where you can, and act
+     on the answer when it comes. If none comes before you have nothing else
+     to do, take the cautious choice: the one that changes least and can be
+     reverted alone.
+  3. Log the question, the answer and your call in the round's write-up.
+  4. **The coordinator may overrule a call at the round's end.** The change
+     is then reverted before the tag.
+- **Only these go to Fahad,** as a question in `FOR-FAHAD.md`. The round
+  waits on them only if it can't go on around them:
+  - a possible known tune;
+  - a doubt under a hard rule (a likeness, the banned list, writing in the
+    room, the Nazi/SS line);
+  - anything that would undo one of his decisions: layout C; the squad's
+    shape; the desk, the pencils, the bookcase and the arena as he placed
+    them; the desk mouse; music B; a switch;
+  - taste: how something looks, sounds or feels, where the measures can't
+    decide.
+- **Everything else is the coordinator's,** logged: re-baselining a column,
+  a rule's limit, a band missed and carried, a keep-rule waiver.
+
+**The rules each layout round keeps** (as in "How each round works" above):
+- `FAHAD-NOTES.md` first; a fresh builder and a fresh reviewer; the reviewer
+  plays cold first; findings rated, each saying how it was judged;
+- one tagged commit per round, made at the start of the next;
+- every new check broken on purpose once;
+- the scorecard row and the eight stills every round;
+- the bots run in a freshly loaded page, and each suite in its own page;
+- **bands are written before building, and a change that misses its band is
+  reverted, not re-banded.** The one exception is the layout itself, which
+  is Fahad's: round 5's bands are the reference.
+
+**The tools** (the planner's, used for the reference only):
+`C:\Users\asadi\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_2b5223e0-51f4-405c-92ad-f75c80b02f5e\layout-plan-tools\`
+- `node mk.js <ex-r4 copy>\build-level.js <ref copy>\build-level.js` splices
+  `c2data.js` (§1's data) into the build, and raises the flag limit and its
+  message to five. **It drops the data block's 164 comment lines,** so it
+  never touches the project's own `build-level.js`.
+- `node sync.js <ref copy> build-level.js` writes the map and the upper rows
+  into that copy's `game.js`, and sets `DESK_LAMP` 221 and `GRILLE_COL` 283.
+- `node serve.js <copy> <port>` serves the copy as the site's root on
+  127.0.0.1. Use any free port; 8097 may be held by an earlier session.
+
+---
+
+### Round 5: layout 1, the move
+
+**Read first:** this round; `LAYOUT-REWORK-PLAN.md` §1 (the map) and §3
+(the reference figures).
+
+**Step 1, before any change: the C2 reference.**
+- Into a scratch folder outside the project: `git archive ex-r4`. Make a
+  second copy, and in it run `mk.js`, then `sync.js` (above).
+- In that copy, cut the scorecard's sections as in point 4 below.
+- Serve it, load it fresh, and run `EX.start()`: four bots, six seeds, both
+  cameras.
+- That is the reference. Compare it with `LAYOUT-REWORK-PLAN.md` §3. If it
+  differs, the new figures replace §3's, and that is logged.
+- Keep the reference copy. It is also the target of the diff guard (step 2)
+  and of the known misses' figures (point 5).
+
+**Step 2: the map, by hand.**
+- Edit `build-level.js`'s data block by hand to §1's data. **Keep every
+  comment,** and correct each one that names a column. Don't use `mk.js`
+  here.
+- **The diff guard, before any scorecard run:** `node build-level.js` and
+  `node build-level.js --upper` in the project, and the same in the
+  reference copy. The outputs must be equal byte for byte. Any difference is
+  a build error.
+
+**Scope:**
+1. **`build-level.js`:**
+   - the data in §1; `COLS` 320; `SECTIONS` as `--curve` shows them in §1;
+   - the five-flag limit: `checkCols.length > 5`, with the message "two to
+     five are allowed", and the rule's comment's new line "five since layout
+     C";
+   - the hard beat `flag-in-range` moved from 261 to 276;
+   - every comment that names a column, re-read and corrected;
+   - one new rule and one re-broken rule (below).
+   Synced into `game.js` with the map script.
+2. **`game.js`:**
+   - `DESK_LAMP.col` 165 → **221**; `GRILLE_COL` 268 → **283**;
+   - `BURST_FROM` stays at 200 tiles: it picks exactly the three late
+     soldiers (257, 263, 305). Its comment is re-worded.
+   - **The rank's time bands** (`RANK_FAST` 45, `RANK_SLOW` 90) move by the
+     careful bot's median time change on desktop, from `ex-r4` (today's map)
+     to the reference, rounded to the second, both ends by the same amount.
+     A rounded change of 0 moves nothing.
+     - Measured: 44.4 → 45.4 s, so +1 s, giving **46 and 91**.
+     - **Decision:** this is a re-baseline for the level's length, logged.
+       It is not the rank's one re-scale, which stays deferred, and the
+       letter bars don't move. (It changes the careful bot's score from
+       99.8 to 100.0, both A. It doesn't decide any check.)
+   - **`RUG` stays at 65–155,** logged. Under C2 it ends under the shelf
+     pair; it passes its checks unchanged; round 7 owns where it ends.
+   - **Every comment in `game.js` that names a column,** corrected.
+   - Every other number that is a column: list them all first, and classify
+     each in the report.
+3. **`room.js`, the minimum to stay correct.** A landmark tied to a piece
+   moves with it:
+   - **the bed:** `Q(222)` → `Q(252)`, the squad's left wall;
+   - **the slipper,** "under the bed, by the two soldiers": `S(251)` →
+     `S(266)`;
+   - **the shoebox,** "at the landing, where you come down off the desk":
+     `S(196)` → `S(236)`, where the drop now comes down (its own comment
+     decides this, not +56);
+   - **the far corner** is placed from the wall's end, so it follows `COLS`
+     by itself. Check it.
+   - **the bare stretch 116–175:** a second wall socket, re-using the
+     existing socket's drawing, at `P(140)`. Without it `test-room`'s
+     coverage fails ("784 px from col 125"). Round 7 composes the stretch
+     properly.
+   - **The gate:** `test-room` passes (15/15 measured), and so does every
+     soldier's `[readable]` on its own.
+4. **The checks.** Change only what is listed; verify the rest:
+   - **`test-desk`, the camera check** ("a drop off the desk … short of the
+     pencils"): rewritten. A drop off the desk now lands on the landing,
+     clear of any toy, before flag 238 (measured: col 235.6). It is the only
+     `test-desk` failure on C2.
+   - **`test-desk`, the pencils check: verify, no edit.** It reads the
+     pencils from the map, and passes unchanged.
+   - **`test-challenge`, `[burst]`:** `which` becomes `'257 263 305'`; the
+     squad's range becomes `x` in 250–270 tiles; its comment "the squad's
+     wall at cols 237-238 stands between col 236 and the first of them"
+     becomes 252–253 and col 251.
+   - **`test-challenge`, `[dodge]` "the rule, stepped":** its set-up moves
+     by +15. The precondition becomes floor `[277, 278, 279]`, hole
+     `[280, 281, 282]` and the bookcase at 297 (`tileAt(297, 12)` solid,
+     `tileAt(297, 15)` floor); the asks become `ask(277, 150, RUN)`,
+     `ask(277, 150, RUN, 'land')`, `ask(297, 90, 0)` and
+     `ask(297, 90, 0, 'ceiling')`. **The rule itself is frozen: not one line
+     of it changes.**
+   - **`test-challenge`, the dodge sweep:** it covers the squad's range,
+     which moves above. A difference is reported, not hidden.
+   - **`test-challenge`, `[readable]`: verify, no edit.** It reads its spots
+     from the map. Measured on C2: col 257 at 0.037–0.094, col 263 at
+     0.078–0.081, the shut jacks at 0.059–0.081, all passing.
+   - **`test-challenge`'s comments that name columns:** "cols 279-286" (the
+     bookcase, near the top) → 294–301; "col 267 … the hole at 265-267" (the
+     buffered-jump fix) → 282 and 280–282; "col 262 … 265-267 … col 282"
+     (the stepped check) → 277, 280–282 and 297.
+   - **`scorecard-ex.js`:**
+     - `SECTIONS` becomes `[0 run] [20 first soldier] [38 first duct]
+       [65 second duct] [86 mouse] [102 shelves] [116 pencils] [138 jacks]
+       [176 chair climb] [236 squad] [276 the toy box]`;
+     - `CHAIR` becomes `[176, 236]`;
+     - **Decision:** 11 sections, not 10. The squad and the runway pair now
+       have the desk between them, and one section over both would hide
+       that. The "≥ 3 sections" target is kept, and the 20-column window,
+       which no section cut can game, is the real guard.
+     - **New, tracked:** the scorecard prints where the fewest-decisions
+       10 s window falls (its first and last column).
+     - The comments at its lines 9 and 89 that name rounds 5 and 6 become
+       "excitement round 8" and "excitement round 9".
+   - **The eight stills and `HX.cost()`'s spots** (`HX.SPOTS`, the session
+     prompt's Appendix B), moved here in round 5:
+     - `[128,-6]` (the chair) → `[184,-6]`;
+     - `[150,-20]` (the desk) → `[206,-20]`;
+     - `[185,0]` (in front of the pencils) → `[121,0]`. Not `[124,0]`: after
+       its 90 frames that stands him on the first pencil.
+     - `[290,0]` (the toy box) → `[305,0]`;
+     - the rest unchanged.
+   - **`EXCITEMENT-SESSION-PROMPT.md`:** the spots above, and its tag range
+     `ex-r0` to `ex-r10` becomes `ex-r0` to `ex-r13`.
+5. **Three suite checks are known misses caused by the layout.** On C2 the
+   sprayer keeps the spread gun from the run-down toy (109) to the jacks,
+   and collapses on 2 of 6 desktop seeds. Three `test-challenge` checks
+   follow from that:
+
+   | Check | Fails on the reference with |
+   |---|---|
+   | `[sprayer]` "a bot that runs and holds fire is hurt, and collapses on most seeds" | 2/6 collapsed |
+   | `[rank]` "every careful run is an A, and the sprayer never ranks above a C" | careful all A (100.0); the sprayer 77.5 B on four seeds |
+   | `[toggle]` "planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3)" | planted 375 wind, 0 collapses; aim=free 1450 wind, 13 collapses |
+
+   - Each check's text gains "(a known miss under layout C2: the sprayer
+     keeps the spread gun to the jacks; route: round 6, then round 9)",
+     like the `[rank]` person check's "known miss" wording. **Nothing else
+     in them changes.**
+   - **Each must fail with exactly the reference's figures.** Run
+     `test-challenge` on the reference copy (with this round's test edits)
+     to get them. A different figure is a build error.
+   - `[toggle]`'s reversal is a fact about Fahad's switch: under C2 the
+     default planted aim costs the sprayer a quarter of the wind that free
+     aim does. Today it is the other way round. It goes on the pause's
+     `FOR-FAHAD.md` list.
+
+**Rules in `build-level.js`, each broken on purpose once:**
+- **New: "a gap the jack fires across", keyed to the gap.**
+  - The rule: for the last gap (280–282), a jack must stand 1–6 columns past
+    the gap's **far lip, meaning its last hole column** (282). It fails if
+    there is none. The jack at 286 is 4 past it, as today (267 → 271).
+  - **Break 1:** move the jack into the arena (col 291).
+  - **Break 2:** move the gap three columns left.
+  - Each must fail this rule; the report names anything else that fails
+    with it.
+- **Existing, re-broken on the new map: no toy within AIM_RANGE of a climb**
+  (the §8.5 check). The runway mouse's new right wall (167–168) is the only
+  thing keeping it true. Break it by taking the wall away: only this rule
+  and its sight-on-climb twin fail (measured).
+
+**The bot rules:** none. There is no new verb.
+
+**The bands: the reference itself.**
+- The map is fixed by §1, and the bots are deterministic per seed. Round 5's
+  other changes don't touch play.
+- So **round 5's scorecard must equal the reference, run for run,** on every
+  measure but the rank score.
+- **A difference is a build error, and is fixed.** It is not logged as the
+  layout's shift.
+- **`draw()` p95,** at the eight spots, measured in a **shown** pane, with
+  `ex-r4` and round 5 loaded in turn in the same page session at matching
+  spots: ≤ 1 ms where `ex-r4`'s twin spot meets it; otherwise no worse than
+  that twin by more than 0.1 ms, logged. (A hidden pane read 1.1–1.5 ms on
+  both trees, too noisy to judge.)
+
+**Against `ex-r4`'s bands,** every measure falls into one of two lists,
+written now from §3. Re-sort them only if step 1's reference differs.
+
+*Met by the reference (must still be met):*
+- walker 0/6, careful 6/6, person 6/6;
+- kills in the first 30 s ≥ 6;
+- decisions ≥ 5 per 10 s;
+- the kill gap not spanning the climb ≤ 8 s;
+- careful fire held ≥ 11%; person fire held ≥ 3%;
+- sprayer's toys ≥ 5;
+- careful time 43–50 / 41–50 s;
+- L1 share 40–70%;
+- sections hurt ≥ 3;
+- shots at the careful bot no worse than `ex-r4` (2 / 3);
+- collapse to control ≤ 2 s;
+- readability ≥ 70% at every spot.
+
+*Missed by the layout itself,* logged as the layout's shift, each with its
+route:
+
+| Measure | `ex-r4` | Reference | Route |
+|---|---|---|---|
+| Collapse sections; window | 2; 40% / 2; 50% | **1; 67% / 1; 75%** | round 6 (the desk key above all) |
+| Person collapses | 10 / 14 | **6 / 4** | round 6's "easier" guard |
+| Person median rank | 60.0 C / 51.0 C | 60.0 C / **75.0 B** | round 6's "easier" guard |
+| Near-misses per shot that reached him | 0.87 / 0.71 | **0.49 / 0.43** | round 6 (the key measured 0.64 / 0.57); toward `ex-r4` by round 12 |
+| Fewest decisions in 10 s | 2 / 2 | 2 / **1** | round 6, at the window the new print names; else carried to round 12 |
+| Toy on camera | 57% / 65% | **54%** / 61% | round 6 |
+| Sprayer, seeds with a collapse | 6/6 | **2/6** / 6/6 | round 6, then round 9, where a hit costs a tier |
+| Kill gap spanning the climb | 11.2 / 11.2 s | **11.4 / 11.4 s** | carried as the climb's known miss (≤ 10 s is the final target) |
+| `[sprayer]`, `[rank]`, `[toggle]` | pass | **fail** (point 5) | round 6, then round 9 |
+
+**The proof:**
+- the reference's scorecard and round 5's, side by side, equal run for run;
+- the diff guard's result;
+- `node build-level.js --check`, and `--curve` printed;
+- every suite, each in its own page, passing **but `[sprayer]`, `[rank]`
+  (its careful-and-sprayer check) and `[toggle]`, which fail with exactly
+  the reference's figures.** `test-audio` runs in a shown pane: it doesn't
+  finish in a hidden one;
+- the new rule broken twice, the old rule once;
+- the eight stills at their new spots, and the `draw()` table;
+- a table of every moved number, old and new, including every comment
+  corrected;
+- a running drop off the desk, measured.
+
+**Stop and ask if:**
+- `FAHAD-NOTES.md` says stop;
+- the layout can't pass every rule without changing the shape of something
+  Fahad placed;
+- the person bot can't clear 6/6;
+- a suite fails beyond the listed ones, and only a change to play would fix
+  it;
+- a hard rule is in doubt.
+
+**The review lens:** systems and tests.
+- Were the column-like numbers found and classified, comments included?
+- Does each re-baselined check still test what it was written to test? The
+  camera check and the stepped `[dodge]` above all.
+- Were the rules broken?
+- Does the scorecard equal the reference, and do the three known misses
+  fail with its figures?
+
+---
+
+### Round 6: layout 2, the spread pass
+
+**Read first:** this round; `LAYOUT-REWORK-PLAN.md` §3; the desk key's
+status under "Decided" above.
+
+**Scope:** make the middle of the level lethal again. Each lever is built,
+then measured **alone** on the round 5 tree, and **together**, on the tree
+with every lever kept so far. Both cameras, six seeds, the suites.
+
+**The keep rule.** A lever is kept only if it passes all of these, both
+alone (against the round 5 tree) and together (against the tree before it
+was added):
+1. **Not worse on either camera:** no fewer collapse sections, no higher
+   share in one 20-column window, no fewer person collapses, and no higher
+   person median score than the tree it is compared with.
+2. **Toward the headline band on at least one camera:** more sections, or a
+   lower window share.
+3. **Every other band in the table below is met** (the "met" list and this
+   round's own rows), and `[sprayer]`, `[rank]` and `[toggle]` fail no
+   worse than the reference.
+4. **The suites pass** (but the three known misses), `[readable]` at any new
+   spot included.
+
+Fail any one and the lever is reverted. **The headline band then grades
+the round;** missed, it is logged and goes to Fahad at the pause.
+
+**The levers, in this order:**
+
+1. **The desk key.** Remove the spare key at 213 from the desk's book pile
+   (`[213, -18, 'k']` in `THINGS`). No code.
+   - **Measured by review 2 on the C2 reference:** person collapses 6 / 4 →
+     **19 / 16**; 3 sections on both cameras; window 67% / 75% →
+     **37% / 50%**; median 60.0 C / 75.0 B → **40.1 C / 46.6 C**; clears
+     6/6; near-misses 0.64 / 0.57. The squad (259–265) is lethal again.
+     Moving the key to the chair cushion changes nothing: it is having a
+     spare key between the shelf pair and the squad that matters.
+   - **The map's rules pass without it** (`--curve`, five flags, measured).
+   - **Its one known miss:** person fire held 2% on one desktop seed, band
+     ≥ 3%. By point 3 of the keep rule, that reverts it. **Waiving that one
+     band for the key is the coordinator's call** (a keep-rule waiver),
+     asked 2026-12-16. **The coordinator's ruling (2026-12-16): no waiver.**
+     Bands are not re-banded after measuring, for any lever. Measure the
+     key on the round 5 tree. If it passes the keep rule there, it is kept
+     (on Fahad's yes). If fire held is its only miss, revert it, and put it
+     at the top of the pause's `FOR-FAHAD.md` list with both tables:
+     "the key wins the spread back, at a 1-point dip in fire held on one
+     seed; keep it anyway?" Fahad decides then.
+   - **Always measure it alone, and keep the copy.** It enters the tree only
+     if **Fahad has said yes** by then **and** it passes the keep rule (with
+     any waiver the coordinator has given). Otherwise it is skipped, and
+     the other levers run on the round 5 tree.
+   - **Log which way it went, and why.** If Fahad hasn't answered by the
+     pause, its table is the pause's first option.
+   - If it is kept, `build-level.js`'s comment on the desk piles ("the pile
+     to climb, with a key on top") is corrected.
+2. **The shelf pair: the runway's wave.** The mouse (163) sleeps until the
+   jack over it (158) has been stopped for 1.2 s, or he comes within 100 px.
+   - **The spec,** since round 3's code was not kept:
+     `EXCITEMENT-ROUNDS-PLAN.md`, round 3, "Waves, and the guards in turn":
+     a sleeping toy has no target and does no touch damage; bullets glance
+     off it; the music doesn't count it; it wakes on screen, with a tell.
+     Round 3's measured result is in `EXCITEMENT-REPORT.md`, round 3's
+     table.
+   - **What it failed on before:** round 3's runway wave cut shots at the
+     careful bot to 2 (band ≥ 3) and person fire held to 2%. The reference
+     already sits at both edges. Watch them first.
+   - **A3 is counted here:** the jack on its shelf over the mouse's floor is
+     two heights already. Count it, with every other place that has two
+     live toys on two heights at once.
+3. **The squad: the squad's wave** (263 wakes after 257), the same spec.
+   - The squad keeps its shape: two soldiers on the floor, 6 apart.
+   - **What it failed on before:** round 3's squad wave put 66% / 57% of
+     collapses in one window. A wave makes a fight you get further into, and
+     that bunches collapses.
+   - **The waves' budget:** each wave gets one build and one tuning pass
+     (one change to its wake numbers), then its measurement. If it fails the
+     keep rule after that, it is reverted; it is not tuned further.
+4. **The desk: A5, the book-pile soldier** (rusty, col 211, row −18, patrol
+   210–215). **Its gate comes first, before any scorecard:** `[readable]`
+   must pass at col 211.
+   - **Measured by review 2: it fails.** The backdrop's luminance at its
+     spot is 0.000, because the room draws nothing above the desk top. Its
+     wind-up reads 80+ pixels against a stand of 103.
+   - No backdrop work in round 6 to fix it, and round 7 can't either: the
+     room draws nothing above its top edge.
+   - **So expect to revert it at the gate.** Log that, with the figure.
+   - **Only if the gate passes:** `BURST_FROM` (200 tiles) picks it, so the
+     bursting soldiers become '211 257 263 305', and `[burst]`'s `which`
+     follows. Its full measured misses, all under the keep rule: desktop
+     collapses 6 → 4, all at 209 (100% in one window); the sprayer 0/6 on
+     desktop; careful kills in the air 3 on a desktop seed (band ≥ 4); the
+     careful bot's touch time 51.2 s (band ≤ 50); the touch L1 share 72%
+     (band ≤ 70%); `[sprayer]`, `[rank]` (the sprayer 78.8 B on all six
+     seeds) and `[toggle]` all worse. As measured it fails points 1 and 3.
+5. **Flags, only if time remains.** 118 may become any of 118–121, the
+   landing flag any of 236–240. They change only what a collapse replays:
+   in every variant measured, nothing collapses between 238 and 257. Flag 4
+   stays (dropping it is far too hard, §2).
+
+**A3's other candidates,** if the count is short: the shelves with the
+run-down toy; the lip with the bookcase, as long as no arena toy moves.
+**The arena itself is not a candidate:** it is Fahad's piece. If a review
+wants crossfire there, it goes to the pause as a question.
+
+**If the round overruns,** give way in this order: the flags, then the
+waves (by their budget), then the A3 count. The desk key and A5's gate cost
+almost nothing and always run.
+
+**The bot rules** (written before building):
+- **A sleeping toy is no target for the bots,** as it is none for the gun:
+  the bots' target scan skips it, and they don't stop for it, until it wakes.
+- The desk key, A3 and A5: none. A5's soldier is played as any toy, with the
+  frozen dodge.
+
+**The bands,** both cameras:
+
+| Measure | Band | Why |
+|---|---|---|
+| **Headline: collapse sections; most in one 20-col window** | **≥ 2; ≤ 40% / ≤ 50%** (no worse than `ex-r4`), toward ≥ 3; ≤ 40% | Grades the round. The reference misses it (1; 67% / 75%). Missed, it goes to Fahad at the pause; the layout stays. |
+| **Headline guard against "easier": person median** | **no better than C** on either camera (score < 70) | The reference misses it on touch (75.0 B). |
+| **Headline guard against "easier": person collapses** | **≥ 7 desktop, ≥ 9 touch** (two-thirds of `ex-r4`'s 10 / 14) | The reference misses it (6 / 4). |
+| Guard against "harder": person clears | 6/6, both cameras | |
+| Toy on camera | ≥ 54% / ≥ 61% (the reference), toward ≥ 55% / 65% | |
+| Near-misses per shot that reached him | ≥ the reference (0.49 / 0.43), toward 0.87 / 0.71 | |
+| Fewest decisions in 10 s | ≥ 2, or a logged miss with the window named | |
+| Sprayer, seeds with a collapse | ≥ the reference (2/6 / 6/6), toward ≥ 4/6 | |
+| `[sprayer]`, `[rank]`, `[toggle]` | no worse than the reference's figures (round 5, point 5) | |
+| Kill gap spanning the climb | ≤ 12.5 s | |
+| ...not spanning it | ≤ 8 s | |
+| Places with two live toys on two heights (A3) | counted; ≥ 4 | |
+| Kills in the air, careful | ≥ 4 | the reference: 4 / 6 |
+| Careful time; music L1 share | 43–50 / 41–50 s; 40–70% | |
+| Everything in round 5's "met" list | still met | |
+
+**The proof:**
+- each lever's scorecard row, alone and together, both cameras, with its
+  keep-rule verdict, point by point;
+- the person bot's collapse columns, printed;
+- the suites;
+- new checks broken on purpose: the A3 place count, and the wave's wake if
+  it has a check;
+- a still of each new situation;
+- the desk key's line in the log: kept, skipped (no answer, or no) or
+  reverted (which point).
+
+**Stop and ask if:**
+- anything new on screen raises a doubt under a hard rule;
+- the person bot can't clear 6/6.
+
+A missed headline band is not a stop: it is logged, the kept levers stay,
+and it goes to Fahad at the pause. The layout is not reverted.
+
+**The review lens:** new player.
+- Does the middle of the level now ask for something?
+- Does the climb read as a breather before the desk's fight?
+- Is any new situation unfair: shot while rocking on a pencil, or under fire
+  at a respawn?
+- At the lip, the careful bot declines a dodge at col 277 on every desktop
+  seed (`LAYOUT-REWORK-PLAN.md` §3): the jump would land in the hole. Is a
+  shot you can't jump there fair, or a finding for the coordinator?
+
+---
+
+### Round 7: layout 3, the room behind it
+
+**Scope:** the back layer, re-composed for the new order. The room's
+geography stays the same walk, from the door to the far wall (`ROOM-PLAN.md`
+§3).
+- The bed, the shoebox, the slipper and the grille are composed where the
+  pieces now stand, not only shifted.
+- The stretch behind the pencils, the first jack and the shelf pair
+  (116–175) gets a landmark of its own in place of round 5's second socket,
+  drawn at its own depth.
+- **The rug:** where it ends, and with it `test-room`'s pinned columns (65,
+  155, and the fringe's `65 * TILE - 2` and `156 * TILE + 1`) and
+  `test-mouse`'s rug note, if it moves.
+- The desk lamp is checked over the moved desk.
+- The contrast checks run at every spot a toy can stand, round 6's new
+  spots included.
+
+**The room's rules hold throughout:** one depth per object; anything that
+looks climbable in the play band is climbable; nothing in the room moves in
+a bullet's colour or size; pre-rendered, never per frame.
+
+**The content limits too:** no writing beyond the blocks' single letters;
+nothing of Toy Story (no sky-and-cloud wallpaper, no articulated desk lamp,
+none of the banned list); pixel art at the current resolution.
+
+**The bot rules:** none.
+
+**The bands:**
+- every play measure as round 6 final, run for run. The back layer can't
+  move a bot, so **any difference is a bug, and is found and fixed;**
+- `test-room` coverage, no bare run over its limit;
+- readability ≥ 70% at every spot, every soldier's `[readable]` on its own;
+- `draw()` p95 at the eight spots, as round 5's band;
+- the layers baked once.
+
+**The proof:** the contact sheet and the eight stills; a still at each
+re-composed landmark; the suites; any new room check broken on purpose.
+
+**Stop and ask if:**
+- a landmark is in doubt under a content limit;
+- a toy can't be made readable at a spot without moving it. That goes to the
+  coordinator, because a toy's place is round 6's.
+
+**The review lens:** art and readability. Does the room tell you where you
+are? Does anything read as climbable that isn't? Does any toy disappear into
+the wall?
+
+---
+
+### The pause, after round 7
+
+**When:** after round 7's review and its fixes.
+- `ex-r7` is committed and tagged at the pause, not at the start of round 8,
+  so Fahad plays a committed tree.
+- Nothing of round 8 starts until he says go.
+
+**What he gets, in `FOR-FAHAD.md`, short:**
+- **Play the re-laid level:** the pencils and jacks before the desk, the
+  climb as a breather, the desk top as a fight, the room re-dressed.
+- **The figures, today against now:** the thirds of toys; the longest
+  stretch without a toy; the person bot's collapse spread and rank; the
+  careful bot's time.
+- **Any miss round 6 couldn't win back.** It is a report, not a vote on the
+  layout: he has kept layout C. Beside it, the options:
+  - **the desk key,** if he hasn't answered yet, first, with its table;
+  - the layout review's smaller "spacing only" change.
+- **A fact about his aim switch:** under C2, `[toggle]` reverses. The
+  default planted aim costs the sprayer a quarter of the wind free aim does;
+  today it is the other way round. The switch still works.
+- **His open questions,** still waiting: the guards in turn, and round 3's
+  B1 if it is still open.
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -186,12 +760,15 @@ Every rule keeps the four bots what they are:
 | 2 | four toys, the 12-shot spring, cheap feedback | none: the existing rules play them. Bands written before building. |
 | 3 | bursts, the guards waking in turn, waves | none. |
 | 4 | **bullets you can dodge (A2)** | careful and person: an enemy bullet whose path meets his box within 0.5 s is a thing to react to. On the ground, jump; in the air, nothing. The person bot reacts after its 0.2–0.4 s, timed from the shot's firing. Walker and sprayer: no dodge. |
-| 4 | **the mouse carrying a key (A7)** | none: the key falls where the mouse stops and lies on the path. If it can fall somewhere off the path, the round writes a rule before building. |
-| 5 | **wind runs down, kills wind you up (Q1)** | none: no new input. Measured with the switch on and off. |
-| 6 | **run-down toys and gun tiers (Q4)** | careful and person wind up a run-down toy their path takes them past, as they do the one there is today. One off the path is passed unless the round places it on one. |
-| 6 | **the overwound charge shot (Q3)** | careful and person: with the spring full and no target, keep holding fire once the charge is possible, and let go on the next target, after the person bot's reaction. The sprayer lets go when empty and never charges; the walker never fires. |
-| 7 | splits, marks, the chain | none: no new input. The chain is read from `stats.chains3` once it exists. |
-| 8 | **the carousel boss (Q7)** | the careful policy plays it as any toy, plus the round 4 dodge. If the boss needs a rule beyond that (a safe spot, a tell to wait for), the round writes it before tuning, and the person bot must clear 6 of 6 with it. |
+| — | **the mouse carrying a key (A7)**, now in the parking lot | none: the key falls where the mouse stops and lies on the path. If it can fall somewhere off the path, the round that calls it back writes a rule before building. |
+| 5 | layout C, the move | none: no new verb. |
+| 6 | **the waves** (a toy asleep until woken) | a sleeping toy is no target for the bots, as it is none for the gun: their target scan skips it, and they don't stop for it, until it wakes. The desk key, A3 and A5: none (A5's soldier is played as any toy, with the frozen dodge). |
+| 7 | the room behind | none. |
+| 8 | **wind runs down, kills wind you up (Q1)** | none: no new input. Measured with the switch on and off. |
+| 9 | **run-down toys and gun tiers (Q4)** | careful and person wind up a run-down toy their path takes them past, as they do the one there is today. One off the path is passed unless the round places it on one. |
+| 9 | **the overwound charge shot (Q3)** | careful and person: with the spring full and no target, keep holding fire once the charge is possible, and let go on the next target, after the person bot's reaction. The sprayer lets go when empty and never charges; the walker never fires. |
+| 10 | splits, marks, the chain | none: no new input. The chain is read from `stats.chains3` once it exists. |
+| 11 | **the carousel boss (Q7)** | the careful policy plays it as any toy, plus the round 4 dodge. If the boss needs a rule beyond that (a safe spot, a tell to wait for), the round writes it before tuning, and the person bot must clear 6 of 6 with it. |
 
 **Every switch is measured both ways:** `EX.start()` with every switch on,
 then `EX.start({ <id>: false })` for each, on both cameras. With a switch
@@ -654,3 +1231,206 @@ against the first fixed-bots column and reverted; it is not re-measured
 here (round 4 final has no game change), and its code is kept in the
 report, round 4, so it survives (N5). Round 4 final is the tree the layout
 rework re-measures from.
+
+### Round 5: layout 1, the move — its bands the C2 reference (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's layout rework and round 5; `LAYOUT-REWORK-PLAN.md` §1–§3.
+**Fahad on the desk key: none yet** (checked here and in `FAHAD-NOTES.md`).
+No question was needed this round: every step was written in the plan, and
+nothing went to the planner, the round 4 reviewer or the coordinator.
+
+**Step 1, the C2 reference.** `git archive ex-r4` twice into my
+scratchpad; in the second, `mk.js` then `sync.js` (`DESK_LAMP` 221,
+`GRILLE_COL` 283), and the scorecard cut to the 11 sections and `CHAIR`
+[176, 236]. Served by `serve.js`, freshly loaded, `EX.start()`. **It
+reproduces §3 exactly, both cameras:** person collapses 6 / 4 (296 ×2, 297,
+299, 317 ×2 / 293, 294 ×2, 317), 1 section, 67% / 75%; median 60.0 C /
+75.0 B; near-misses 20/41 / 15/35; the sprayer 2/6 / 6/6; toy on camera
+54% / 61%; kill gaps 11.4 / 11.4 and 5.7 / 5.2 s; careful time 45.4 /
+43.9 s; declined dodges 277 ×6 / none. So §3 stands and the two lists
+below stand unsorted.
+
+**Step 2, the map by hand.** `build-level.js`'s data block edited by hand
+to §1, every comment kept and each one naming a column corrected.
+**Diff guard:** `node build-level.js` and `--upper`, project against the
+reference copy: **equal byte for byte** (5904 and 9184 bytes; md5
+f83b71…cbc8 and e694f4…74031), run before any scorecard run, and again
+after the new rule went in.
+
+**The scorecard, round 5 against the reference: equal run for run.** All
+48 runs (four bots, six seeds, two cameras), every field compared
+(`kills`, `secs`, `deaths`, `deathCols`, `firedAt`, `nearMisses`, every
+share, `declined`, …): **0 differences** but the rank score, which moves
+only by the time bands (below). Both person medians are unchanged
+(60.0 C / 75.0 B). The rank scores that moved, by +0.23 to +0.56: careful
+99.77 → 100.00 A (all six desktop); desktop person seeds 2, 4, 6 (seed 2
+39.77 D → 40.32 C, the one letter that moved); desktop sprayer seed 6;
+touch sprayer all six (57.70 → 58.26 C); touch person seeds 1 and 2. The
+only check that reads them is `[rank]`, and its figures are the
+reference's (below).
+- **New, tracked: where the fewest-decisions 10 s falls:** cols **139–187**
+  on every desktop seed, **139–191** on every touch seed: from the first
+  jack across the shelf pair and the runway mouse to the chair's foot.
+  Round 6's window.
+
+**Against `ex-r4`'s bands,** as the plan sorted them before building:
+*met, and still met:* walker 0/6, careful 6/6, person 6/6; kills in the
+first 30 s 8 / 8; decisions 5.1 / 5.7; the kill gap not spanning the climb
+5.7 / 5.2 s; careful fire held 13% / 12%, person 3–5% / 3–6%; the
+sprayer's toys 7–9 / 6; careful time 45.4 / 43.9 s; L1 61% / 67%; sections
+hurt 4–6 of 11; shots at the careful bot 2 / 4; collapse to control 1.10 s;
+readability at every spot (the suites). *Missed by the layout itself*, each
+exactly as the table above predicts, with its route there: collapse
+sections and window, person collapses, the touch median B, near-misses,
+the touch fewest-decisions 1, toy on camera 54% desktop, the sprayer 2/6
+desktop, the climb's kill gap 11.4 s, and the three suite checks.
+
+**The three known misses fail with exactly the reference's figures.**
+`test-challenge` on the reference copy with this round's test edits (and
+the +1 s time bands, which the plan's careful 100.0 includes):
+- `[sprayer]`: 2/6 collapsed;
+- `[rank]` careful-and-sprayer: careful 100.0 A ×6; sprayer 77.5 B, 77.5 B,
+  77.5 B, 30.0 D, 77.5 B, 38.5 D;
+- `[toggle]`: planted 0 collapses, 375 wind to toys, 129.9 s; aim=free 13
+  collapses, 1450, 290.0 s.
+
+The project, both passes: the same three, word for word.
+
+**Suites, twice in one page:** 374/377 both passes, the three known misses
+the only failures (teach 23, desk 23, room 15, mouse 19, challenge 30/33,
+game 75, feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 55). The
+pane could not be shown (this session has no window); `test-audio`
+finished hidden anyway, both passes.
+`node build-level.js --check`: ok, 320×18 (+28 above), 3 gaps, 2 climbs,
+3 shelves, 5 checkpoints. `--curve`: 102 shelf; 116 pencil; 138 jack; 150
+the jack over the runway; 176 climb; 183 cushion; 192 springboard; 208 the
+desk mouse; 254 two soldiers; 276 the gap the jack fires across; 289 the
+toy box, as §1.
+
+**The running drop off the desk:** off the desk's end at col 224, his front
+edge comes down at **col 235.6**, the landing's flag at 238, no toy on the
+landing, the floor on screen for the last 25 of 67 falling frames.
+
+**Every new or moved check, broken on purpose** (map rules in scratch
+copies of `build-level.js` and `game.js`; the rest in `_mut/` copies,
+`_tools/mut-r5.js`, run from the main page one after another):
+- **New rule, break 1, the jack into the arena (col 291):** only "no jack
+  stands 1-6 columns past the last gap's far lip (col 282)".
+- **New rule, break 2, the gap three columns left (277–279):** the new rule
+  (far lip 279), and with it the lip mouse at 277 floating over the hole,
+  and `raised-before-gap` at 271 (the lip mouse's wall 6 tiles before it).
+- **The old rule, the runway mouse's right wall (167–168) taken away:**
+  exactly the climb rule ("r" at 163 within 4 tiles of the climb at 180)
+  and its twin `sight-on-climb` @ 180, as measured in the plan.
+- **The five-flag limit, a sixth flag at 300:** only "6 checkpoints; two to
+  five are allowed".
+- **The moved hard beat, listed at 261 again:** the unlisted break
+  `flag-in-range` @ 276 and "listed but breaks nothing" at 261, only.
+- **`test-desk`'s camera check, a soldier put on the landing at col 245:**
+  22/23, only the camera check ("toys on the landing: t@245").
+- **`[burst]`, `BURST_FROM` 260 tiles:** `[burst]` fails (the late
+  soldier at 257 fires 1 shot; bursting at "263 305").
+- **The dodge sweep, round 3's same-bearing burst (0.2 s, no dip):** fails
+  at both squad soldiers, 85 px open with one shot against 35 with the
+  burst.
+- **The stepped `[dodge]`, the landing test taken out of the rule:**
+  fails ("at the hole: jumped true, declined 0"); the ceiling test taken
+  out: fails ("under the bookcase: jumped true").
+In each `test-challenge` copy the three known misses still fail. Game
+changes move their figures (burstsame: the sprayer 3/6, planted 700 wind;
+noland: careful 92.6 A, from collapses in the hole) and the test-only
+breaks leave them as the reference.
+
+**`draw()`, ex-r4 and round 5 at twin spots, one page session:**
+**not judged.** The band asks for a shown pane, and this session has no
+window, so the pane stays hidden (as round 4 found). Measured anyway, each
+tree loaded four times in turn, 400 samples of 5 frames a spot:
+
+| Spot (ex-r4 → round 5) | ex-r4 median; p95 | round 5 median; p95 |
+|---|---|---|
+| door 8 | 0.20–0.26; 0.38–0.62 | 0.20–0.26; 0.48–0.64 |
+| duct 45 | 0.22–0.28; 0.38–0.66 | 0.22–0.28; 0.42–0.84 |
+| mouse 80 | 0.20–0.26; 0.32–0.54 | 0.20–0.28; 0.40–0.68 |
+| shelves 110 | 0.32–0.50; 0.88–1.16 | 0.26–0.32; 0.90–1.00 |
+| chair 128 → 184 | 0.48–0.78; 1.38–1.64 | 0.50–0.80; 1.10–1.68 |
+| desk 150 → 206 | 0.42–0.58; 0.94–1.58 | 0.42–0.72; 0.96–1.54 |
+| pencils 185 → 121 | 0.22–0.28; 0.42–0.86 | 0.24–0.30; 0.84–0.94 |
+| toy box 290 → 305 | 0.30–0.38; 0.82–1.02 | 0.30–0.56; 0.82–1.14 |
+
+The medians match twin to twin. The p95s swing as much between loads of
+one tree as between the trees (an earlier 120-frame pass read ex-r4's desk
+at 0.8–4.1 ms). The pencils' twin is not the same view: [121, 0] also has
+flag 118, the shelf's end and the new socket in frame. **The shown-pane
+measure is open, for the reviewer** or the next session with a window.
+
+**The eight stills** (`scorecard/ex-r5-contact.png`, at the new
+spots): the door, the first duct, the mouse and radiator, the shelves; the
+chair at 184 with its hint; the desk top at 206 with the pins, the book
+pile, the glass and the lamp at 221; the pencils at 121, flag 118 and the
+second socket over them; the toy box at 305, the far corner and its pipe at
+the level's new end, the bed behind the squad. Memory: 10 canvases,
+3.7 MB.
+
+**Every moved number** (old → new):
+
+| Where | What | Old → new | Kind |
+|---|---|---|---|
+| `build-level.js` | `COLS` | 305 → 320 | column |
+| | `SECTIONS` | 13 → 16 entries as §1 (pencils 116, jack 138, runway 150, desk +56, squad 254, gap 276, toy box 289) | columns |
+| | `PITS` last | 265–267 → 280–282 | +15 |
+| | `SHELVES` second | 225–231 → 155–161 | moved |
+| | `BLOCKS` | runway wall 221–222 → 151–152; **new** 167–168; squad 237–238/238 → 252–253/253; 251–252 → 266–267; 255–256 → 270–271; arena 273 → 288 | moved, +15 |
+| | `BOOKS` | 279–286 → 294–301 | +15 |
+| | `PILES` | 121–124 → 177–180; 152–159 → 208–215 | +56 |
+| | `WALLS` | 303–304 → 318–319 | +15 |
+| | `DESK`, `CHAIR`, `CHAIR_RAILS`, `GLASS`, `CLIMBS`, `CABLES`, `CUSHIONS`, `DESK_PINS`, `SPRINGS` | every column +56 | +56 |
+| | `TACKS` | 245 → 260 | +15 |
+| | `THINGS` | flag **118 new**; pencils 188–197 → 124–133; jack 211 → 147; shelf jack 228 → 158; runway mouse 233 → 163; desk flag 136 → 192; key 157 → 213; desk mouse 164 → 220; landing flag 182 → 238; squad 242, 248 → 257, 263; key 251 → 266; flag 4 253 → 268; lip mouse 262 → 277; jack 271 → 286; bookcase jack 283 → 298; guard 290 → 305; guard mouse 295 → 310; goal 300 → 315 | moved |
+| | `HARD_BEATS` `flag-in-range` | 261 → 276 (its reason: block 255–256 → 270–271) | +15 |
+| | the flag limit | `> 4` → `> 5`, "two to four" → "two to five", a line "up to five since layout C" | rule |
+| | **new rule** | "a gap the jack fires across" | rule |
+| | comments | the shelf soldier's patrol "14 tiles short of the chair's leg" → "ended 14 … since layout C the leg is at col 180, 70 tiles on"; the book pile's "col 159" → 215; the desk top "ends at 168" → 224; the desk mouse "cols 162-168" → 218–224; the landing "179-180, measured 2026-12-11 … the pencils six columns on" → "235-236, measured in excitement round 5", with the landing's 236–240 range and why it holds no toy; round 2's fourth toy marked "on the map before layout C"; the pencils "since layout C before the chair"; the sections' comment re-ordered; the jack at 286 "not 287 … arena wall at 288"; `PAIR_REACH`'s and `CHECK_SPACING`'s reasons given their layout C figures (16 and 62; 63 and 74) | comments |
+| `game.js` | the map, the upper rows | synced | — |
+| | `DESK_LAMP.col` | 165 → 221 | +56 |
+| | `GRILLE_COL` | 268 → 283 | +15 |
+| | `RANK_FAST`, `RANK_SLOW` | 45, 90 → 46, 91, with the reason | re-baseline |
+| | `BURST_FROM` | 200 tiles, unchanged; its comment says it picks 257, 263, 305 | column, kept |
+| | the burst comments | "before col 242" → 257; "at cols 242 and 248" → 257 and 263 (242 and 248 before layout C) | comments |
+| | the rug's comment | adds "since layout C it ends under the shelf pair; round 7 decides" (`RUG` stays 65–155) | comment |
+| | **kept, classified:** `LAMP_X = 34 * TILE` (the standing lamp, cols 0–115, unmoved); "the first mouse … on the desk, 70 columns on" (a history of the sort, true of the map it names); "col 94" in the rug's colour notes (unmoved); `climbAlong`'s 16, `GUARD_TILES`, `arenaX`, every `TILE`-scaled px figure (not columns, or read off the map) | — |
+| `room.js` | the bed | `Q(222)` → `Q(252)`, comment names the squad's left wall | moved |
+| | the shoebox | `S(196)` → `S(236)`, comment names the measured drop | moved |
+| | the slipper | `S(251)` → `S(266)` | +15 |
+| | **new** second wall socket | the socket's drawing made a loop, drawn at `P(48)` and `P(140)` | stopgap |
+| | the bed's foot-leg colour note | "stands right behind the jack" → "stood … before layout C" (the bed moved 30, the jack 15) | comment |
+| | the far corner | from `wallW`, follows `COLS` by itself; checked on the toy-box still | — |
+| | **kept:** "cols 194-204" (review 1 of the room plan's map, history) | — |
+| `test-challenge.js` | `[burst]` `which` | '242 248 290' → '257 263 305' | +15 |
+| | the dodge sweep's squad range | 200–260 → 250–270 tiles | moved |
+| | the stepped `[dodge]` | floor 262–264 → 277–279, hole 265–267 → 280–282, bookcase 282 → 297; asks at 262/282 → 277/297. **The rule: not one line changed** | +15 |
+| | comments | bookcase 279–286 → 294–301; col 267 / 265–267 → 282 / 280–282 (old figures kept in brackets); the squad wall 237–238 / col 236 → 252–253 / col 251; the stepped check's 262, 265–267, 282 → 277, 280–282, 297 | comments |
+| | `[sprayer]`, `[rank]` (careful and sprayer), `[toggle]` | the known-miss note added to each text; nothing else | known misses |
+| | **kept:** `LATER = 200 * TILE` (picks the same soldiers) | — |
+| `test-desk.js` | the camera check | "short of the pencils" → "on the landing: clear of every toy, short of its flag" | rewritten |
+| | the pencils check | reads the map: unchanged, passes | — |
+| **kept, all suites:** `test-game.js` "col 250 … col 302" and "col 250" (round 2's bot history); `test-room.js` cost spots 10–200 (spread along the level, not landmarks), "cols 194-204" (history), the rug fringe 65/156 (`RUG`, unmoved); `test-mouse.js` "cols 65-155" (`RUG`) | — |
+| `scorecard-ex.js` | `SECTIONS`, `CHAIR` | 10 → 11 sections as the plan; [120, 185] → [176, 236] | columns |
+| | **new** | where the fewest-decisions window falls | tracked |
+| | comments | "(round 5 on)" → "(excitement round 8 on)"; "(round 6)" → "(excitement round 9)" | comments |
+| `_tools/harness.js`, `EXCITEMENT-SESSION-PROMPT.md` | `HX.SPOTS` | [128,−6] → [184,−6]; [150,−20] → [206,−20]; [185,0] → [121,0]; [290,0] → [305,0] | moved |
+| `EXCITEMENT-SESSION-PROMPT.md` | the tag range | `ex-r0` to `ex-r10` → `ex-r13` | — |
+
+**Decisions, logged (all the plan's own):** the rank's time bands +1 s, a
+re-baseline for length, not the re-scale; `RUG` stays at 65–155; 11
+sections, not 10; the second socket at `P(140)` as a stopgap for round 7.
+**Mine:** the camera check's "clear of every toy" reads each toy's own
+patrol bounds (`min`/`max`, a jack its spot) against the floor between the
+desk's far end and the landing's flag; and the fewest-decisions print gives
+the columns crossed (least to most) in the first window with the fewest.
+
+**Not done:** the `draw()` band in a shown pane (above: no window here).
+Not committed: round 5 is committed at the start of round 6, after its
+review, with the layout papers. `[toggle]`'s reversal is for the
+pause's `FOR-FAHAD.md` list (the plan's point 5), not written there yet:
+that list is made at the pause.
