@@ -2502,8 +2502,10 @@ function drawTiles() {
 // picture on every load.
 const OAK = { edge: '#d6a46c', top: '#b98252', face: '#9b6a40', grain: '#87582f', joint: '#5e3b20',
               low: '#7a5030', lowGrain: '#68432a', deep: '#4a2f1d', end: '#c69564' };
-// THE RUG, under cols 65-155 (ROOM-PLAN R2, item 5; since layout C it ends
-// under the shelf pair, and excitement round 7 decides where): a cool blue-grey, so
+// THE RUG, under cols 65-166 (ROOM-PLAN R2, item 5). Since excitement round
+// 7 it ends at the runway mouse's right wall (167-168), not at col 155,
+// half-way along his runway: the shelf pair's floor is one surface, and the
+// chair climb starts on bare boards. A cool blue-grey, so
 // the rusty soldiers standing on the boards' warmest stretch have something
 // that is not warm brown under their boots. It is the floor's top course
 // there - he stands on it, nothing about the floor changes - with its
@@ -2516,7 +2518,7 @@ const OAK = { edge: '#d6a46c', top: '#b98252', face: '#9b6a40', grain: '#87582f'
 //    col 94, sat only 26 luma above it, under its 30;
 //  - #6f86b0, bluer: boots 48.1, the mouse 44 above it, the rusty soldier's
 //    body 66 below it - still on opposite sides of the floor they cross.
-const RUG = { c0: 65, c1: 155, top: '#8a9ec4', face: '#6f86b0', weave: '#627aa3', dark: '#4e6390', fringe: '#d6dbe3' };
+const RUG = { c0: 65, c1: 166, top: '#8a9ec4', face: '#6f86b0', weave: '#627aa3', dark: '#4e6390', fringe: '#d6dbe3' };
 const hashN = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 function drawBoard(c, r, x, y, g) {
   const d = r - GROUND_ROW;

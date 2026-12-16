@@ -254,7 +254,7 @@ function runRoomTests() {
       return px(Math.round(c * TILE + 10 - cam.x), GROUND_ROW * TILE + 5); };
     // The plan's columns, written here, not read back from the game: a check
     // that asks the rug where it is agrees with any rug.
-    const P0 = 65, P1 = 155;
+    const P0 = 65, P1 = 166;
     const edges = [P0 - 1, P0, P1, P1 + 1].map(course);
     const cool = p => p[2] > p[0], warm = p => p[0] > p[2];
     // The rusty soldier on the rug: his lowest drawn rows, as Lab, against
@@ -293,7 +293,7 @@ function runRoomTests() {
     const L = (c, r) => ABC_KEYS[blockLetter(c, r)];
     for (let c = 0; c < COLS; c++) for (let r = -UPPER; r < GROUND_ROW; r++) {
       if (tileAt(c, r) !== '#') continue;
-      if (c >= 65 && c <= 155 && BLOCK_PAINT[blockColour(c, r)][0] === '#3f6fa8') blueOnRug.push(`${c},${r}`);
+      if (c >= 65 && c <= 166 && BLOCK_PAINT[blockColour(c, r)][0] === '#3f6fa8') blueOnRug.push(`${c},${r}`);
       for (const [dc, dr] of [[1, 0], [0, 1]]) {
         if (tileAt(c + dc, r + dr) !== '#' || r + dr >= GROUND_ROW) continue;
         pairs++;
@@ -318,7 +318,7 @@ function runRoomTests() {
   // was painted over by the next board).
   {
     const fr = [];
-    for (const fx of [65 * TILE - 2, 156 * TILE + 1]) {
+    for (const fx of [65 * TILE - 2, 167 * TILE + 1]) {
       reset(); player.x = -9999; enemies.forEach(e => { e.alive = false; }); cam.x = Math.max(0, fx - 300); cam.y = 0; draw();
       const d = ctx.getImageData(Math.round(fx - cam.x), GROUND_ROW * TILE + 1, 1, 1).data;
       fr.push('#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join(''));

@@ -10,7 +10,7 @@
 //  rule every character in this game already follows:
 //    wall       0.6    the painted wall and its skirting, the door, a socket,
 //                      a radiator, the corner with its heating pipe
-//    furniture  0.72   what stands against the wall: the bed
+//    furniture  0.72   what stands against the wall: a school bag, the bed
 //    things     0.85   what stands out on the floor: a waste-paper bin, a
 //                      plug board, picture books, a slipper
 //  The play layer, at 1.0, is game.js's.
@@ -106,12 +106,10 @@ const Room = (() => {
 
     // A WALL SOCKET, by the first soldiers: 8.6 cm square, 30 cm up the
     // wall, at the wall's depth; a plug in it and its cable down the wall
-    // and along the top of the skirting.
-    // A second one, the same drawing, over the pencils (excitement round 5):
-    // layout C left the wall bare from about col 116 to 175, and test-room's
-    // coverage failed there. A stopgap: excitement round 7 composes that
-    // stretch.
-    for (const [col, what] of [[48, 'the socket'], [140, 'a second socket']]) {
+    // and along the top of the skirting. (Round 5's second one, over the
+    // pencils, was a stopgap; since excitement round 7 that stretch has the
+    // school bag, below.)
+    for (const [col, what] of [[48, 'the socket']]) {
       const s = cm(8.6, WALL_F), sx = P(col), sy = floorY - cm(30, WALL_F) - s;
       R(sx + 2, sy + 2, s, s, '#262236');                        // its shadow on the wall
       R(sx, sy, s, s, '#a9a3bd'); R(sx + 1, sy + 1, s - 2, s - 2, '#bdb7cf');
@@ -178,6 +176,53 @@ const Room = (() => {
     const furn = canvas(furnW, H), f = furn.getContext('2d');
     const F = (x, y, w, h, c) => { f.fillStyle = c; f.fillRect(x, y, w, h); };
     const Q = col => at(col, FURN_F, W, TILE);
+
+    // A SCHOOL BAG, dropped against the wall behind the pencils, the first
+    // jack and the shelf pair (excitement round 7: layout C left cols 116-175
+    // with no landmark of their own). A plain canvas backpack lying with its
+    // back to us, 26 cm wide and 30 tall at this layer's depth: a domed top
+    // sagging to one side, the carry loop, the two shoulder straps down its
+    // back and one of them trailing out along the floor. Soft and rounded,
+    // stepped in whole pixels, so nothing on it reads as a ledge or a rung
+    // (rule 7); no writing, no badge. A dusky brown-plum, quieter than the
+    // bed: no toy, bullet or the hero's navy shares it.
+    {
+      const bw = cm(26, FURN_F), bh = cm(30, FURN_F), bx = Q(146) - Math.round(bw / 2), by = floorY - bh;
+      const body = '#4e3d4a', lit = '#5c4957', shade = '#3f313d', strap = '#382b36', strapLit = '#4a3a47';
+      const DOME = 34, SAG = 12;
+      const topAt = x => {                                        // the top edge, column by column
+        const u = (2 * x) / bw - 1;
+        return by + Math.round(DOME * (1 - Math.sqrt(Math.max(0, 1 - u * u)))) + Math.round(SAG * Math.max(0, u));
+      };
+      f.globalAlpha = 0.3;                                       // its shadow on the wall
+      for (let x = 0; x < bw; x += 2) F(bx + x + 6, topAt(x) + 8, 2, floorY - topAt(x) - 8, '#06050c');
+      f.globalAlpha = 1;
+      for (let x = 0; x < bw; x += 2) {                          // the body
+        const top = topAt(x);
+        F(bx + x, top, 2, floorY - top, body);
+        F(bx + x, top, 2, 2, x < bw * 0.6 ? lit : body);          // the lit rim of the dome
+      }
+      F(bx, topAt(0) + 4, 3, floorY - topAt(0) - 8, lit);        // its lit side
+      F(bx + bw - 4, topAt(bw - 4) + 2, 4, floorY - topAt(bw - 4) - 2, shade);
+      F(bx + 4, floorY - 6, bw - 6, 6, shade);                   // the base, where it slumps on the floor
+      // the carry loop, standing up off the dome
+      const lx = bx + Math.round(bw * 0.4), ly = topAt(Math.round(bw * 0.4)) - 9;
+      F(lx, ly, 20, 3, strap); F(lx, ly, 3, 10, strap); F(lx + 17, ly, 3, 10, strap);
+      // the two shoulder straps, from under the loop down its back, bowing out
+      for (const [x0, x1] of [[0.36, 0.2], [0.6, 0.74]]) {
+        const top = topAt(Math.round(bw * x0)) + 6, bot = floorY - 18;
+        for (let y = top; y < bot; y += 2) {
+          const k = (y - top) / (bot - top), bow = Math.sin(k * Math.PI) * 0.06;
+          const x = bx + Math.round(bw * (x0 + (x1 - x0) * k + (x1 > x0 ? bow : -bow)));
+          F(x, y, 9, 2, strap); F(x, y, 2, 2, strapLit);
+        }
+        const bxk = bx + Math.round(bw * x1);
+        F(bxk, bot, 9, 4, '#6a6458'); F(bxk + 2, bot + 1, 5, 2, strap);   // a dull buckle at the foot of each
+      }
+      // one strap's tail, out from under it and along the floor
+      F(bx + bw - 6, floorY - 4, 52, 4, strap); F(bx + bw - 6, floorY - 4, 52, 1, strapLit);
+      mark('furniture', bx, bx + bw + 46, 'the school bag');
+    }
 
     // THE DESK is no longer drawn here. Rule 5, one depth per object: since
     // stage R3a it is the thing you climb, in the play layer, and a second
@@ -285,14 +330,30 @@ const Room = (() => {
       mark('things', bx - 3, bx + bw + 3, 'the shoebox');
     }
 
-    // A SLIPPER under the bed, by the two soldiers: felt, 25 cm long and
-    // 7 cm high, its fleece collar showing.
+    // A SLIPPER by the head of the bed, just short of the two soldiers'
+    // wall (252-253): felt, 25 cm long, kicked off and lying on its side, so
+    // it is 3.5 cm high - about a third of a jump - with its sole towards us
+    // and its fleece collar turned away into shadow. At col 266 (round 5's
+    // shift) it lay behind flag 4, the key's block and the lip mouse's
+    // wall, its white collar beside the flag's paper. Moved here in
+    // excitement round 7, standing up (7 cm, a white lit top) it lined up
+    // with the top of the squad's wall and read as the first stair onto it
+    // (REVIEW-EX-R7 M1), so it lies down: no flat lit top, nothing to step on.
     {
-      const sl = cm(25, THING_F), sh = cm(7, THING_F), sx = S(266), sy = floorY - sh;
-      T(sx, sy + 10, sl, sh - 10, '#5d4f7e'); T(sx + Math.round(sl * 0.45), sy, Math.round(sl * 0.55), sh, '#5d4f7e');
-      T(sx + Math.round(sl * 0.45), sy, Math.round(sl * 0.55), 6, '#d9d3e4');   // the fleece collar
-      T(sx, sy + 10, Math.round(sl * 0.45), 2, '#6f6192');
-      T(sx, floorY - 3, sl, 3, '#3a3150');
+      const sl = cm(25, THING_F), sh = cm(3.5, THING_F), sx = S(243), sy = floorY - sh;
+      const felt = '#5d4f7e', feltLit = '#6f6192', sole = '#3a3150', shadow = '#2a2438';
+      // the upper, a low rounded hump from toe to heel, stepped in whole pixels
+      for (let x = 0; x < sl; x += 2) {
+        const u = x / sl, hump = Math.round((sh - 6) * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) * (u > 0.85 ? 1 - (u - 0.85) * 2 : 1));
+        const top = floorY - 6 - Math.max(2, hump);
+        T(sx + x, top, 2, floorY - 6 - top, felt);
+        T(sx + x, top, 2, 1, u < 0.75 ? feltLit : felt);       // a dim edge of light, not a lit top
+      }
+      // the collar, turned away: only its dark rim shows over the heel
+      T(sx + Math.round(sl * 0.6), sy + 3, Math.round(sl * 0.3), 3, shadow);
+      // the sole, facing us, and its shadow on the boards
+      T(sx + 2, floorY - 6, sl - 4, 4, sole);
+      T(sx, floorY - 2, sl + 4, 2, shadow);
       mark('things', sx, sx + sl, 'the slipper');
     }
 

@@ -1658,9 +1658,18 @@ round 7's builder before the tag**, on the coordinator's rulings:
   | none (round 6) | 1 | 6; 1; 67% / 4; 1; 75% | 60.0 C / 75.0 B | sprayer 2/6 / 6/6; near-misses 0.49 / 0.43 | — |
   | **the shelves with the run-down toy:** a mouse on the floor under the shelves, `[104, 14, 'r']`, penned by a one-tile block at 110 (at 112 it could see the pencil at 124, and `--check` failed) | **2** (104, 110) | **3**; 1; 67% / 4; 1; 75% | **61.8 C** / 74.1 B | sprayer **0/6** / 6/6; near-misses 0.88 / **0.42** | **reverted: points 1, 2 and 3** |
   | **the lip with the bookcase:** a jack on top of the bookcase, `[295, 10, 's']` (no arena toy moved; the lip jack may not leave the floor, review 5's M1) | **1**: the bookcase stands between it and both floor jacks | **3**; 1; 67% / 4; 1; 75% | **61.8 C** / 74.1 B | sprayer **0/6** / 6/6 | **reverted: points 1, 2 and 3** |
+  | **the shelves, to the planner's spec** (answered after the round, below): `[104 → 110, 14, 'r']`, against a two-column wall `[14, 111, 112]`, col 113 clear | **2** (110, 110: the mouse and the shelf soldier see each other) | **2**; 1; **50%** / 4; 1; 75% | **61.8 C / 76.5 B** | sprayer **0/6** / 6/6; near-misses 0.88 / 0.46; person fire held 4.0 2.9 3.8 4.9 3.4 4.4 | **reverted: points 1 and 3** (fewer collapses, a higher median on both cameras, the sprayer 0/6), though it lowers the desktop window |
 
-  Both make the desktop run easier (fewer collapses, a higher median, the
-  sprayer no longer collapses), and neither moves the headline. **A3 stays
+  All three make the desktop run easier (fewer collapses, a higher median,
+  the sprayer no longer collapses), and none moves the headline to a
+  second section. **The planner's answers** (`local_045c3ae2…`, after
+  round 7 was built; the coordinator agreed): build the shelves mouse at
+  110 against a two-column wall at 111–112 (built and measured once, the
+  last row, and reverted); and **don't build the lip with the bookcase**:
+  "not built: its only high spot is the arena's bookcase; to the pause as
+  a question, with the A3 count beside it". My jack-on-the-bookcase row
+  above was my own reading, measured before that answer; it stands only as
+  a record, and the candidate goes to the pause. **A3 stays
   at 1 place, against a band of 4: missed,** and it goes to the pause with
   the headline. Neither was re-banded or re-placed after measuring. The
   placements were my readings of the plan's two phrases; I asked the
@@ -1684,3 +1693,192 @@ round 7's builder before the tag**, on the coordinator's rulings:
 - **m4** (`draw()`): the coordinator's ruling for round 7 is to measure it
   hidden on `ex-r6` and round 7 and log the band as not judged (round 7's
   entry).
+
+### Round 7: layout 3, the room behind it — its bands written before building (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's layout rework, round 7 and round 6's log; `REVIEW-EX-R6.md`;
+the session prompt's hard rules. **Round 6's review applied and `ex-r6`
+committed first** (0a1fe01, tagged; round 6's entry above).
+
+**The bands** (the plan's round 7 list, restated before the room was
+touched in the project; first drafts of the bag were tried in a scratch
+copy while the A3 candidates ran):
+- **every play measure as round 6 final, run for run:** the scorecard's
+  48 runs (four bots × six seeds × two cameras), every field of `DG()`,
+  equal to `ex-r6`'s; any difference is a bug, found and fixed;
+- **the suites:** 375/378 twice in one page (round 6's 374/377 plus m1's
+  probe), the three known misses only, word for word;
+- **`test-room` coverage:** at most 1% of camera places bare, no bare run
+  over a screen;
+- **readability ≥ 70% at every spot** (`test-room`'s `[readable]`, every
+  toy and the hero, desk and chair included), and every soldier's
+  `[readable]` in `test-challenge` on its own;
+- **`draw()` p95 at the eight spots, as round 5's band:** needs a shown
+  pane. With no window, measured hidden on `ex-r6` and on this round, and
+  logged as **not judged, for the coordinator** (the coordinator's ruling);
+- **the layers baked once** (`[baked]`);
+- **the room's rules and the content limits,** read: one depth per object,
+  nothing in the play band that looks climbable and isn't, nothing that
+  moves in a bullet's colour or size, pre-rendered; no writing, nothing of
+  Toy Story, pixel art at this resolution.
+
+**What was built** (`room.js`, `game.js`'s rug, the two room tests' pinned
+columns; nothing in play):
+- **The stretch behind the pencils, the first jack and the shelf pair
+  (116–175) has a landmark of its own: a school bag** dropped against the
+  wall, at the furniture's depth (0.72, the bed's), in place of round 5's
+  stopgap second socket at col 140 (the first socket, at 48, stays). A
+  plain canvas backpack seen from behind, 26 × 30 cm at its depth (139 ×
+  160 px), centred on col 146: a domed top sagging to one side, the carry
+  loop, two shoulder straps bowing down its back to dull buckles, one strap
+  trailing out along the floor. Stepped in whole pixels, no ledge or rung,
+  no writing or badge, a dusky brown-plum (`#4e3d4a`) that no toy, bullet
+  or the hero's navy shares. A first draft (30 × 34 cm, flat-topped, slate
+  teal, a front pocket) read as a cabinet in the stills, and was redrawn
+  before any measurement.
+- **The rug ends at col 166, not 155:** at the runway mouse's right wall
+  (167–168), so the shelf pair's floor is one surface (it ended half-way
+  along the mouse's runway) and the chair climb starts on bare boards. No
+  block changes its paint: the blocks at 151–152 were on the rug before,
+  and 167–168 are off it now as then. `test-room`'s pinned columns move with
+  it: `P1` 166, the right fringe at `167 * TILE + 1`, the blue-block rule
+  to col 166; `test-mouse`'s rug note says 65–166.
+- **The slipper** (things layer, 0.85) moves from col 266 to 243, by the
+  head of the bed, just short of the squad's wall (252–253). At 266 (round
+  5's shift) it lay behind flag 4, the key's block and the lip mouse's
+  wall, its white collar beside the flag's paper; at 246 (tried) its collar
+  tucked behind the wall's blocks.
+- **Composed where they stand, read in the stills and left:** the bed
+  starts at the squad's left wall (252) and runs over the squad, the last
+  gap and the arena to the corner; the shoebox stands at the landing,
+  behind the landing flag; the grille leans on the skirting beside the
+  duct it came off (280–282), at 283; the radiator (92) and the first
+  socket (48) are as they were.
+- **The desk lamp over the moved desk:** stands on the desk top at col
+  221, its whole shade on screen with him there, 90 px tall, glow 170 px,
+  the nearest jack 1385 px away (`test-room` `[lamp]`, and the still). It
+  is a plain stick lamp, not an articulated one.
+- **Contrast at every spot a toy can stand:** no new spots (round 6 kept
+  no toy). `test-room` `[readable]`: 57 places, the worst 78% (the mice at
+  94, 163, 277 and 310), against the band of 70%. Every soldier's
+  `[readable]` in `test-challenge` passes on its own (below).
+
+**The room's rules and the content limits, read:** one depth per object
+(the bag only at 0.72); nothing climbable-looking in the play band (the
+bag is soft and domed, its top 160 px up, far over a 62 px jump); nothing
+moves (the room is baked); no writing (`[writing]` passes); nothing of Toy
+Story or the banned list; whole-pixel rectangles at the current
+resolution.
+
+**The proof, on the round's tree** (the project served on 127.0.0.1 from
+copies in the scratchpad, each freshly loaded; `ex-r6` served beside it):
+- **Every play measure as round 6, run for run: met.** All 48 scorecard
+  runs (walker, sprayer, careful, person × six seeds × two cameras), every
+  field, hash equal to `ex-r6`'s (combined 5041d8c0), on the tree before
+  and after the slipper moved. `DG()` reads round 6's row exactly: 6 / 4
+  collapses (296 296 297 299 317 317 / 293 294 294 317), 1 section, 67% /
+  75%, 60.0 C / 75.0 B, person fire held 3.5 2.6 3.8 4.6 3.4 5.1, toy on
+  camera 54% / 61%, careful 45.4 / 43.9 s.
+- **Suites twice in one fresh page: 375/378 both passes,** the failure text
+  identical between them and the three known misses only, at the
+  reference's figures (`[sprayer]` 2/6; `[rank]` careful 100.0 A ×6,
+  sprayer 77.5 B ×4, 30.0 D, 38.5 D; `[toggle]` planted 0, 375, 129.9 s;
+  free 13, 1450, 290.0 s). teach 23, desk 23, room 15, mouse 19, challenge
+  30/33, game 76 (m1's probe), feel 39, soldier 38, rusty 21, rescue 13,
+  jack 23, audio 55. Every soldier's `[readable]` passes. (A first pair of
+  passes, started before the slipper moved, was stopped and run again on
+  the final tree.)
+- **`test-room`:** `[readable]` 57 places, worst 78% (the mouse at 94; the
+  hero by the slipper, col 246, 98%); `[coverage]` 12 landmarks, 0.0%
+  bare, longest bare run 0 px; `[baked]` 0 builds in 100 frames; `[edges]`
+  ok; `[lamp]` ok; `[cost]` 0.003–0.006 ms a frame for the room.
+- `node build-level.js --check`: ok, the map unchanged from `ex-r6`
+  (`build-level.js` not touched this round).
+- **Checks broken on purpose** (copies, each in its own fresh page):
+  - **the bag taken out:** `test-room` fails `[coverage]` alone, "13.6% of
+    camera places under a tenth covered; longest bare run 784px from camera
+    x 2240 (col 125)": the coverage check guards the new landmark;
+  - **the rug back at 155** with the tests at 166: `test-room` fails
+    exactly the two `[floor]` checks ("top course at cols 64/65/166/167:
+    … rgb(155,106,64) rgb(155,106,64)"; "at the right #b98252").
+  No new room check was written: the existing coverage and floor checks
+  carry the round, re-pinned and shown to bite.
+- **`draw()` p95 at the eight spots: not judged, for the coordinator.** No
+  window again. Hidden, three runs each, the same eight spots: `ex-r6`
+  median 0.3 ms, p95 0.8 / 0.5 / 0.8; round 7 median 0.3 ms, p95 0.9 /
+  0.7 / 0.7. The medians match; the p95s are timer noise (the room is one
+  blit per layer, 0.003–0.006 ms).
+- **The eight stills:** `scorecard/ex-r7-contact.png`. Against
+  `ex-r6-contact.png`, pixel by pixel: the pencils cell differs by 1,879
+  px (round 5's stopgap socket gone from the wall), the toy box cell by
+  14 px (noise, as review 6 measured), the other six not at all.
+- **A still at each re-composed landmark:** `scorecard/ex-r7-landmarks.png`
+  (the bag, the rug's end, the lamp on the desk, the shoebox at the
+  landing, the slipper by the bed's head, the grille by its duct).
+- **Memory:** 10 canvases, 3.7 MB, on both trees in a fresh page. (Read in
+  a page that had just drawn the sheets, it said 14 and 25 MB: an
+  artefact of measuring there, not of the round.)
+- **Switches both ways:** none exists yet.
+
+**Questions:** one, to the planner (`local_045c3ae2…`), at the start: the
+exact placements of round 6's two A3 candidates (review 6 M2), with my
+cautious readings. **The answer came after the round was built** (the
+coordinator agreed with it): the shelves mouse at 110 against a two-column
+wall, which I then built and measured once (reverted by the keep rule:
+round 6's entry); the lip with the bookcase not built, to the pause as a
+question. Nothing went to round 6's reviewer
+or the coordinator: no hard-rule doubt, no taste call beyond the ones
+listed for Fahad, no waiver.
+
+**The pause's `FOR-FAHAD.md` section** is written, at the top of the
+file, in plain words: play the re-laid level; the figures before and
+after; the desk key with both tables and its two misses, and "spacing
+only" beside it; A3's one place; flag 55; `[toggle]`'s reversal; and the
+open questions (the guards in turn, the rank's re-scale, the turnaround).
+Taste call 12 notes the slipper's move.
+
+**Not committed:** round 7 is committed as `ex-r7` at the pause, after its
+review.
+
+**Round 7's review** (`REVIEW-EX-R7.md`, lens art and readability; no
+blockers), **applied before the tag** on the coordinator's rulings:
+- **M1, the slipper reads as a step at 243:** standing there, 44 px tall
+  with a white lit top, its top lined up with the squad's two-block wall
+  and read as the first stair onto it. **Laid on its side:** `cm(3.5,
+  0.85)`, 22 px high (about a third of the 62 px jump), a low felt hump
+  stepped in whole pixels, its sole towards us, the fleece collar turned
+  away to a dark rim, no flat lit top. Same felt as before (`#5d4f7e`, a
+  dim `#6f6192` edge); a darker first try (`#4f4470`) was lost against
+  the skirting in the still and was changed before measuring. Its mark
+  (and so `[coverage]`) is unchanged. Before and after, walking in, for
+  Fahad: `scorecard/ex-r7-slipper.png` (266 on `ex-r6`; 243 standing; 243
+  lying), and taste call 12 rewritten around it.
+- **M2:** `FOR-FAHAD.md` and the report now say the bookcase jack was
+  built once in a copy and measured (3 collapses instead of 6 on the
+  laptop) before the planner's "leave the arena alone", and "the sprayer
+  stopped collapsing" is limited to the laptop (6/6 on the phone).
+- **m1–m4,** the pause's wording: the key is in the level, and the
+  question is "remove it anyway?", with his "yes" quoted alone and the
+  keep rule as the rounds' own; "spacing only" no longer claims what it
+  would do; the aim-switch paragraph says what planted aim was meant to
+  do; the key's collapses land at the end of the desk and the two
+  soldiers.
+- **m5, the bag:** left as drawn; taste call 14 asks Fahad ("a covered
+  birdcage?").
+- **N1:** taste call 12 and the session's slipper line say "by the bed".
+  **N4:** the landmarks sheet's bag cell now has the hero a few columns
+  back, so the bag and the first jack show together. N2, N3: noted, no
+  change. **`draw()`:** still not judged; the coordinator measures it with
+  Fahad.
+- **Proof after the fixes** (the final tree, fresh pages): suites twice
+  in one page, **375/378 both passes**, the failure text identical and the
+  three known misses at the reference's figures; `--check` ok; all 48
+  scorecard runs hash 5041d8c0, equal to `ex-r6`; `test-room` 15/15
+  (`[floor]` and `[coverage]` unchanged: rug 65–166 with both fringes, 0.0%
+  bare; `[readable]` worst 78%, the hero by the slipper at col 246 97%);
+  the contact sheet equal to round 7's first one but for 9 px of noise at
+  the toy box (the slipper is in none of the eight spots).
+
+**Committed as `ex-r7`, tagged, at the pause.** Nothing of round 8 starts
+until Fahad says go.

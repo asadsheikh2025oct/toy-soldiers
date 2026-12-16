@@ -289,7 +289,7 @@ function runMouseTests() {
   // The floor's two commonest colours, found rather than assumed - IN THE
   // COURSE HE RUNS ON, under his own stretch of floor. Since stage R2 the
   // floor is not one colour: boards in three courses, the lowest in shadow,
-  // and a blue-grey rug under cols 65-155, where this mouse runs. The whole
+  // and a blue-grey rug under cols 65-166, where this mouse runs. The whole
   // frame's commonest warm colour became the bottom course, 40px under his
   // feet, and the rug was not warm so it was never counted at all.
   const band = new Map();

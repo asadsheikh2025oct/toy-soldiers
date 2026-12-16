@@ -9,6 +9,136 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## The pause: layout C is built (2026-12-16)
+
+Rounds 5, 6 and 7 re-laid level 1 as you chose ("Keep layout C"). The
+work now stops until you say go. Nothing below needs doing to keep the
+game working; these are your calls.
+
+### Play the re-laid level first (5 minutes)
+
+- **The order is new:** after the shelves come the loose pencils, then the
+  first jack, then the second shelf with its jack and the mouse running
+  under it. Only then the chair and the desk, and past the desk the two
+  soldiers, the last gap and the toy box.
+- **The climb up the chair is meant as a breather,** and the desk top as a
+  fight.
+- **The room behind is re-dressed** for the new order:
+  - a school bag dropped against the wall behind the pencils and the
+    second shelf (that stretch had nothing of its own);
+  - the blue rug now runs to the wall at the end of the mouse's runway, so
+    the chair climb starts on bare boards;
+  - the slipper lies on its side by the head of the bed, just before the
+    two soldiers. It used to stand behind the fourth flag, its white top
+    beside the flag's. (Taste call 12 below has the before and after.)
+
+  Does the room still tell you where you are?
+
+### What changed, in numbers
+
+Measured with the test bots (a "person" bot with human reaction times, and
+a "careful" one), on a laptop screen and a phone screen.
+
+| | Before layout C | Now |
+|---|---|---|
+| Toys in each third of the level | 4 / 2 / 10 | 4 / 4 / 8 |
+| Longest run with no toy (the desk, both times) | 54 columns, about 6 s | 57 columns, about 6 s |
+| Person bot: collapses (laptop / phone) | 10 / 14 | 6 / 4 |
+| ...in how many parts of the level | 2 / 2 | 1 / 1 |
+| ...the share in its worst spot | 40% / 50% | 67% / 75% |
+| Person bot's rank | C / C | C / B |
+| Careful bot's time to clear | 44 s / 43 s | 45 s / 44 s |
+
+**In short: the level is more even to walk, but the person bot now
+collapses in one place only, the toy box, and on a phone it finds the
+level easier (a B).** The aim was collapses spread over at least 3 parts
+of the level. Round 6 tried four ways to win that back, and none passed
+the rule that a change must not make anything else worse. This is a
+report, not a vote: you've kept layout C. Your options are below.
+
+### 1. The desk's spare key: remove it anyway?
+
+**The key is in the level now.** You said "yes, remove the key". The
+rounds keep a change only if it makes nothing else worse, and this one
+**wins the spread back** but **misses two of those lines**, so the key was
+put back. The question is whether to take it out despite its two misses.
+
+| | With the key (now) | Without it |
+|---|---|---|
+| Person bot: collapses (laptop / phone) | 6 / 4 | 19 / 16 |
+| ...in how many parts of the level | 1 / 1 | 3 / 3 |
+| ...the share in its worst spot | 67% / 75% | 37% / 50% |
+| Person bot's rank | 60 C / 75 B | 41 C / 47 C |
+| Person bot clears | 6 of 6 | 6 of 6 |
+
+**Its two misses:**
+- **The person bot holds the trigger a little less.** The bar is "at least
+  3% of the run". Without the key it is 2.3% on one laptop run, and three
+  of the six laptop runs are under 3% (2.3, 2.7, 2.8; with the key, one is,
+  at 2.6). More of the run is spent collapsed and walking back.
+- **The person bot's rank in the test suite drops to a D:** 37.8, against
+  a C line of 40. The scorecard reads the same six runs as a C (40.6): the
+  two tools take the middle of six runs differently.
+
+(The "sprayer" bot, which holds fire and runs, also scores lower without
+the key. That is what its check wants, so it isn't a miss.)
+
+**Remove it anyway?** Without it, the end of the desk and the two
+soldiers become dangerous again (that's where the new collapses land), at
+the cost of a level that's a notch harder for a human-paced player.
+
+**The other option** a reviewer offered when layout C was planned:
+**"spacing only"**. Go back to the old order and spend the extra room as
+air between the bunched pieces (before the second shelf, between it and
+the two soldiers, before the last gap). The desk would then no longer be
+a breather in the middle. It was never built or measured, so what it
+would do to the collapses isn't known.
+
+### 2. Crossfire from two heights: 1 place, not 4
+
+The plan wanted at least 4 places where toys shoot at you from two heights
+at once. The level has 1: the second shelf, a jack above and the mouse
+below. After round 6's review two more were tried, each once, in a copy:
+- **a mouse on the floor under the first shelves,** with the shelf soldier
+  above. It made the level easier for the bots (2 collapses instead of 6
+  on the laptop, a higher rank, and the sprayer stopped collapsing on the
+  laptop; on the phone it still collapses on all six runs), so it came
+  out;
+- **a jack on top of the bookcase,** by the last gap. It was tried before
+  the planner advised leaving your arena alone. Like the shelf mouse, it
+  made the run easier for the bots (3 collapses instead of 6 on the
+  laptop), so it wasn't kept.
+
+**Would you like a toy firing from on top of the bookcase, or other
+crossfire at the toy box?** It would change the arena as you placed it,
+and as tried it made the level easier, not harder.
+
+### 3. The first flag (col 55) is a hot spot
+
+If you collapse after the first flag, you come back right in the path of
+the soldier who walks the first duct. **His patrol runs through the flag
+itself:** standing there, he shoots you point-blank within 4 s, then walks
+into you. That's half your wind in 5 s. It has been this way since before
+layout C. Round 6 fixed the same fault at the second flag by moving it
+three columns (118 to 121). **Move the first flag, or shorten his walk?**
+
+### 4. A fact about your aim switch
+
+Planted aim, the default, was meant to make running with the trigger held
+cost more than free aim. Under layout C it costs less: a bot that runs
+with fire held loses 375 wind to the toys with planted aim, and 1450 with
+free aim (no collapses, against 13). Before layout C it was the other way
+round. The switch still works; this is just what it now does.
+
+### 5. Still waiting from before
+
+- **The toy box's guards in turn:** your question below.
+- **The rank's one re-scale,** done once all the new toys are in; the
+  table is in taste call 2.
+- **Your ear on the turnaround:** bars 27–32 of the music were rewritten
+  at your word (the "Bloody Tears" resemblance). They start 41 s into the
+  track. Is it gone?
+
 ## The session
 
 ### 1. On the laptop, cold (8 minutes)
@@ -21,7 +151,7 @@ game's page, so the first "NEW BEST" you see is real.
   - **The desk and chair (gates R3a and R3b):**
     - does every climb read as climbable before you try it?
     - does the cushion feel soft?
-    - does anything look like a step that isn't? The slipper under the bed
+    - does anything look like a step that isn't? The slipper by the bed
       may (see taste call 12).
   - **The floor (gate R2):**
     - oak boards, the blue rug, the alphabet blocks;
@@ -191,12 +321,20 @@ Decisions the rounds left to you, with what was measured.
     IT") and the cushion's stayed up about three seconds after you'd done
     what they ask. Round 2 (built, not yet reviewed) clears every hint
     within 0.6 s of your doing it, as you approved in the cheap feedback.
-12. **The slipper under the bed** reads to the last reviewer as a ledge
-    within jump height, which it isn't (room rule 7). Move it back, dim it,
-    or leave it?
+12. **The slipper by the bed.** It looked like a step, so we laid it
+    down. Two reviewers read it as a ledge within jump height, which it
+    isn't (room rule 7). Round 7 moved it from behind the fourth flag to
+    the head of the bed, just before the two soldiers, where standing up
+    its top lined up with the soldiers' wall like a stair. So it now lies
+    on its side, about a third of a jump high, with no white top. Before
+    and after, walking in: `scorecard/ex-r7-slipper.png` (top: where it
+    was, standing; middle: moved, standing; bottom: now, lying down).
+    **Say if you prefer it standing, or back at its old place.**
 13. **"spread" in the HUD.** After the rescue the HUD reads "rescued 1/1
     spread", and the three pellets are the only explanation. Should it say
     "spread shot"?
+14. **The school bag** behind the pencils: a reviewer thought it could read
+    as a covered birdcage. Keep it, or redraw it?
 
 ## Answered (2026-12-16, after the round 3 review)
 

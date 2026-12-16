@@ -1031,13 +1031,47 @@ The full log, every lever's table and every break are in
 - **Suites twice in one page:** 374/377 both passes, the three known misses only, at the reference's figures. `--check`: ok. Contact sheet:
   `scorecard/ex-r6-contact.png` (the flag now at 121 in the pencils still).
 - **Its review** (`REVIEW-EX-R6.md`, no blockers), applied before the tag:
-  the key's misses corrected to two (M1); A3's two named candidates, a
-  mouse under the shelves and a jack on the bookcase, each tried alone and
-  **both reverted by the keep rule** (each made the desktop run easier: 3
-  collapses, median 61.8, the sprayer 0/6), so **A3 stays at 1 place,
-  missed** (M2); a probe that fails if flag 121 goes back to 118 (m1,
+  the key's misses corrected to two (M1); A3's named candidates (M2): the
+  mouse under the shelves, built to the planner's spec, **reverted by the
+  keep rule** (it made the desktop run easier: 2 collapses, median 61.8,
+  the sprayer 0/6 on the laptop); the lip with the bookcase, a jack on top
+  of the bookcase, **built once in a copy, measured (3 collapses instead
+  of 6, easier) and reverted; then not to be built without Fahad**, as it
+  adds a toy to his arena: a pause question. **A3
+  stays at 1 place, missed;** a probe that fails if flag 121 goes back to 118 (m1,
   broken on purpose); flag 55's cause corrected (m2); and `_tools/` noted
   as local only, kept out of git by design (m3).
+
+### Round 7: layout 3, the room behind it (2026-12-16)
+
+The full log is in `EXCITEMENT-ROUNDS-PLAN.md`, round log, round 7.
+
+- **Round 6 committed** as `ex-r6` (0a1fe01, tagged), after its review's
+  fixes (round 6's entry above).
+- **The room, re-composed for layout C** (drawing only):
+  - **a school bag** against the wall behind the pencils, the first jack
+    and the shelf pair (cols 116–175), at the bed's depth, in place of
+    round 5's stopgap second socket;
+  - **the rug ends at col 166,** at the runway mouse's right wall, not
+    half-way along his runway at 155; the room tests' pinned columns move
+    with it;
+  - **the slipper** moves from col 266 (behind flag 4 and the lip's
+    blocks) to 243, by the head of the bed, short of the squad, and after
+    review 7 (M1: standing there it read as a stair onto the squad's wall)
+    lies on its side, 22 px high, with no lit top;
+  - the bed, shoebox, grille and desk lamp read right where they stand,
+    and stay.
+- **Play unchanged, run for run:** all 48 scorecard runs hash equal to
+  `ex-r6`'s. Readability: 57 places, the worst 78% (band 70%). Coverage:
+  0% bare.
+- **Its review** (`REVIEW-EX-R7.md`, lens art and readability, no
+  blockers), applied: the slipper laid down (M1), with before-and-after
+  stills for Fahad; the bookcase try reported with its result, and the
+  sprayer's "stopped collapsing" limited to the laptop (M2); the pause's
+  wording on the key, "spacing only", the aim switch and where the key's
+  collapses land (m1–m4); the bag left, with a taste line (m5).
+- **The pause's list is in `FOR-FAHAD.md`**, under "The pause". The work
+  stops there for Fahad's go-ahead. Committed as `ex-r7`, tagged.
 
 ## Parking lot
 
