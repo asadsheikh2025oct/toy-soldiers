@@ -376,6 +376,16 @@ const KEY_WIND = 50;            // what a key puts back
 // next be touched (REVIEW-EX-R8 m3). Off, none of it: the level as ex-r7
 // left it.
 const DRAIN = 1, DRAIN_FLOOR = 25, KILL_WIND = 8, KILL_WIND_CLOSE = 14, KILL_CLOSE = 60, KILL_CAP = 75;
+// REASONS TO PLAY WELL (excitement round 10; REVIEW-L1-EXCITEMENT §8 M2 and
+// P7). None of it changes play: every bot run is field for field what it was.
+// THE CHAIN: a toy stopped within CHAIN_GAP seconds (game time) of the last
+// links to it, x2, x3...; shown on the HUD beside the spring and heard as the
+// kill's pitch going up a scale. Going down starts it again.
+// THE SPLITS: the first touch of each flag shows, for SPLIT_SHOW seconds, in
+// the HUD's place for the level's name, the time against the split your best
+// time set there.
+const CHAIN_GAP = 2.0, SPLIT_SHOW = 1.5;
+let splitShown = null;
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
 // climbs a notch every RATCHET_STEP seconds of game time, with a click and
 // a turn of the brass key at its end, instead of jumping. Only the drawing
@@ -757,7 +767,9 @@ function reset() {
   // aimed / aimedHits are what the clear screen's accuracy is made of: only
   // shots fired with a toy in range count, and a shot counts as a hit once
   // however many of its pellets land. shots / hits stay as they were.
-  stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0, drained: 0, wound: 0 };
+  stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0, drained: 0, wound: 0,
+            chain: 0, chainAt: -99, chains3: 0, chainBest: 0, splits: [] };
+  splitShown = null;
   // The art block is state too, and it used to outlive this. See ART_CLEAR.
   Object.assign(art, ART_CLEAR);
   if (art.anim) art.anim.set('idle', true);
@@ -876,7 +888,7 @@ function unwind(amount, fromX = null) {
     player.x = Math.max(0, Math.min(WORLD_W - player.w, player.x));
     player.vy = Math.min(player.vy, -170);
   }
-  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; }
+  if (player.wind <= 0) { player.wind = 0; player.down = 1.1; stats.deaths++; stats.chain = 0; }
 }
 
 // Quiet assist. Collapse three times in the same spot and the game starts
@@ -1301,7 +1313,7 @@ function update(dt) {
 
     if (!handled) {
       noteFall(player.x);
-      player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; Sfx.hurt();
+      player.wind = 0; player.vy = 0; player.down = 0.4; stats.deaths++; stats.chain = 0; Sfx.hurt();
     }
   }
 
@@ -1324,7 +1336,7 @@ function update(dt) {
     // records what you arrived with, so a collapse still costs anyone who
     // came in above 50; but touched on 25 it used to bring you back one hit
     // from collapsing, every time, and a careful bot looped there 45 times.
-    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; spawn.wind = Math.max(player.wind, FLAG_FLOOR); Sfx.checkpoint(); }
+    if (i > spawn.at && hit(player, spawn.checks[i])) { spawn.at = i; spawn.wind = Math.max(player.wind, FLAG_FLOOR); Sfx.checkpoint(); flagSplit(i); }
   }
 
   // the exit
@@ -1789,7 +1801,13 @@ const TIN = {
   s: ['#5c6ea8', '#3c4a74', '#8fa0d4', '#d8d2e4', '#c0533f'],
 };
 function kill(e, fromX) {
-  e.alive = false; stats.kills++; Sfx.killToy();
+  e.alive = false; stats.kills++;
+  // The chain (round 10): counted and heard, nothing else.
+  stats.chain = stats.chain > 0 && stats.time - stats.chainAt <= CHAIN_GAP + 1e-9 ? stats.chain + 1 : 1;
+  stats.chainAt = stats.time;
+  if (stats.chain === 3) stats.chains3++;
+  stats.chainBest = Math.max(stats.chainBest, stats.chain);
+  Sfx.killToy(stats.chain);
   const spawnedAt = Fx.count;
   const x = cx(e), y = cy(e);
   const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
@@ -3640,6 +3658,20 @@ function readBest() {
   }
   catch (e) { return null; }
 }
+// A split at the flag just touched: against the split your best time set
+// there, or the time itself when there is none.
+function flagSplit(i) {
+  stats.splits[i] = stats.time;
+  const b = readBest(), was = b && Array.isArray(b.splits) && Number.isFinite(b.splits[i]) ? b.splits[i] : null;
+  let text = `flag ${i + 1}  `, cls = '';
+  if (was === null) text += stats.time.toFixed(1) + 's';
+  else {
+    const d = Math.round((stats.time - was) * 10) / 10;
+    text += (d > 0 ? '+' : d < 0 ? '\u2212' : '\u00b1') + Math.abs(d).toFixed(1);
+    cls = d > 0 ? 'slower' : 'faster';
+  }
+  splitShown = { text, cls, until: stats.time + SPLIT_SHOW };
+}
 function writeBest(b) { try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); return true; } catch (e) { return false; } }
 
 let outro = null;
@@ -3692,6 +3724,14 @@ function keepBest() {
   o.newTime = !w || stats.time < w.time;
   o.newScore = !w || r.score > w.score;
   o.best = { time: o.newTime ? stats.time : w.time, score: o.newScore ? r.score : w.score, rank: o.newScore ? r.rank : w.rank };
+  // The splits of the run that set the best time (round 10), and the marks,
+  // kept once earned.
+  const wasSplits = w && Array.isArray(w.splits) ? w.splits : null;
+  const splits = o.newTime ? spawn.checks.map((c, i) => Number.isFinite(stats.splits[i]) ? stats.splits[i] : null) : wasSplits;
+  if (splits) o.best.splits = splits;
+  const wm = (w && w.marks) || {};
+  o.marksBefore = { every: !!wm.every, clean: !!wm.clean };
+  o.best.marks = { every: o.marksBefore.every || stats.kills === enemies.length, clean: o.marksBefore.clean || stats.deaths === 0 };
   // "NEW BEST RANK" only when the letter goes up: a C after a C was called
   // one because the score inside it rose (REVIEW-L1-R2, finding 2). And
   // nothing is claimed new when nothing could be kept (finding 9).
@@ -3773,6 +3813,14 @@ function drawOutro() {
     ctx.fillText(!outro.stored ? 'your best cannot be kept on this device'
       : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s · best rank ${b.rank}`, W / 2, 210);
   }
+  // The marks (round 10): two goals that aren't the rank, kept with your
+  // best, and the longest chain.
+  if (t >= OUTRO.best && outro.best) {
+    const line = marksLine(), segs = line.segs;
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left';
+    let x = W / 2 - line.width / 2;
+    for (const s of segs) { ctx.fillStyle = s.gold ? '#ffd36e' : '#9aa3b8'; ctx.fillText(s.text, x, 188); x += ctx.measureText(s.text).width; }
+  }
   // What comes after: there is no level 2 yet, so say so, and say what is
   // left to do on this one.
   if (t >= OUTRO.end) {
@@ -3783,6 +3831,18 @@ function drawOutro() {
                : `Level 1 of 1 - for a better rank: ${rankLever(r)}.`, W / 2, 234);
   }
   ctx.textAlign = 'left';
+}
+
+// The clear screen's marks line, in pieces, gold where this run earned it.
+function marksLine() {
+  const before = (outro && outro.marksBefore) || {};
+  const mark = (now, was, gold, dim) => now ? { text: gold, gold: true } : { text: dim + (was ? ': kept from before' : ': not yet'), gold: false };
+  const segs = [mark(stats.kills === enemies.length, before.every, 'EVERY TOY', 'every toy'), { text: '   ' },
+                mark(stats.deaths === 0, before.clean, 'NO COLLAPSE', 'no collapse')];
+  if (stats.chainBest >= 2) segs.push({ text: `   longest chain \u00d7${stats.chainBest}` });
+  ctx.save(); ctx.font = 'bold 13px system-ui';
+  const width = segs.reduce((a, s) => a + ctx.measureText(s.text).width, 0); ctx.restore();
+  return { segs, width, text: segs.map(s => s.text).join('') };
 }
 
 // A tall pencil standing on the floor, with a flag of paper on it.
@@ -3819,12 +3879,12 @@ function drawHud() {
 // 60 times a second and restarts the wind bar's CSS transition on every one, so
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
-const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1 };
+const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null };
 function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
     hudEl.innerHTML =
-      '<span class="bkey"></span><div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span>' +
+      '<span class="bkey"></span><div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span><span class="chain"></span>' +
       '<span class="name"></span><span class="res"></span><span class="hot"></span>';
     hudNodes = {
       bar: hudEl.querySelector('.wind i'),
@@ -3832,10 +3892,24 @@ function paintHud() {
       name: hudEl.querySelector('.name'),
       res: hudEl.querySelector('.res'),
       hot: hudEl.querySelector('.hot'),
+      chain: hudEl.querySelector('.chain'),
       spring: [...hudEl.querySelectorAll('.spring b')],
     };
-    hudNodes.name.textContent = LEVEL.name;
+    // The chain sits under the spring's first pip (style.css).
+    const sp = hudEl.querySelector('.spring');
+    if (sp && sp.offsetLeft) hudNodes.chain.style.left = sp.offsetLeft + 'px';
   }
+  // The level's name, or for a moment a flag's split in its place (round 10).
+  const sp = splitShown && stats.time < splitShown.until - 1e-9 && state === 'play' ? splitShown : null;
+  const nameKey = sp ? sp.text + '|' + sp.cls : LEVEL.name;
+  if (nameKey !== hudShown.name) {
+    hudNodes.name.textContent = sp ? sp.text : LEVEL.name;
+    hudNodes.name.className = 'name' + (sp ? ' split ' + sp.cls : '');
+    hudShown.name = nameKey;
+  }
+  // The chain, while it can still grow.
+  const chain = state === 'play' && stats.chain >= 2 && stats.time - stats.chainAt <= CHAIN_GAP + 1e-9 ? stats.chain : 0;
+  if (chain !== hudShown.chain) { hudNodes.chain.textContent = chain ? '\u00d7' + chain : ''; hudShown.chain = chain; }
   // The bar is the ratchet's, which follows the wind down at once and up a
   // notch at a time.
   const wind = ratchetWind();

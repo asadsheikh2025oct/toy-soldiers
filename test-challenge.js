@@ -295,6 +295,14 @@ function runChallengeTestsAsWas() {
       // eslint-disable-next-line no-global-assign
       unwind = realUnwind;
       clear();
+      // A BOT'S CLEAR ENDS HERE (REVIEW-EX-R10 M2). Left at 'clear', the
+      // page's own frames run the clear screen on, and 2.7 s later it keeps
+      // the bot's run as the device's best: its time, its splits and its
+      // marks, which are never lost. Back to play, with no clear screen, and
+      // out of the toy box, or the next frame clears again. The result above
+      // is already built; stats and the toys are left as they are, since the
+      // scorecard reads them after this returns.
+      if (state === 'clear') { state = 'play'; outro = null; player.x = spawn.start.x; player.y = spawn.start.y; player.vx = player.vy = 0; }
     }
   }
 
@@ -1014,6 +1022,27 @@ function runChallengeTestsAsWas() {
       rec('drain', 'wind running down bites: mean wind at least 3 lower for the person bot and 2 lower for the careful bot',
           e1 >= 3 && e2 >= 2,
           `person ${mean(people).toFixed(1)} off, ${mean(dp).toFixed(1)} on (${(-e1).toFixed(1)}); careful ${mean(care).toFixed(1)} off, ${mean(dc).toFixed(1)} on (${(-e2).toFixed(1)})`);
+    }
+    // A bot run never keeps a best (REVIEW-EX-R10 M2): a careful clear,
+    // then 200 of the page's own frames (3.3 s, past the 2.7 s at which the
+    // clear screen keeps one), with the game started. Nothing is written.
+    {
+      const realWrite = writeBest, keepStarted = started, writes = [];
+      const before = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
+      try {
+        // eslint-disable-next-line no-global-assign
+        writeBest = b => { writes.push(b); return true; };
+        const r = run('careful', 1, 180);
+        started = true;
+        for (let i = 0; i < 200; i++) tick(1 / 60);
+        const after = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
+        rec('best', 'a bot\'s clear keeps no best: after a careful clear and 200 frames of the page\'s own loop, nothing is written and the device\'s best is as it was',
+            r.cleared && writes.length === 0 && after === before && state !== 'clear',
+            `cleared ${r.cleared}; writes ${writes.length}${writes.length ? ' ' + JSON.stringify(writes[0]) : ''}; state ${state}; ts-best-1 unchanged ${after === before}`);
+      } finally {
+        // eslint-disable-next-line no-global-assign
+        writeBest = realWrite; started = keepStarted; clear(); reset();
+      }
     }
   } finally {
     clear(); reset(); Sfx.muted = wasMuted;

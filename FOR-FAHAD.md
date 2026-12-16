@@ -95,6 +95,8 @@ wind running down; 7 against at least 5 without). The removal stands,
 because those bands were proposed after the measuring, and a band can't be
 changed once the results are in.
 
+**Answered 2026-12-16: the 3 s shield after a gun power-up "sounds very promising, lets keep it for either level 2 or later".** Power tiers with the 3 s shield are parked for level 2 or later; level 1 doesn't retry them.
+
 **Your call:** which of these, if any, should a later round try? None of
 them is built. Round 9's reviewer tried the first two quickly on lab
 copies (probes, not builds):
@@ -136,6 +138,61 @@ bot that holds fire and runs must still collapse on at least half as many
 runs as without the change (so a masher can't be carried); the shield's
 length fixed in advance, with its neighbours checked; and the old "tier 2
 on 4 of 6 runs" bar kept, since it's the one that caught the problem.
+
+## Round 10: reasons to play well (2026-12-16)
+
+Three small things that give you a reason to play the level again, and
+to play it well. None of them changes how the level plays: the test bots
+play it exactly as they did before, run for run. Nothing new is written in
+the room; it's all on the bar at the top and on the clear screen.
+
+**What's new:**
+- **Split times at each flag.** When you touch a flag, the level's name
+  at the top is replaced for a second and a half by, say, **"flag 3
+  −0.8"**: you are 0.8 s ahead of your best run at that flag (in green),
+  or behind it (a plus, in pale red), on a small dark patch so it reads
+  against any wall. On your first clear there is no best yet, so it shows
+  your time there instead.
+- **The chain.** Stop toys quickly one after another (each within 2
+  seconds of the last) and a small gold **"×2"**, **"×3"**... appears just
+  under the shots on the bar. Each link plays the kill sound a step
+  higher, up the music's own scale (after round 10's review, so it always
+  rises and never clashes with the tune). It gives no extra power and
+  doesn't change the rank.
+- **Two marks on the clear screen,** under the stats: **"EVERY TOY"**
+  (you stopped them all) and **"NO COLLAPSE"**. Earned in that run, they
+  show in gold. Once you've earned one, it's kept on that device ("kept
+  from before"). The same line shows your longest chain.
+
+**How to try it:** play the level twice. The second time, watch the top
+of the screen as you touch each flag. On a phone, the two stills in
+`scorecard/` (`ex-r10-phone-hud.jpg` and `ex-r10-phone-clear.jpg`) show
+how it looks at 740×360.
+
+**What the test bots found:**
+- The bot that plays perfectly reaches a ×3 chain twice a run on the
+  laptop and three times on a phone. It earns both marks on every run.
+- The person-like bot reaches ×2 or ×3 on most runs. It never earns
+  "every toy" (it stops 4 to 7 of 16), and earns "no collapse" on 3 of 6
+  laptop runs and 5 of 6 phone runs.
+
+**Three questions for you** (none of these is built):
+1. **The splits reward rushing.** Measured against the perfect bot's run
+   as "your best", the person-like bot is *ahead* at every flag, in green,
+   because it skips toys the perfect bot stops. A split only measures time.
+   (The rank, which still counts toys most, pulls the other way.)
+   Round 10's reviewer suggests: **a faster split shows green only when
+   you've also stopped at least as many toys by that flag as your best run
+   had.** Otherwise it still shows the time, signed, in plain white. Yes or
+   no?
+2. **How long a split stays up:** 1.5 s now. Both reviewers think **2.5 s**
+   is easier to catch on a phone, where your eyes are on the soldier and
+   your thumbs on the pads. The flags are at least 4 seconds apart, so it
+   never runs into the next one. 1.5 or 2.5?
+3. **Listen to the new rising kill sound.** It can't be switched off,
+   because nothing in this round changes play. Does a ×3 or ×4 sound good
+   against the music? Each link goes up the music's own scale; no test bot
+   gets past ×4.
 
 ## The pause: layout C is built (2026-12-16)
 

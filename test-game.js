@@ -1041,6 +1041,40 @@ function runTestsAsWas() {
     } finally { settings.drain = keepDrain; clear(); reset(); }
   }
 
+  // ------------------------------------------------- the chain (round 10) --
+  // Excitement round 10 (P7): a toy stopped within 2.0 s of the last links
+  // to it. The figures are the plan's, as numbers. Kills are made with the
+  // game's own kill(), the clock moved by hand, every toy asleep.
+  {
+    const realKill = Sfx.killToy, links = [];
+    try {
+      reset(); clear(); enemies.forEach(e => e.alive = false); standAtX(spawn.start.x); step(2);
+      Sfx.killToy = function (link) { links.push(link); return realKill.apply(this, arguments); };
+      const e = enemies[0];
+      const k = () => { e.alive = true; kill(e, player.x); };
+      const hud = () => { paintHud(); const n = hudEl && hudEl.querySelector('.chain'); return n ? n.textContent : 'NO HUD'; };
+      k(); stats.time += 1.9; k(); stats.time += 1.9; k();
+      const three = { chain: stats.chain, c3: stats.chains3, hud: hud() };
+      stats.time += 2.1; const after = hud();
+      k(); const broke = stats.chain;
+      stats.time += 0.5; k(); const two = stats.chain;
+      player.invuln = 0; player.fresh = 0; player.wind = 10; unwind(25); const downed = { down: player.down > 0, chain: stats.chain };
+      stats.time += 0.5; k(); const fresh = stats.chain;
+      // And down by a fall into a gap, the other collapse (REVIEW-EX-R10 M1).
+      for (let i = 0; i < 300 && (player.down > 0 || player.fresh > 0); i++) step(1);   // back on his feet first
+      k(); stats.time += 0.5; k(); const before = stats.chain, dFall = stats.deaths;
+      player.x = gapAfter(spawn.checks[1].flagX / TILE) * TILE + 4; player.y = 14 * TILE; player.vx = player.vy = 0; player.invuln = 0; player.fresh = 0;
+      let fellDown = 0; for (let i = 0; i < 200 && stats.deaths === dFall; i++) { step(1); if (player.down > 0) fellDown = player.down; }
+      const fell = { deaths: stats.deaths - dFall, chain: stats.chain, before, down: +fellDown.toFixed(2) };
+      rec('chain', 'three kills 1.9 s apart make x3 (one chains3, "\u00d73" on the HUD, gone 2.1 s on); 2.1 s apart starts again at 1; going down, by a hit or by a fall into a gap, starts it again; the kill sound is given each link',
+          three.chain === 3 && three.c3 === 1 && three.hud === '\u00d73' && after === '' && broke === 1 && two === 2 &&
+          downed.down && downed.chain === 0 && fresh === 1 && fell.before === 2 && fell.deaths === 1 && fell.chain === 0 &&
+          stats.chainBest === 3 && links.join(',') === '1,2,3,1,2,1,1,2',
+          `x${three.chain}, chains3 ${three.c3}, HUD "${three.hud}", 2.1 s later "${after}"; after a 2.1 s gap ${broke}, then ${two}; ` +
+          `down ${downed.down}, chain ${downed.chain}, next kill ${fresh}; into a gap at x${fell.before}: collapses +${fell.deaths}, chain ${fell.chain}; best ${stats.chainBest}; links ${links.join(',')}`);
+    } finally { Sfx.killToy = realKill; clear(); reset(); paintHud(); }
+  }
+
   reset(); clear();
   const bestAfter = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
   rec('best', 'the suite leaves the player\'s own best as it found it', bestAfter === bestBefore,

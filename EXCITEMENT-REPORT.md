@@ -1204,7 +1204,73 @@ for Fahad, and the coordinator ruled on each:
 
 Committed as `ex-r9`.
 
+### Round 10: reasons to play well (2026-12-16)
+
+Lens: phone and touch. The plan's section "Round 10" (scope and bands,
+written before building) and the round log, round 10.
+
+- **Built, with no switch** (the section's "play untouched"):
+  - split times at each flag against the best's splits, for 1.5 s in the
+    HUD's name;
+  - the chain (2.0 s between kills; ×n beside the spring; the kill's pitch
+    up a major scale a link; no power, no rank);
+  - "EVERY TOY" and "NO COLLAPSE" marks on the clear screen, kept with the
+    best, with the longest chain on the same line.
+- **R2:** the suites pass 390/393 twice, with the three known misses only.
+- **R1, play untouched:** the scorecard's 48 runs hash 4534a658 (drain on,
+  = `ex-r8`) and 999c5170 (drain off, = `ex-r7`), with `chains3` read as
+  `null`.
+- **D1–D4 met:**
+  - the careful bot reaches ×3 2 / 3 times a run (laptop / phone), with
+    its longest chain 3 / 4;
+  - the sprayer never passes ×2;
+  - a split shows at all 5 flags of every bot run, 1.5 s each;
+  - "every toy" is earned by careful 12 / 12 and person 0 / 12;
+  - "no collapse" is shown exactly on the runs with none.
+- **T1 met:** on two phones the HUD ends 135 px or more short of the
+  icons; the marks line fits between the stats and the best line.
+  **T2:** two phone stills, in `scorecard/`.
+- **Five new checks**, each broken on purpose (eleven breaks; one remade
+  stronger, because its first version didn't reach what the check
+  guards).
+- **R3, met on the coordinator's ruling:** the instrument was too noisy
+  (unseeded sheets of one tree differ by 12 px), so it was measured seeded
+  instead: 0 px against `ex-r9`, met. The band is unchanged. Contact
+  sheets are compared seeded from now on.
+- **For Fahad:** the splits reward rushing (the person bot is ahead of the
+  careful bot's best at every flag). Asked in `FOR-FAHAD.md`.
+- **Tracked:** the plan's "chain ×3 ≥ 3 a run" is met on the phone (3)
+  and missed on the laptop (2).
+- **Committed** as `ex-r10`, after its review (below).
+
+### Round 10's review: the outcomes (2026-12-16, before `ex-r10`)
+
+`REVIEW-EX-R10.md` (lens phone and touch): no blockers. Play is untouched
+and the features do their job on a phone. The coordinator ruled on each
+finding:
+- **M1:** three real bugs passed the new checks (a fall not resetting the
+  chain, the signs swapped, "NO COLLAPSE" stored after a collapse). The
+  checks now catch each one, proved by re-breaking.
+- **M2:** a bare bot `run()` left in a visible page could save its clear
+  over the device's real best, marks and all. `run()` now ends a bot's
+  clear and moves him out of the toy box. The review's two lines alone
+  weren't enough: he cleared again on the next frame, as measured. A new
+  `[best]` check guards it.
+- **M3:** the chain's pitch is on the music's D minor pentatonic from D4,
+  with no wobble from link 2, so it always rises. The melody checks pass.
+- **Minors:** a dark backing behind the split and the ×N, measured where
+  they show against the new standing rule (≥ 4.5 median, ≥ 3 brightest
+  5%): red 8.2 / 4.0, green 13.2 / 6.5, ×N 10.2 / 9.1. The split keeps its
+  two spaces. The ×N no longer shifts the split. The 568-wide HUD overlap
+  predates the round and goes to round 12.
+- **For Fahad:** green splits only with at least as many toys stopped (the
+  reviewer's idea), 2.5 s splits, and listening to the rising kill sound.
+
 ## Parking lot
+
+- **Power tiers with the 3 s shield (round 9, M2's probe):** parked for
+  level 2 or later, at Fahad's word on 2026-12-16 ("sounds very promising,
+  lets keep it for either level 2 or later"). Level 1 doesn't retry them.
 
 - **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up
   is the hanging cord, found by chance, and the climb hint fires at the

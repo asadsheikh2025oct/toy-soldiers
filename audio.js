@@ -297,11 +297,22 @@ const Sfx = {
   // frozen frames of hit-stop with a reversing shake inside them: an impact,
   // not a sustain, and it has to land on the first of the three. A struck
   // tin body, then the spring letting go underneath it.
-  killToy() {
-    Audio2.tin(Audio2.vary(300), 0.22, 0.085);
+  // A CHAIN (excitement round 10) steps it up the track's own scale, D minor
+  // pentatonic on D4, a link at a time: link 1 is the kill as it always was
+  // (struck near 300 Hz, with its wobble); from link 2 the tin is tuned, no
+  // wobble, so every link is surely higher than the last (REVIEW-EX-R10 M3:
+  // a major scale from 300 Hz with the wobble fell on 13.5% of x3 -> x4, and
+  // its third and seventh clashed with the music's F and C). Every step is
+  // 2 or 3 semitones: D F G A C D F G, and x8 and on hold the top G.
+  killToy(link = 1) {
+    const PENTA = [0, 3, 5, 7, 10, 12, 15, 17], n = Math.max(1, link | 0);
+    const tuned = n >= 2, up = Math.pow(2, PENTA[Math.min(7, n - 1)] / 12);
+    Audio2.tin(tuned ? 293.66 * up : Audio2.vary(300), 0.22, 0.085);
     Audio2.hiss(0.1, 0.07, 150, 2600, 0.01);
     Audio2.ratchet(7, 0.22, 900, 0.03, 1.8, 0.04);           // the spring unwinding
-    Audio2.tone(190, 70, 0.3, 'triangle', 0.05, 0.05);
+    // The triangle under it: as it was at link 1; from link 2, D3 an octave under the tin.
+    const tri = tuned ? 146.83 * up : 190;
+    Audio2.tone(tri, tri * 70 / 190, 0.3, 'triangle', 0.05, 0.05);
     Audio2.duck(0.55, 0.45);
   },
   // Being hurt: the same three frames, from the inside. Lower, with the

@@ -23,6 +23,17 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
   background: rgba(0,0,0,0.45); overflow: hidden; }
 .wind i { display: block; height: 100%; background: linear-gradient(90deg, #e3c04a, #4cd38a); transition: width .12s; }
 .hud .hot { color: #ffd36e; }
+/* Round 10: the chain under the spring, and a flag's split in the name's place.
+   Each on a dark backing, so it reads on a bright patch of wall (REVIEW-EX-R10
+   m2; the plan's HUD contrast rule). The chain is out of the row's flow, so
+   it coming and going never shifts the split beside it (m4); the split keeps
+   its two spaces (m3). */
+.hud .chain { position: absolute; top: 16px; left: 110px; color: #ffd36e; font-weight: bold;
+  padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,0.7); }
+.hud .chain:empty { display: none; }
+.hud .name.split { font-weight: bold; white-space: pre; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,0.7); }
+.hud .name.faster { color: #bfe3c8; }
+.hud .name.slower { color: #d8a08a; }
 /* THE BRASS KEY at the wind bar's end (stage D): the key on his back, the
    thing a key pickup winds. Drawn in whole pixels with box-shadows: a bow,
    a shaft and a bit. Each click of the ratchet flips it, so it turns. */

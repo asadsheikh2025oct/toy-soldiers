@@ -777,6 +777,121 @@ async function runTeachTestsAsWas() {
           Object.keys(r).length === 6 && Object.values(r).every(v => v === true),
           Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
     }
+    // ---------------------------------- reasons to play well (round 10) --
+    // REVIEW-L1-EXCITEMENT §8 M2. A test BEST_KEY throughout. The figures are
+    // the plan's (1.5 s, five flags), as numbers.
+    {
+      const keepKey10 = BEST_KEY;
+      const nameText = () => { paintHud(); const n = hudEl && hudEl.querySelector('.name'); return n ? n.textContent : 'NO HUD'; };
+      const nameClass = () => { const n = hudEl && hudEl.querySelector('.name'); return n ? n.className : ''; };
+      // Every toy asleep, then the flags touched in turn at 10 s apart, then
+      // the toy box: the clear runs to its end, which keeps the best.
+      const touchFlags = (kills, deaths, late = 0) => {
+        reset(); clear(); Fx.clear(); enemies.forEach(e => { e.alive = false; }); grace = 0;
+        const seen = [];
+        spawn.checks.forEach((c, i) => {
+          stats.time = 10 * (i + 1) + late; player.x = c.x + c.w / 2 - player.w / 2; player.y = c.y + c.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+          steps(1);
+          const at = stats.time, shown = nameText(), cls = nameClass();
+          stats.time = at + 1.4; const still = nameText();
+          stats.time = at + 1.6; const gone = nameText();
+          stats.time = at;
+          seen.push({ shown, cls, still, gone });
+        });
+        stats.kills = kills; stats.deaths = deaths;
+        const g = spawn.goal;
+        player.x = g.x - 30; player.y = g.y + g.h - player.h; player.vx = player.vy = 0;
+        for (let i = 0; i < 90 && state !== 'clear'; i++) { keys.right = true; steps(1); }
+        clear();
+        while (outro && outro.t < OUTRO.panel) outroStep(1 / 60);
+        outroSkip();
+        return seen;
+      };
+      try {
+        BEST_KEY = 'ts-test-best'; localStorage.removeItem(BEST_KEY);
+        // [splits]
+        const first = touchFlags(0, 1);
+        const stored = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+        const second = touchFlags(0, 1);
+        // Behind, then ahead, by a second at every flag (REVIEW-EX-R10 M1):
+        // the sign and the colour, read, not just the same run replayed.
+        const behind = touchFlags(0, 1, 1.0), ahead = touchFlags(0, 1, -1.0);
+        const signedOk = behind.every((r, i) => r.shown === 'flag ' + (i + 1) + '  +1.0' && /slower/.test(r.cls)) &&
+                         ahead.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && /faster/.test(r.cls));
+        localStorage.setItem(BEST_KEY, JSON.stringify({ time: 50, score: 50, rank: 'C' }));
+        reset(); stats.time = 3; flagSplit(0); const oldRec = nameText();
+        const fives = spawn.checks.length === 5;
+        const firstOk = first.length === 5 && first.every((r, i) => new RegExp('^flag ' + (i + 1) + '  \\d+\\.\\ds$').test(r.shown) && r.still === r.shown && r.gone === LEVEL.name);
+        const secondOk = second.length === 5 && second.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u00b10.0' && /faster/.test(r.cls) && r.still === r.shown && r.gone === LEVEL.name);
+        const storedOk = stored && Array.isArray(stored.splits) && stored.splits.length === 5 && stored.splits.every(Number.isFinite);
+        rec('splits', 'each flag shows its split for 1.5 s in the name\'s place: the time on a first run, against your best\'s split after ("\u00b10.0" for the same run, "+1.0" slower a second behind, "\u22121.0" faster a second ahead); the best keeps the 5; a best with no splits still counts',
+            fives && firstOk && storedOk && secondOk && signedOk && /^flag 1  3\.0s$/.test(oldRec) && readBest() !== null,
+            `flags ${spawn.checks.length}; first run: ${first.map(r => '"' + r.shown + '"/' + (r.still === r.shown) + '/"' + r.gone + '"').join(' ')}; ` +
+            `stored ${stored && JSON.stringify(stored.splits)}; second: ${second.map(r => '"' + r.shown + '" ' + r.cls).join(', ')}; ` +
+            `a second behind: ${behind.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a second ahead: ${ahead.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a best with no splits: "${oldRec}"`);
+
+        // [marks]
+        const marks = () => {
+          const seen = [], real = ctx.fillText;
+          ctx.fillText = function (t, x, y) { seen.push({ t: String(t), y, gold: ctx.fillStyle === '#ffd36e', px: +((/(\d+)px/.exec(ctx.font) || [0, 0])[1]) }); return real.apply(this, arguments); };
+          try { drawHud(); } finally { ctx.fillText = real; }
+          return seen;
+        };
+        localStorage.removeItem(BEST_KEY);
+        const toys = enemies.length;
+        touchFlags(toys, 0); stats.chainBest = 3; const m1 = marks(), w1 = marksLine().width;
+        const kept1 = JSON.parse(localStorage.getItem(BEST_KEY)).marks;
+        touchFlags(0, 2); stats.chainBest = 1; const m2 = marks();
+        const kept2 = JSON.parse(localStorage.getItem(BEST_KEY)).marks;
+        localStorage.removeItem(BEST_KEY);
+        touchFlags(0, 1); const m3 = marks();
+        const kept3 = JSON.parse(localStorage.getItem(BEST_KEY)).marks;
+        const at = (m, re) => m.find(z => re.test(z.t));
+        const ok1 = at(m1, /^EVERY TOY$/) && at(m1, /^EVERY TOY$/).gold && at(m1, /^NO COLLAPSE$/) && at(m1, /^NO COLLAPSE$/).gold && at(m1, /longest chain \u00d73$/);
+        const ok2 = at(m2, /^every toy: kept from before$/) && !at(m2, /^every toy: kept/).gold && at(m2, /^no collapse: kept from before$/) && !at(m2, /chain/);
+        const ok3 = at(m3, /^every toy: not yet$/) && at(m3, /^no collapse: not yet$/);
+        const line = at(m1, /^EVERY TOY$/), coll = at(m1, /^collapses /), best = at(m1, /best /);
+        const placed = line && coll && best && line.y - 13 > coll.y && line.y + 4 < best.y - 14 && line.px >= 11 && w1 <= 600;
+        rec('marks', 'the clear screen marks EVERY TOY and NO COLLAPSE in gold when earned, "kept from before" once earned, "not yet" before, and the longest chain; kept with the best; under the stats, over the best line, at most 600 px wide',
+            !!(ok1 && ok2 && ok3 && placed) && kept1.every && kept1.clean && kept2.every && kept2.clean && kept3.every === false && kept3.clean === false,
+            `earned: ${m1.filter(z => z.y === (line && line.y)).map(z => (z.gold ? '*' : '') + z.t).join('|')}; later: ${m2.filter(z => /kept|not yet|chain/.test(z.t)).map(z => z.t).join('|')}; ` +
+            `fresh: ${m3.filter(z => /not yet/.test(z.t)).map(z => z.t).join('|')}; kept ${JSON.stringify(kept1)} then ${JSON.stringify(kept2)}, fresh with a collapse ${JSON.stringify(kept3)}; ` +
+            `y ${line && line.y} between ${coll && coll.y} and ${best && best.y}, ${line && line.px}px, ${w1.toFixed(0)} px wide`);
+      } finally { localStorage.removeItem('ts-test-best'); BEST_KEY = keepKey10; clear(); reset(); paintHud(); }
+    }
+
+    // [hud-phone]: the real page on two phones, touch, the HUD at its widest.
+    {
+      const rows = []; let ok = true;
+      for (const [w, h] of [[740, 360], [844, 390]]) {
+        const { f, d, w: win } = await page(w, h, true);
+        try {
+          await new Promise(res => setTimeout(res, 300));
+          const sp = d.getElementById('splash'); if (sp) sp.remove();
+          const g = win.eval('(() => { paintHud(); return true; })()');
+          const hud = d.getElementById('hud');
+          const set = (sel, t) => { const n = hud.querySelector(sel); if (n) n.textContent = t; return !!n; };
+          const icons = [...d.querySelectorAll('.icon')].map(n => n.getBoundingClientRect()).filter(r => r.width > 0);
+          const iconLeft = Math.min(...icons.map(r => r.left));
+          const measure = label => {
+            const r = hud.getBoundingClientRect();
+            const words = [...hud.querySelectorAll('span')].filter(n => n.textContent).map(n => parseFloat(getComputedStyle(n).fontSize));
+            const kids = [...hud.children].map(n => n.getBoundingClientRect()).filter(q => q.width > 0);
+            const right = Math.max(...kids.map(q => q.right));
+            const good = right <= iconLeft - 8 && r.top >= 0 && Math.min(...words) >= 11;
+            ok = ok && good;
+            rows.push(`${w}x${h} ${label}: right ${right.toFixed(0)}, icons from ${iconLeft.toFixed(0)}, smallest ${Math.min(...words)}px${good ? '' : ' — FAILS'}`);
+          };
+          const has = set('.chain', '\u00d78') && set('.hot', 'spread') && set('.res', 'rescued 1/1') && set('.name', 'The Bedroom Floor');
+          if (!has || !g) { ok = false; rows.push(w + 'x' + h + ': NO HUD NODES'); continue; }
+          measure('widest');
+          set('.name', 'flag 5  \u221210.4'); hud.querySelector('.name').className = 'name split slower';
+          measure('split up');
+        } finally { f.remove(); }
+      }
+      rec('hud-phone', 'on two phones, touch, the HUD at its widest (x8, spread, a split up) ends 8 px or more left of the icons, every word 11 px or more',
+          ok, rows.join('; '));
+    }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;
   }

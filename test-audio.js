@@ -206,6 +206,47 @@ async function runAudioTestsAsWas() {
           (missing.length ? ` — MISSING: ${missing.join(', ')}` : '') + (extra.length ? ` — NEW: ${extra.join(', ')}` : ''));
     }
 
+    // ------------------------------------------------ the chain's pitch --
+    // Excitement round 10 (P7), as REVIEW-EX-R10 M3 tuned it: link 1 is the
+    // kill as it was (near 300 Hz, with its wobble); from link 2 the tin is
+    // D minor pentatonic on D4 (293.66 Hz): +3 +5 +7 +10 +12 +15 +17
+    // semitones for links 2-8, held from 8 on. The figures are written here,
+    // not read from audio.js. Measured from the render: the strongest partial
+    // within 1.5 semitones of where the tin's lowest should be, in the first
+    // 80 ms, from a zero-padded FFT with a parabolic peak.
+    {
+      const peakNear = (x, hz) => {
+        let on = 0; while (on < x.length && Math.abs(x[on]) < 1e-3) on++;
+        const M = 65536, L = Math.round(SR * 0.08), re = new Float64Array(M), im = new Float64Array(M);
+        for (let k = 0; k < L && on + k < x.length; k++) re[k] = x[on + k] * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / (L - 1)));
+        fft(re, im);
+        const mag = k => Math.hypot(re[k], im[k]);
+        let best = 0, bk = 0;
+        for (let k = Math.floor(hz * Math.pow(2, -1.5 / 12) * M / SR); k <= Math.ceil(hz * Math.pow(2, 1.5 / 12) * M / SR); k++) if (mag(k) > best) { best = mag(k); bk = k; }
+        const a = mag(bk - 1), b = mag(bk), c = mag(bk + 1), d = 0.5 * (a - c) / (a - 2 * b + c || 1);
+        return (bk + d) * SR / M;
+      };
+      const D4 = 293.66, PLAN = [3, 5, 7, 10, 12, 15, 17];
+      const got = [];
+      for (let link = 2; link <= 9; link++) {
+        const want = D4 * Math.pow(2, PLAN[Math.min(7, link - 1) - 1] / 12);
+        got.push({ link, want, hz: peakNear(await render(() => Sfx.killToy(link), 1), want) });
+      }
+      const ones = [];
+      for (const seed of [1, 2, 3, 4, 5, 6]) ones.push(peakNear(await render(() => Sfx.killToy(1), 1, { seed }), 300));
+      const tuned = got.filter(g => g.link <= 8).every(g => Math.abs(12 * Math.log2(g.hz / g.want)) <= 0.3);
+      const rises = got.slice(0, 7).every((g, i) => i === 0 || g.hz > got[i - 1].hz) && Math.max(...ones) < got[0].hz;
+      const held = Math.abs(12 * Math.log2(got[7].hz / got[6].hz)) <= 0.05;
+      const k1 = await render(() => Sfx.killToy(1), 1), k0 = await render(() => Sfx.killToy(), 1);
+      // Within 1e-6: two renders of the same call differ by about 1.5e-8 (float).
+      let diff = k0.length === k1.length ? 0 : Infinity; for (let i = 0; i < k0.length; i++) diff = Math.max(diff, Math.abs(k0[i] - k1[i]));
+      const same = diff <= 1e-6;
+      rec('chain-pitch', 'each link of a chain is struck higher than the last: links 2-8 on D minor pentatonic from D4 (\u00b10.3 semitone), held from 8 on, every lone kill (six wobbles) under link 2; a kill with no link given is the lone one (within 1e-6)',
+          tuned && rises && held && same,
+          `lone ${ones.map(h => h.toFixed(1)).join(' ')} Hz; ${got.map(g => 'x' + g.link + ' ' + g.hz.toFixed(1) + ' (' + (12 * Math.log2(g.hz / g.want)).toFixed(2) + ')').join(', ')}; ` +
+          `tuned ${tuned}, rises ${rises}, held ${held}; killToy() equal to killToy(1): ${same} (largest difference ${diff.toExponential(1)})`);
+    }
+
     // ------------------------------------------------------------ coverage --
     // The audio equivalent of a clip that is named and never advances: a
     // voice with no call site is a sound the player never hears, and a call

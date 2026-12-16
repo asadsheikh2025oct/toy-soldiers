@@ -183,6 +183,8 @@ window.EX = (() => {
         drained: m.drained, wound: m.wound,
         // Its review's measure (E1, E2): player.wind averaged over every frame.
         wmean: m.frames ? m.wsum / m.frames : 0,
+        // Round 10's chain: the longest a run made.
+        chainBest: stats.chainBest === undefined ? null : stats.chainBest,
       };
     } finally { f.hook = null; }
   }
@@ -239,6 +241,7 @@ window.EX = (() => {
       'wind: lowest, dips below 50, recoveries, careful': C.map(r => `${Math.round(r.lowWind)},${r.dips},${r.recoveries}`).join(' '),
       'power held, person': pct(P.map(r => r.powerShare)),
       'chain x3 or more, careful': C[0].chains3 === null ? '— (no chain yet)' : rng(C.map(r => r.chains3), 0),
+      'longest chain, careful; person (by seed)': C.map(r => r.chainBest).join(' ') + '; ' + P.map(r => r.chainBest).join(' '),
       'sections the person bot is hurt in': rng(P.map(r => r.hurtSections), 0) + ' of ' + SECTIONS.length + ' (' + [...new Set(P.flatMap(r => r.hurtWhere))].join(', ') + ')',
       // Round 4's dodge: jumps taken, and dodges declined because the jump
       // would land in a hole or on a pin, by column (tracked, not banded).

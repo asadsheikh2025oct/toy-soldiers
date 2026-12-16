@@ -111,7 +111,7 @@ switch on:
 | 9 | **Power grows, and the charge shot** (Q4 and Q3), behind their switch: three run-down toys, gun tiers, a hit costs a tier, overwinding fires a charged shot. Shown on the HUD (A6). | new player |
 | 10 | **Reasons to play well:** split times at each flag against your best, "every toy" and "no collapse" marks on the clear screen, the kill chain. | phone and touch |
 | 11 | **The carousel boss** at the toy box, behind its switch: a wind-up tin carousel, a new enemy type. Designed against the hard rules first (nothing like Toy Story or Metal Slug, no banned toy). Its own pattern, telegraphs and contrast checks. | art and readability, plus the content limits |
-| 12 | **A cold whole-level review,** with every switch on, both viewports, then its fixes. | new player |
+| 12 | **A cold whole-level review,** with every switch on, both viewports, then its fixes. Carried to it: the three known misses (`[sprayer]`, `[rank]`, `[toggle]`), and the HUD running into the music button on 568-wide phones (it reached 447 against the icons at 432 before round 10; REVIEW-EX-R10 m1). | new player |
 | 13 | **Verification only:** a fresh reviewer checks every fix since round 12 and every target above. `FOR-FAHAD.md` becomes one session again. | verification |
 
 **A7, the key-carrying mouse, is in the parking lot.** It is behaviour code
@@ -119,6 +119,13 @@ on two types, round 6's size again, and the one stretch it was meant for,
 the landing, is closed by layout C's fifth flag (`LAYOUT-REWORK-PLAN.md`
 §2). Round 12's cold review may call it back if the middle is still quiet;
 it would then need a round of its own.
+
+**Power tiers with the 3 s shield are in the parking lot too,** for level 2
+or later (Fahad, 2026-12-16: it "sounds very promising, lets keep it for
+either level 2 or later"). Round 9's reviewer probed it on a lab copy:
+without the cork, it met every band. Level 1 doesn't retry it. A retry
+writes the shield's length before measuring and checks 2 s and 4 s either
+side (`REVIEW-EX-R9.md` M2, m1).
 
 If rounds overrun: **in round 6, the flags give way first, then the waves
 (by their budget), then the A3 count;** then round 10's marks. The music,
@@ -137,7 +144,12 @@ As in `LEVEL1-ROUNDS-PLAN.md`, with these carried over unchanged:
 - one tagged commit per round, \`ex-r0\` to \`ex-r13\`, made at the start
   of the next round (but `ex-r7`, made at the pause);
 - every new check broken on purpose before it is trusted;
-- the scorecard row each round, and the same eight stills.
+- the scorecard row each round, and the same eight stills;
+- *(adopted at round 10's review)* **new HUD text is readable where it
+  shows:** a contrast of at least 4.5 : 1 against the median, and at
+  least 3 : 1 against the brightest 5%, of the canvas pixels behind it,
+  measured at the moments it appears (any backing counted, the text shadow
+  not).
 
 **What changes from level 1's plan:**
 - **This is a play run, not an art run.** The bots' bands are re-set by
@@ -1032,6 +1044,153 @@ cameras with the drain on, then checked with it off:
   coordinator told: the plan's "can't clear 6 of 6 after a round of
   tuning", in both directions.
 - **PO1–PO3 are never tuned.**
+
+---
+
+## Round 10: reasons to play well (splits, marks, the chain) — written before building (2026-12-16)
+
+*The plan's row 10: `REVIEW-L1-EXCITEMENT` §8 M2 (split times at each
+flag, "every toy" and "no collapse" marks kept with your best) and P7, the
+chain, which A6 ties to the feedback. Lens: phone and touch. The bands are
+written before any of it is built and don't change after measuring.*
+
+**Measured before writing** (`ex-r9`, whose code is `ex-r8`'s; a fresh
+page; the drain on; kill times read once a frame from the scorecard's hook):
+- Five flags, at cols 54, 120, 191, 237 and 267. 16 toys.
+- Chains, as "times a run ×3 was reached / the longest chain", per seed,
+  for a window between kills of:
+
+  | window | careful, laptop | careful, phone | person, laptop | person, phone | sprayer |
+  |---|---|---|---|---|---|
+  | 1.5 s | 1/3 every seed | 2/3 | 1 0 1 0 1 0 ×3 | 0 1 1 1 1 1 | 0, longest 2 |
+  | **2.0 s** | **2/3** every seed | **3/4** | 1 0 1 0 1 0 | 0 1 1 1 1 1 | 0, longest 2 |
+  | 2.5 s | 4/4 | 3/7 | as 2.0 | as 2.0 | 0 |
+  | 3.0 s | 3/7 | 3/7 | as 2.0 | as 2.0 | 0 |
+
+- **The window is P7's "about 2 s", fixed at 2.0 s.** It is not fitted to
+  the plan's end target ("chain ×3 or more, careful bot, ≥ 3 a run"): 2.0
+  meets it on the phone and misses it on the laptop (2), where 2.5 would
+  meet both. That target stays tracked, as Q1's dips were in round 8. At 3
+  s the careful bot's longest chain is 7, most of the toy box: a chain that
+  long says nothing.
+
+**Scope** (`game.js`, `audio.js` (one argument), `style.css` (the HUD),
+`scorecard-ex.js` (fields only), new checks; nothing in `build-level.js`,
+the map, `room.js` or the art; **nothing drawn in the room**: the new
+words are on the HUD and the clear screen only):
+- **No switch.** "Behind switches first" names the three bold changes;
+  these change no rule of play. Instead, **play must be untouched** (R1
+  below): every bot run, field for field, as `ex-r8`'s.
+- **The chain (P7, A6):**
+  - a toy his gun stops within **2.0 s** (`CHAIN_GAP`, game time) of the
+    last one links to it: ×2, ×3, ...; a longer gap starts a new chain at
+    1, and so does going down;
+  - shown small on the HUD, right after the spring's pips (beside the wind
+    bar, P7): **"×2"**, **"×3"**, ..., while the chain can still grow (2.0
+    s from the last kill), then gone;
+  - each link raises the kill's pitch a step up a major scale (link 1 as
+    now; ×2 two semitones, ×3 four, ... capped at an octave at ×8):
+    `Sfx.killToy(link)`. **No hit-stop, shards, music or power change**:
+    the shards draw on `Math.random`, which the bots seed, so more of them
+    would move every run; and review 9 warns that a chain handing out power
+    reopens P4 without a band. It does not count towards the rank (the
+    rank's one re-scale is Fahad's taste call 2).
+  - counted: `stats.chains3` (times ×3 was reached) and `stats.chainBest`.
+- **Split times (M2):**
+  - touching a flag for the first time in a run shows, for **1.5 s**, in
+    the HUD's place for the level's name: **"flag 2  −0.8"** against the
+    split your best time set at that flag (faster in pale green, slower in
+    pale red, as the ranks' colours), or **"flag 2  14.3s"** with no best
+    split yet;
+  - the best keeps the splits of the run that set the best time
+    (`best.splits`, one time per flag, `null` for one not touched). A
+    record without splits is still a best (old devices);
+  - the HUD is real DOM, so this is no canvas text and nothing in the room.
+- **Marks (M2), on the clear screen,** one line under the stats, with the
+  best's line: **"EVERY TOY"** (every toy stopped) and **"NO COLLAPSE"**,
+  each in gold when this run earned it; otherwise dim, as "every toy: kept
+  from before" when an earlier run earned it, or "every toy: not yet".
+  Kept with your best (`best.marks`, never lost once earned). The same line
+  ends **"longest chain ×N"** (N ≥ 2; nothing at 1). 13 px.
+- **The bots:** no rule (the bot rules' row 10).
+- **The scorecard:** `chains3` already reads `stats.chains3`; a new
+  tracked field `chainBest`.
+
+**New checks, each broken on purpose before it is trusted** (figures as
+numbers, not read from the game's constants):
+- `test-game` **`[chain]`:** three kills 1.9 s apart read ×3 and count one
+  `chains3`; a fourth 2.1 s later reads 1; going down resets it; the HUD
+  shows "×3" then nothing 2.1 s after the last kill; `killToy` is called
+  with the link (1, 2, 3).
+- `test-audio` **`[chain-pitch]`:** `Sfx.killToy(3)`'s struck tin is 4
+  semitones above `killToy(1)`'s (measured from the render, ±0.5), and
+  `killToy()` renders as today's.
+- `test-teach` **`[splits]`:** with a test `BEST_KEY`, a careful-bot run
+  (seed 1) cleared twice: the first stores 5 splits and shows "flag n
+  t.ts" at each; the second, the same run, shows "flag n  ±0.0" at each of
+  the 5 for 1.5 s (gone at 1.6 s); a stored best with no splits still reads
+  as a best.
+- `test-teach` **`[marks]`:** a clear with every toy and no collapse shows
+  both in gold and keeps them; a later clear with neither shows both "kept
+  from before"; a fresh device "not yet"; `[text]`'s 11 px holds with the
+  line up.
+- `test-teach` **`[hud-phone]`:** the real page at 740×360 and 844×390,
+  touch: with the HUD at its widest ("The Bedroom Floor", "×8", "spread",
+  "rescued 1/1"), its right edge is at least 8 px left of the leftmost
+  icon; with the split up ("flag 5  −10.4") the same; every HUD word is
+  11 px or larger.
+
+**The bands.**
+
+*Play untouched* (catches the change doing too much; any difference is a
+bug, fixed, never accepted):
+- **R1.** `EX.start()`: all 48 runs hash **4534a658** on `ex-r8`'s 41
+  fields with `chains3` read as `null` (it was `null` until now); with
+  `{ drain: false }`, **999c5170** on `ex-r7`'s 38, `chains3` as `null`.
+  The method: FNV-1a 32-bit over `JSON.stringify(keys.map(k => run[k]))`,
+  then over the 48 hex strings joined with nothing.
+- **R2.** The suites twice in one page: 385/388 plus the new checks, the
+  three known misses word for word at their figures.
+- **R3.** `node build-level.js --check` ok; `build-level.js` unchanged; the
+  map byte-equal; the contact sheet equal to `ex-r8-contact.png` but the
+  toy box's known noise (≤ 7 px).
+
+*Doing something* (catches the change doing too little), both cameras, the
+drain on (the default):
+- **D1, the chain is reached:** the careful bot reaches ×3 at least once on
+  every seed (measured before: 2 / 3); the person bot reaches ×2 on at
+  least 4 of 6 seeds on each camera.
+- **D2, the chain means something:** the careful bot's longest chain is at
+  most 5 on every seed (measured: 3 / 4); the sprayer never reaches ×3.
+- **D3, the splits are seen:** in the careful and person runs, a split is
+  shown at every flag the bot touches (5 of 5 for every clear), each for
+  1.5 s ± one frame, and with a best stored, a signed figure, never a
+  time.
+- **D4, the marks separate play:** the careful bot earns "every toy" on 6
+  of 6 seeds per camera and the person bot on at most 1 (it stops 4–7 of
+  16); "no collapse" is shown exactly on the runs with 0 collapses (read
+  from the run's own stats), and it is earned by the careful bot on 6 of 6.
+
+*Phone and touch* (the lens):
+- **T1.** `[hud-phone]` holds at both sizes: nothing new overlaps the
+  icons, the pads (below the floor line, `[pads]` unchanged) or leaves the
+  screen; HUD words 11 px or larger; the clear screen's marks line inside
+  the canvas (measured width at most 600 of 640) and not overlapping the
+  stats, the rank or the best line.
+- **T2.** A still of the HUD with a split and a chain up, and of the clear
+  screen with both marks, at 740×360 touch, added to the contact sheet's
+  folder and read by eye.
+
+**Tracked, not revert bands:** the plan's "chain ×3 or more, careful bot,
+≥ 3 a run" (2 laptop / 3 phone at 2.0 s); the person bot's chains3; the
+splits' spread between bots.
+
+**Tuning, and when to revert:** none. There is no number to tune that
+moves a band: the window is fixed above, and R1 forbids any change to play.
+- **A band missed in D1–D4 or T1 reverts the part that missed it** (the
+  chain, the splits or the marks: each stands alone), and the coordinator
+  is told.
+- **R1–R3 are never tuned:** met exactly, or the round isn't done.
 
 ---
 
@@ -2573,3 +2732,305 @@ round 10's builder at the coordinator's GO, before `ex-r9`):
 
 **Committed** as `ex-r9` (docs only, and the three check texts), with
 `REVIEW-EX-R9.md`.
+
+**Fahad's answer (after `ex-r9`, recorded by round 10's builder at the coordinator's word):** **Answered 2026-12-16: the 3 s shield after a gun power-up "sounds very promising, lets keep it for either level 2 or later".** Power tiers with the 3 s shield are parked for level 2 or later; level 1 doesn't retry them. It is in the parking lot beside A7 (see "The rounds"). No build work.
+
+### Round 10: reasons to play well (splits, marks, the chain) — its section written before building (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's top sections, the bot rules, rounds 8 and 9's sections and
+logs, and every mention of round 10's ideas; `REVIEW-EX-R9.md`; the
+session prompt's hard rules. Review 9's fixes were applied and `ex-r9`
+committed first (round 9's log, "Review 9 and its fixes").
+
+**The section:** "Round 10" above, written before any code. It covers the
+scope (no switch: play must be untouched), the "play untouched" bands
+R1–R3, the "doing something" bands D1–D4, and the phone bands T1–T2. Its
+"measured before writing" table (chains at four windows) comes from
+`ex-r9`. It was sent to round 9's reviewer before the build; see
+"Questions" below.
+
+**What was built:**
+- **`game.js`:**
+  - `CHAIN_GAP` 2.0 and `SPLIT_SHOW` 1.5;
+  - the chain in `kill()` (`stats.chain`, `chainAt`, `chains3`,
+    `chainBest`), reset on both collapses;
+  - `flagSplit()` at each first flag touch (`stats.splits`);
+  - `keepBest()` keeps `best.splits` (from the run that set the best time)
+    and `best.marks` (ORed, never lost);
+  - `marksLine()` and its line on the clear screen at y 188, 13 px;
+  - the HUD's `.chain` span after the spring, and the name span showing
+    the split.
+- **`audio.js`:** `killToy(link = 1)`, with the struck tin and the
+  triangle raised `[0, 2, 4, 5, 7, 9, 11, 12]` semitones by link. Link 1
+  is the kill as it was.
+- **`style.css`:** the chain (gold, bold) and the split's two colours.
+- **`scorecard-ex.js`:** a `chainBest` field and a "longest chain" row
+  (`chains3` already read `stats.chains3`).
+- **New checks (5):** `test-game` `[chain]`; `test-audio` `[chain-pitch]`;
+  `test-teach` `[splits]`, `[marks]`, `[hud-phone]`.
+- **Amended while building** (the bands themselves didn't change):
+  - **`[splits]` scripts the run.** It touches the five flags in turn,
+    10 s apart, then clears, twice. It doesn't use a careful-bot run:
+    test-teach has no bots. The bots' splits are D3, measured with the
+    scorecard's own bots.
+  - **`[chain-pitch]`'s "sample for sample" is within 1e-6.** Two renders
+    of the same call differ by about 1.5e-8 (floating point), so its
+    first, exact version failed on identical code.
+
+**Tuning:** none, as the section says.
+
+**The proof** (the project's dev server, port 8083 for this session;
+every bot run in a freshly loaded page):
+- **R1, met.** The hash method is the plan's (FNV-1a over each run's
+  fields, then over the 48 joined).
+  - `EX.start()`, 41 fields with `chains3` read as `null`: **4534a658**
+    (= `ex-r8`).
+  - `EX.start({ drain: false })`, 38 fields, `chains3` as `null`:
+    **999c5170** (= `ex-r7`).
+
+  Play is untouched.
+- **R2, met:** the suites twice in one fresh page, **390/393 on both
+  passes** (388 plus the five new checks), with the failure text identical
+  between passes. The three known misses are word for word at their
+  figures:
+  - `[sprayer]` 2/6;
+  - `[rank]` careful 100.0 A ×6, sprayer 77.5 B ×4, 30.0 D, 38.5 D;
+  - `[toggle]` planted 0, 375, 129.9 s; free 13, 1450, 290.0 s.
+
+  By suite: teach 27, desk 23, room 15, mouse 19, challenge 32/35, game
+  84, feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 56. About
+  18 minutes for both passes in a background tab.
+- **R3:** `node build-level.js --check` is ok, `build-level.js` is
+  unchanged, and the map is byte-equal to `ex-r9`'s.
+  - **The contact sheet's band was worded wrong.** The unseeded sheet
+    (`scorecard/ex-r10-contact.png`) differs from `ex-r8-contact.png` by
+    **10 px** in the toy-box cell (0 elsewhere), and the band allowed the
+    "known noise" of ≤ 7.
+  - **Two unseeded sheets of this same tree differ by 12 px** in that
+    cell, so 7 was a guess at the noise, not its size.
+  - **Seeded the same way** (`Math.random` seeded before the sheet), this
+    tree's sheet and an `ex-r9` archive's are **equal in every cell (0
+    px)** (`ex-r10-contact-seeded.png`, `ex-r9-contact-seeded.png`).
+
+  Nothing new is drawn on the canvas in play.
+  - **The coordinator's ruling: R3's instrument was too noisy (12 px
+    self-difference); measured seeded instead: 0 px, met. The band is
+    unchanged.** It is a fix to the measuring instrument, not a waiver.
+    From now on, contact sheets are compared seeded.
+- **D1, met.** The careful bot reaches ×3 **2 / 3** times a run on every
+  seed (laptop / phone). The person bot reaches ×2 on 5 of 6 / 6 of 6
+  seeds (longest chains `313232` / `233333`).
+- **D2, met.** The careful bot's longest chain is 3 / 4 on every seed,
+  and the sprayer's is 2 on all 12 runs.
+- **D3, met.** Two passes of careful and person, six seeds, both cameras,
+  with a test best (48 runs):
+  - every run touched 5 flags and showed a split at each, for **90 frames
+    (1.5 s) each**;
+  - every split after a best was stored is signed;
+  - the first run (no best) shows times.
+- **D4, met.** Over both cameras:
+  - "EVERY TOY": careful 6 / 6 and 6 / 6; person 0 / 6 and 0 / 6 (it
+    stops 4–7 of 16);
+  - "NO COLLAPSE" appears exactly on the runs with 0 collapses: careful
+    12 / 12; person 3 / 6 on the laptop and 5 / 6 on the phone;
+  - the other runs show "not yet".
+- **T1, met.** `[hud-phone]`: at 740×360 the HUD's widest ends at x 469
+  against the icons at 604; with a split up, 434. At 844×390, 469 and 434
+  against 708. HUD words are 12 px. `[marks]`: the line is at y 188,
+  between the stats (170) and the best line (210), 277 px wide.
+  `[pads]` and `[text]` pass.
+- **T2:** `scorecard/ex-r10-phone-hud.jpg` (740×360, touch: "×3" in gold
+  after the spring, "flag 3 −0.8" in pale green in the name's place) and
+  `scorecard/ex-r10-phone-clear.jpg` (the clear screen: "EVERY TOY" in
+  gold, "no collapse: kept from before", "longest chain ×4"). Read by eye:
+  both fit, nothing overlaps, and nothing is written in the room.
+- **Tracked:**
+  - the plan's "chain ×3 or more, careful, ≥ 3 a run" is 2 on the laptop
+    (missed) and 3 on the phone;
+  - the person bot's chains3 is `101010` / `011111`.
+- **A finding the bands don't cover: the splits reward rushing.** With
+  the careful bot's run as the best, the person bot reads **faster at
+  every flag** on every seed (−0.2 to −1.4 s): it skips toys the careful
+  bot stops. "EVERY TOY" is the counterweight, and the rank still weighs
+  toys at 40 of 100. Passed to `FOR-FAHAD.md` as a question.
+- **Checks broken on purpose** (a copy each, in a frame of its own; each
+  failed its own check alone):
+
+  | Break | Fails, alone |
+  |---|---|
+  | `CHAIN_GAP = 3.0` | `[chain]`: "2.1 s later ×3 … after a 2.1 s gap 4" (83/84) |
+  | the collapse no longer resets the chain | `[chain]`: "down true, chain 2, next kill 3" |
+  | `Sfx.killToy()` given no link | `[chain]`: "links ,,,,," |
+  | the scale's third step 3 semitones, not 4 | `[chain-pitch]`: "2.99 semitones" (55/56) |
+  | `SPLIT_SHOW = 3` | `[splits]`: still shown at 1.6 s (26/27) |
+  | the best's splits not kept | `[splits]`: "stored undefined", the second run shows times |
+  | the marks kept from this run only | `[marks]`: kept `{"every":false,"clean":false}` after a run with neither |
+  | the marks line at y 206 | `[marks]`: "y 206 between 170 and 210" |
+  | the chain at 10 px | `[hud-phone]`: "smallest 10px" at both sizes |
+  | the chain padded 140 px right | `[hud-phone]`: "right 609, icons from 604" |
+
+  The last one was first made with 60 px, which didn't reach the icons
+  (529 against 596) and so broke nothing the check guards. It was remade
+  at 140 px.
+- **Not measured this round:** `draw()` cost (nothing per frame was added
+  to the canvas; the HUD is DOM, touched only when a value changes) and
+  memory.
+
+**Questions:** one, to round 9's reviewer
+(`local_921d36f6-f0b0-4f5f-8922-7e78821cbae1`): check the section (the
+fixed 2.0 s window with "≥ 3" tracked; "no switch, play untouched"; D1–D4's
+teeth; T1–T2).
+
+**Its answer** arrived after the measurements. It was queued while this
+session was busy, and was read from its transcript. (The same message arrived later through the queue, adding two measured
+figures. "NO COLLAPSE" is earned by the person bot on 3 of 6 laptop seeds
+and 5 of 6 phone seeds with the drain on, and 3 / 4 with it off. D1's
+person half had a measured figure before writing, in the raw trace behind
+the table: longest chains `313232` / `233333` at 2.0 s, so ×2 was reached
+on 5 / 6 seeds. It wasn't printed in the section, and should have been.) The bands stay as
+written: they don't change after measuring. What follows is how each point
+was weighed.
+- **The 2.0 s window, with "≥ 3" tracked:** right, it says, because it is
+  P7's figure and not fitted. It notes that the person bot's chains are
+  the same at every window from 1.5 to 3.0 s, so the chain is feedback for
+  a good player. Agreed, and logged.
+- **"No switch, play untouched":** it holds (nothing new draws on
+  `Math.random`). But R1 can't hear the rising kill pitch, and Fahad can't
+  switch it off to compare, so his item now names it. A hit that doesn't
+  collapse him leaves the chain alone, as built: only the two collapse
+  lines reset it.
+- **D1–D4 check that the features work more than that they bite.** The
+  careful bot's halves of D4 were met before building. "EVERY TOY" is the
+  real separator (person 0 of 12). "NO COLLAPSE" barely separates on the
+  phone (5 of 6). Agreed, and logged as the band's limit.
+  - Its suggested band (the person bot sees ×2 on screen on 4 of 6 seeds)
+    is D1's person half as written. On screen it is the same thing: the
+    HUD shows ×n whenever the chain is 2 or more within 2.0 s. Met at
+    5 / 6 and 6 / 6.
+- **T2's "read by eye" can't fail.** It suggested three things:
+  - **contrast ≥ 4.5 for the split's colours and the ×N.** Measured,
+    tracked and not a band: WCAG contrast against the canvas pixels behind
+    the HUD (cols along the level, the HUD's band), at the brightest 1% /
+    5% / median, with the text shadow not counted:
+    - the HUD's existing white: 2.10 / 2.86 / 8.79;
+    - the existing gold (also the ×N's): 1.81 / 2.47 / 7.58;
+    - the new pale green: 1.84 / 2.51 / 7.70;
+    - **the new pale red: 1.14 / 1.55 / 4.77, the weakest of the four.**
+    For round 10's reviewer, under the phone lens.
+  - **the sign always shown:** it is ("+", "−", "±"), so colour is never
+    the only cue;
+  - **2.5 s, not 1.5:** 1.5 is §8 M2's figure, and the length is Fahad's
+    taste. Asked in his item.
+- **The pitch's octave at ×8:** no bot passes ×4 (the careful bot's
+  longest is 3 / 4), so ×5 to ×8 are unheard in measurement. Cap it at ×5
+  or check ×8 against the music by ear: for round 10's reviewer and
+  Fahad's ear.
+- **Can a bot run save over Fahad's best?** No, read in the code: the best
+  is kept in `outroStep()`, which only `tick()` (a real frame) calls,
+  never `update()`; the bots' loop stops when `state` leaves `'play'`.
+  `test-game`'s `[best]` check guards its own bot, and `[splits]` and
+  `[marks]` use a test key.
+
+**Review 10 and its fixes** (`REVIEW-EX-R10.md`, lens phone and touch;
+applied by round 10's builder at the coordinator's word, before `ex-r10`):
+- **Verdict:** no blockers. R1, R2 and D1–D2 reproduce, and the R3 ruling
+  is sound. Fix M1 and M2 before the commit.
+- **M1, three real bugs passed every new check:**
+  - a fall no longer resetting the chain;
+  - ahead and behind swapped;
+  - "NO COLLAPSE" stored after a collapse.
+
+  The fixes are in the tests:
+  - `[chain]` also collapses him by a fall into a gap (after waiting out
+    the first collapse's respawn: the first try fell while he was still
+    down, and nothing happened);
+  - `[splits]` adds runs a second behind and a second ahead: "+1.0"
+    `slower`, "−1.0" `faster`;
+  - `[marks]` checks the fresh-device run with a collapse stores
+    `{ every: false, clean: false }`.
+
+  Each re-broken (below).
+- **M2, a bot run could save over the device's real best:** a bare
+  `run()` left in a visible page cleared, and 2.7 s of the page's own
+  frames kept its time, splits and marks.
+  - **`run()`'s `finally` now ends a bot's clear:** `state = 'play'`,
+    `outro = null`, and **he is moved out of the toy box**.
+  - **The reviewer's two lines alone are not enough, measured:** with only
+    `state` and `outro` reset, he is still in the box, clears again on the
+    next frame, and the best is written 2.7 s later (`[best]` failed with
+    "writes 1 … state clear").
+  - **New check, `test-challenge` `[best]`:** a careful clear, then 200
+    `tick()`s with `started` true; `writeBest` is never called and
+    `ts-best-1` is unchanged.
+  - **R1 holds:** 4534a658, drain on.
+- **M3, the chain's pitch:** link 1 is the kill as it was. From link 2 the
+  tin is tuned, with no wobble, on D minor pentatonic from D4 (293.66 Hz):
+  +3 +5 +7 +10 +12 +15 +17 semitones for links 2–8, held from 8 on. The
+  triangle under it is D3 an octave down. No cap is needed.
+  - `[chain-pitch]` now renders links 2–9 and six wobbles of link 1. Links
+    2–8 are within 0.06 semitone, each higher than the last, and every lone
+    kill (282–315 Hz) is under link 2 (348 Hz).
+  - The melody checks in `test-audio` pass: no shared runs with the old
+    tune, the jingle, Bella Ciao, Greensleeves or Korobeiniki, and no
+    pedal figure.
+- **Minors:**
+  - **m2 (contrast):** the split and the ×N each sit on a dark backing,
+    `rgba(0,0,0,0.7)`. At 0.55, the reviewer's figure, the red measured
+    2.31 against the brightest 5% at some flag spots, so 0.7 was used.
+  - **m3 (the double space):** the split keeps its two spaces
+    (`white-space: pre`).
+  - **m4 (the ×N shifting the split):** the ×N sits under the spring's
+    first pip, out of the row's flow (`position: absolute`, placed from
+    the spring's `offsetLeft`), so its coming and going never moves the
+    split.
+  - **m1 (the 568-wide HUD overlap):** predates this round, so it is
+    routed to round 12's cold review and not fixed here.
+  - **m5 (the marks line's backing):** not taken; readable at 740×360.
+- **Contrast, measured where the text shows** (740×360, touch). Careful
+  and person bots, six seeds, the moment each split comes up (60) and
+  each chain link of ×2 or more (65). The backing is composited, the
+  shadow not counted. Minimum against the median, then against the
+  brightest 5% of the pixels behind the span:
+  - pale green 13.2 / 6.5;
+  - **pale red 8.2 / 4.0**, taken as if it showed at every flag spot;
+  - gold ×N 10.2 / 9.1.
+
+  The new standing rule is ≥ 4.5 / ≥ 3.0. All three meet it.
+- **Every fix broken on purpose** (a copy each, in a frame of its own):
+
+  | Break | Fails, alone (the three known misses beside it in `test-challenge`) |
+  |---|---|
+  | the fall's collapse no longer resets the chain | `[chain]`: "into a gap … collapses +1, chain 2" (83/84) |
+  | "+" and "−" swapped | `[splits]` (26/27) |
+  | "NO COLLAPSE" stored on `deaths <= 1` | `[marks]`: fresh with a collapse stored as clean (26/27) |
+  | `run()`'s clear-ending line removed | `test-challenge` `[best]`: "writes 1 {time 45.4, A, five splits, marks every and clean}; state clear" (32/36) |
+  | the reviewer's two lines only (no move out of the box) | `[best]`: "writes 1 …; state clear" (32/36) |
+  | the tin's wobble kept from link 2 | `[chain-pitch]`: "x2 330.8 (−0.94) … tuned false" (55/56) |
+
+- **The re-proof** (fresh pages):
+  - the suites twice in one page, **391/394 on both passes** (390 plus
+    `[best]` in `test-challenge`), the failure text identical between
+    passes, and the three known misses only, at their figures. By suite:
+    teach 27, desk 23, room 15, mouse 19, challenge 33/36, game 84, feel
+    39, soldier 38, rusty 21, rescue 13, jack 23, audio 56. About 14.5
+    minutes;
+  - `node build-level.js --check` ok, `build-level.js` unchanged;
+  - the scorecard, `EX.start()`: **4534a658**, and no best written;
+  - the contact sheet, seeded at 7 and at 3: equal to `ex-r9`'s in every
+    cell at both (`scorecard/ex-r10-contact-seeded.png`,
+    `ex-r9-contact-seeded.png`, seed 7);
+  - the phone still `scorecard/ex-r10-phone-hud.jpg` was retaken with the
+    backings: "flag 3  +0.8" in pale red, the ×3 under the spring.
+
+**Committed** as `ex-r10`, with `REVIEW-EX-R10.md` and the stills. Then
+the pause for Fahad.
+- **Fahad's questions,** in his item: should a faster split show green
+  only with at least the best run's toys stopped by that flag (the
+  reviewer's idea); should a split stay up 2.5 s (flags are at least
+  4.25 s apart); and he should listen to the rising kill sound, which
+  can't be switched off.
+- **A standing rule adopted** ("How each round works"): new HUD text
+  measures ≥ 4.5 : 1 against the median and ≥ 3 : 1 against the brightest
+  5% of what is behind it, where it shows.
+
