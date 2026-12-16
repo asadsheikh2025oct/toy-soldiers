@@ -1150,6 +1150,60 @@ minors, two nits. Applied by round 9's builder on the coordinator's rulings.
   twice, 385/388 on both passes, the three known misses only; `--check`.
 - **Committed** as `ex-r8`.
 
+### Round 9: power grows, and the charge shot — built, measured, reverted (2026-12-16)
+
+The full log is in `EXCITEMENT-ROUNDS-PLAN.md`: the "Round 9" section
+(scope and bands, written before building) and the round log, round 9.
+
+- **Built behind one switch** (O, on by default; off equal to `ex-r8`):
+  two more run-down toys (desk top col 207, floor col 246) and Q4's gun
+  tiers (spread, quicker spring, pellets through; a hit costs one); Q3's
+  overwound spring and its cork; the tier and "cork" on the HUD. Twelve new
+  checks' breaks each failed their own check alone.
+- **Measured against the section's bands, with the drain on and off:**
+  - **P5 missed on every rung:** the person bot never passes tier 1. It is
+    hit about 2 s after each power-up (the desk mouse after the desk toy,
+    the squad after the floor toy, the jacks after the ruler toy).
+  - **P4 missed:** with the drain on, the phone's person collapses fall to
+    0 against 2 off, with the cork at 2 or 1, with tiers or without.
+  - T1 (cork 1) also broke P2 with the drain off (phone 7 against 4): a
+    single cork is weaker than a spread pull. T2 and T3 changed nothing for
+    the person bot.
+  - Held: every clear, rank C / B, the careful bot's cork kills, the drain
+    still biting with power on, and switch-off parity (`ex-r8` and `ex-r7`
+    hashes).
+- **Ruled by the coordinator: no waivers.** Q4 reverted; the cork measured
+  alone, missed P4, and was reverted too. The code is `ex-r8`'s, byte for
+  byte. The two builds are kept as patches in the shared notes folder.
+- **For Fahad:** the pause item in `FOR-FAHAD.md` ("Round 9"), with three
+  untested design options (only a collapse costs a tier; a short shield
+  after a power-up; the cork as a weaker standalone charge shot).
+- **Round 8's reviewer** checked the section (answered after measuring): P4
+  is noisy per camera; sum it over both. Passed to the coordinator, who
+  ruled no waivers.
+- **Not committed:** round 10's builder commits `ex-r9` after round 9's
+  review.
+
+### Round 9's review: the outcomes (2026-12-16, before `ex-r9`)
+
+`REVIEW-EX-R9.md` (lens new player): no blockers; the measurements re-run
+exactly; the revert complete. Its three majors were all about the write-up
+for Fahad, and the coordinator ruled on each:
+- **M1:** "too easy" and "a walk" rested on one phone run; by the summed
+  bands proposed after measuring, the cork as built would have passed. The
+  item now says so. The revert stands.
+- **M2:** the reviewer probed the options. A 3 s shield after each
+  power-up, without the cork, met every band (collapses equal to power off,
+  tier 2 on 12 of 12); "only a collapse costs a tier" was too easy. The
+  shield is now the item's most promising retry, with the caveat that 3 s
+  was picked after the trace.
+- **M3:** a retried cork must cost something (4 turns, or charge only
+  standing still).
+- **The three known misses** are re-routed from round 9 to round 12's cold
+  review, in their check text and in the pause item.
+
+Committed as `ex-r9`.
+
 ## Parking lot
 
 - **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up

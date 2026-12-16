@@ -59,6 +59,84 @@ then say which one stays.
 on but gentler or harsher. Is wind running down something you feel while
 you play, or do you not notice it?
 
+## Round 9: growing power and the charge shot were built, then taken out (2026-12-16)
+
+This was your yes to "power grows over the run" (each run-down toy wound
+up adds a gun tier, a hit costs one) and "the overwound charge shot". Both
+were built behind a switch, measured, and **taken out**. Nothing in the game
+changed this round; the level is exactly as round 8 left it.
+
+**What was built:**
+- two more run-down toys, one on the desk top past the tacks and one on the
+  floor past the fifth flag;
+- gun tiers: 1 the spread, 2 a quicker spring, 3 pellets that go through
+  toys; a hit took one tier away;
+- **the charge shot:** with the gun full, leave fire alone a moment longer
+  and the spring overwinds (a click and a glint); the next shot is a cork
+  that goes through toys and knocks a shut jack's lid open.
+
+**Why the tiers came out:** a typical player gets hit about 2 s after each
+new power-up, so with "a hit costs a tier" they never get past tier 1. The
+person-like test bot never reached tier 2 on any of 12 runs: it winds the
+desk toy and the desk mouse hits it two seconds later; it winds the floor
+toy and the two soldiers just after hit it. Only the perfect bot, which is
+hit twice all run, reached tier 3. Moving a toy earlier didn't help.
+
+**Why the charge shot came out too:** on a phone, the person-like bot
+stopped collapsing (0 times in six runs, against 2 without it, and both of
+those 2 were in the same run). Scores barely moved: C on the laptop either
+way, B on the phone (77.5 against 75.0). "Too easy" rests on that one run,
+so it is a thin reason, not a verdict that the cork makes the level a walk.
+The rule for these rounds says a change comes out if it misses a band
+written before building, and it did, by that one run. **Counted over the
+laptop and the phone together,** as the better bands below suggest, the
+cork as built would have passed (4 collapses against at least 4 with the
+wind running down; 7 against at least 5 without). The removal stands,
+because those bands were proposed after the measuring, and a band can't be
+changed once the results are in.
+
+**Your call:** which of these, if any, should a later round try? None of
+them is built. Round 9's reviewer tried the first two quickly on lab
+copies (probes, not builds):
+1. **Only a collapse costs a tier,** not every hit. *Probed: too easy.*
+   The person-like bot held the top tier for its whole phone run and never
+   collapsed there, and the bot that just holds fire and runs never
+   collapsed on either screen. It would carry a button-masher.
+2. **A short shield after each power-up** (3 seconds in which a hit
+   doesn't cost the tier), keeping "a hit costs a tier" otherwise.
+   *Probed, without the cork: it met every band,* with the wind running
+   down and without. The person-like bot collapsed exactly as often as
+   with no tiers at all, reached tier 2 on 12 of 12 runs, and held a tier
+   for about a third of its run (against under a tenth now). **This is the
+   most promising retry.** Two honest caveats: the 3 seconds was picked
+   after seeing the "hit about 2 s later" trace, so a retry must fix the
+   length before measuring and check 2 and 4 seconds too; and it passes
+   partly because it changes little where runs are decided (the toy box):
+   the tiers would show you growing more than change the last fight.
+3. **The cork as a standalone charge shot,** with no tiers: it's the part
+   that worked as a feeling (the perfect bot fired 9 or 10 corks a run,
+   stopping 7–9 toys with them). Measured by the better bands it passes as
+   built. But as built it costs nothing: it overwinds whenever you leave
+   fire alone, even walking, so nearly every fight opens with a free cork,
+   and its hint shows about 2 seconds into level 1, before your first shot.
+   **If it is retried it must cost something:** it spends 4 turns of the
+   spring (a third of it), or it charges only while he stands still, so it
+   is a choice before a fight. Its first hint would wait until you've
+   fired at least once.
+
+Or leave level 1's gun as it is: one spread, lost on a hit.
+
+**If any of these is tried, measure it by better bands.** Round 8's reviewer proposed these after the measurements, too late to use this round:
+- count the person-like bot's collapses over the laptop and the phone together, not each alone (a single run decides the phone's figure);
+- its median score no more than 10 points above the level without the change, on each;
+- and track how long it holds tier 2.
+
+Round 9's reviewer adds three, also to be written before measuring: the
+bot that holds fire and runs must still collapse on at least half as many
+runs as without the change (so a masher can't be carried); the shield's
+length fixed in advance, with its neighbours checked; and the old "tier 2
+on 4 of 6 runs" bar kept, since it's the one that caught the problem.
+
 ## The pause: layout C is built (2026-12-16)
 
 Rounds 5, 6 and 7 re-laid level 1 as you chose ("Keep layout C"). The
@@ -186,6 +264,13 @@ free aim (no collapses, against 13). Before layout C it was the other way
 round. The switch still works; this is just what it now does.
 
 ### 5. Still waiting from before
+
+- **Three test checks that fail on purpose, carried; layout C causes them.**
+  Under layout C the bot that holds fire and runs keeps its spread gun to
+  the jacks, so it collapses on fewer runs than three old checks expect
+  (`[sprayer]`, `[rank]`, `[toggle]`). They were due to be settled by
+  round 9's "a hit costs a tier", which was taken out; they now go to
+  round 12's cold whole-level review. Nothing is broken in play.
 
 - **The toy box's guards in turn:** your question below.
 - **The rank's one re-scale,** done once all the new toys are in; the

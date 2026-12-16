@@ -472,7 +472,7 @@ route:
 | Toy on camera | 57% / 65% | **54%** / 61% | round 6 |
 | Sprayer, seeds with a collapse | 6/6 | **2/6** / 6/6 | round 6, then round 9, where a hit costs a tier |
 | Kill gap spanning the climb | 11.2 / 11.2 s | **11.4 / 11.4 s** | carried as the climb's known miss (≤ 10 s is the final target) |
-| `[sprayer]`, `[rank]`, `[toggle]` | pass | **fail** (point 5) | round 6, then round 9 |
+| `[sprayer]`, `[rank]`, `[toggle]` | pass | **fail** (point 5) | round 6, then round 9; round 9 reverted, so now round 12's cold review |
 
 **The proof:**
 - the reference's scorecard and round 5's, side by side, equal run for run;
@@ -857,6 +857,184 @@ found and fixed, never accepted):
 
 ---
 
+## Round 9: power grows, and the charge shot (Q4 and Q3) — written before building (2026-12-16)
+
+*Outcome: built, measured and reverted on the coordinator's ruling (no waivers): P5 and P4 missed on every rung of the ladder, and the cork alone missed P4. See the round log, round 9. The section stands as written.*
+
+*The plan's row 9: `REVIEW-L1-EXCITEMENT` §9.4 Q4 and Q3, the second of the
+three bold changes, behind one switch. Shown on the HUD (A6's "show power
+growing", with the tools there are; A6's chain is round 10's). The bands
+are written before any of it is built and don't change after measuring.
+Lens: new player.*
+
+**Measured before writing** (`ex-r8` as it will be committed, a fresh page,
+the drain on, both cameras):
+- The run-down toy at col 109 (on the ruler shelf, row 10) is off the
+  person bot's path on the laptop on 4 of 6 seeds: it never takes it, and
+  holds the spread for 0–10% of its run (phone: every seed, 7–9%). The
+  careful bot takes it at 12.9 s every seed and holds it 50% of the run.
+- Cells every careful and person run stands on, both cameras (24 of 24),
+  past col 150: the floor at 150; the chair 176–190; **the desk top, row
+  −14, at cols 206–207 and 223**; the book pile 208–216; **the floor at
+  238–251**; 265, 267; the toy box 293–314.
+- They reach col 207 on the desk top at 28–29 s and col 246 at 33–34 s;
+  runs end at 43–64 s. The person bot is hit 3–11 times after col 207.
+
+**Scope** (`game.js`, `audio.js` (two sounds), `style.css` (the HUD),
+`scorecard-ex.js`, `test-challenge.js` (fields only), new checks; nothing
+in `build-level.js`, the map, `room.js` or the art):
+- **The switch:** `addSwitch('power', 'Power grows', 'KeyO')`, a line on
+  the pause screen, **"Power grows: on (O)"**, kept on the device under
+  `ts-sw-power`. **Default on** ("Behind switches first"). **Off is the
+  level as `ex-r8` left it,** with either setting of the drain.
+- **Q4, two more run-down toys,** the same toy (its art, its wind-up, its
+  sound), placed only with the switch on, from a list in `game.js`, not
+  the map (so the map stays byte-equal and off stays `ex-r8`):
+  - **on the desk top, col 207, row −14:** where the springboard lands him
+    past the pins; the climb's reward;
+  - **on the floor, col 246, row 14:** past the fifth flag (col 240),
+    before the squad and the toy box.
+
+  Both are on cells all 24 bot runs stand on (above), so the bot rule's
+  "on the path" holds. The ruler's hint ("A TOY ON THE RULER…") stays the
+  ruler toy's; the new two say nothing of their own before they're touched.
+  "rescued n/3" on the HUD and the clear screen, with the switch on.
+- **Q4, the tiers.** Each run-down toy wound up adds a tier, up to 3:
+  1. **spread:** three pellets a pull, as the rescue gives today;
+  2. **a quicker spring:** it rewinds a shot every **0.2 s**, not 0.3;
+  3. **pellets go through:** a pellet that strikes a toy flies on, and
+     strikes each toy once.
+
+  **A hit costs one tier**, not all of it (switch off: a hit takes the
+  spread, as now). A collapse costs only the hit that caused it. A toy
+  skipped still leaves the next one a tier.
+- **Q3, overwinding.** With the spring full (12), the fire button **up**
+  for a further **0.8 s** overwinds it: a glint on the key and a short
+  tightening ratchet (a new `Sfx.overwind`). The next pull fires **a
+  cork** instead of pellets (one turn of the spring, as any shot):
+  - it goes through toys, and takes **2** from each it strikes (a soldier
+    or a mouse stopped outright; a jack, 3, left at 1);
+  - a soldier it strikes and doesn't stop is knocked back a tile (20 px,
+    if the tile is open). In level 1 every soldier has 2, so this arm only
+    acts after the ladder's step T1 below; it is built and checked anyway;
+  - a shut jack it strikes starts its knock (the judder, then the lid
+    rises as now); the cork flies on;
+  - drawn as a cork (a short brown plug, the pellet's size class), with a
+    deeper pop (`Sfx.cork`). Same speed and reach as a pellet.
+
+  Overwound stays until it's fired; a respawn rewinds the spring fresh and
+  clears it. Firing at nothing spends it.
+- **Q3 and A6, shown (the new-player lens):**
+  - the HUD's yellow word after "rescued": **"spread" / "spread · quick" /
+    "spread · quick · through"** for tiers 1–3 (switch off: "spread", as
+    now); and **"· cork"** while overwound;
+  - the spring's pips turn pale gold while overwound;
+  - the first overwind of a run says, once, **"THE SPRING IS OVERWOUND ·
+    YOUR NEXT SHOT IS A CORK"**, and each tier the first time it's reached
+    says what it does (**"QUICKER SPRING"**, **"PELLETS GO THROUGH"**),
+    only when no other hint is up.
+- **The bots:** the bot rules' row 9 for the run-down toys holds as written
+  (both new toys are on the path). **Row 9 for the charge shot is amended
+  before building, and logged:** it describes a hold-to-charge, let-go-to-
+  fire mechanic. Q3, the approved mechanic, charges with the button *up*.
+  The careful and person policies already let go of fire with no target,
+  so they overwind on their own and fire the cork at the next target, after
+  the person bot's reaction, with no new input. The sprayer presses again
+  the moment the spring is full, so it never overwinds; the walker never
+  fires. No bot code changes.
+- **The scorecard:** new tracked fields per run: the highest tier, time at
+  tier ≥ 1 / ≥ 2 / 3, corks fired, cork kills, corks that stop two toys or
+  more. "Power held" reads `player.tier` (built in at round 0 for this),
+  which with the switch off is the spread (0 or 1), so off reads as now.
+- **The suites** hold the switch off while they run (each wrapper, as for
+  the drain), so their checks measure the level as it was. New checks set
+  it on themselves.
+
+**New checks, each broken on purpose before it is trusted** (figures as
+numbers, not read from the game's constants):
+- `test-game` **`[power]`:**
+  1. the toys: 3 run-down toys with it on (at 109/10, 207/−14 and 246/14, as
+     tile cells), 1 with it off; the map unchanged;
+  2. tiers: winding the three in turn gives tiers 1, 2, 3, a fourth would
+     stay 3; a hit takes one; off, the toy gives the spread and a hit takes
+     it;
+  3. what a tier does: tier 1 fires 3 pellets a pull; tier 2 rewinds 12
+     shots in 2.4 s (0.2 each; off or tier 1, 3.6 s); tier 3, one pellet
+     stops two 1-hp toys in a line;
+  4. overwinding: full spring, button up 0.75 s, not overwound; 0.85 s,
+     overwound; spring at 11, never; off, never;
+  5. the cork: one cork, through a line of two soldiers, both stopped; a
+     3-hp soldier struck is pushed 20 px back; a shut jack struck starts
+     its judder; the spring loses one turn; the next pull is pellets.
+- `test-teach` **`[power-switch]`:** "Power grows: on (O)" on the pause
+  screen; the game ships it on (the real page, nothing kept); O switches
+  it while paused; the button stays in its place.
+- `test-teach` **`[power-hud]`:** the HUD's word for tiers 0–3 and for
+  overwound, and the pips' overwound class; off, "spread" or nothing, as
+  now.
+- `test-challenge` **`[power]`:** careful and person, six seeds, switch on
+  (drain on): clear 6/6; the person bot collapses no more than switch off
+  (P2) and at least half as often (P4); the careful bot reaches tier 3 and
+  stops at least 2 toys with corks on every seed (P5, P6).
+
+**The bands, switch off** (any difference is a bug, fixed, never
+accepted):
+- **PO1.** With `{ power: false }` all 48 scorecard runs equal `ex-r8`'s
+  (the drain on), run for run, on `ex-r8`'s fields (`ex-r7`'s 38, plus
+  `drained`, `wound`, `wmean`). With `{ power: false, drain: false }` the
+  48 hash **999c5170**, `ex-r7`'s. Both trees in one method.
+- **PO2.** The suites twice in one page: 385/388 plus the new checks; the
+  three known misses word for word at their figures.
+- **PO3.** `node build-level.js --check` ok; `build-level.js` unchanged; the
+  map byte-equal.
+
+**The bands, switch on,** each against the switch off at the same drain
+setting, both cameras. Measured with the drain on (the default) **and**
+with the drain off; every band holds in both:
+- **P1, clears:** the person and careful bots 6/6; the walker 0/6.
+- **P2, not harder:** the person bot's collapses over six seeds no more
+  than with power off (drain on: 6 / 2; drain off: 6 / 4).
+- **P3, rank:** the person bot's median rank C or better, and no more than
+  one letter above power off's.
+- **P4, not much easier** (Fahad: "for now this looks fine"): the person
+  bot's collapses at least half of power off's, rounded down (drain on:
+  ≥ 3 / ≥ 1; drain off: ≥ 3 / ≥ 2).
+- **P5, the tiers do something (Q4):** the careful bot reaches tier 3 on
+  every seed; the person bot reaches tier 2 on at least 4 of 6 seeds; the
+  person bot's power held (tier ≥ 1) is at least **15 points** higher than
+  power off's, on the median seed.
+- **P6, the cork does something (Q3):** the careful bot stops at least 2
+  toys with corks on every seed (Q3's own target); the person bot fires at
+  least one cork on every seed.
+- **P7, the drain still bites with power on** (review 8's E1/E2, the
+  "tier versus cap" question): with power on, drain on minus drain off,
+  mean wind: person at least 3 lower, careful at least 2 lower.
+
+**Tracked, not revert bands:** Q4's "a tier held ≥ 40% of the run" for the
+person bot (the plan's end target; the ruler toy is off its laptop path,
+and the map toy doesn't move, so the first tier comes at 28 s there);
+Q3's "a cork through two toys at least once a run"; kills; fire held;
+sections hurt; the collapse spread; the sprayer's figures (power gives it
+tiers too); mean wind.
+
+**Tuning, and when to revert,** one step at a time, each measured on both
+cameras with the drain on, then checked with it off:
+- **Too easy** (P4 or P3's ceiling missed):
+  - T1: the cork takes 1 from each toy, not 2;
+  - T2: tier 2 rewinds at 0.25 s, not 0.2.
+- **Too little** (P5 or P6 missed):
+  - T3 (P5): the desk-top toy moves to the floor at col 150 (a cell all
+    24 runs stand on, at 18 s);
+  - T4 (P6): the overwind wait is 0.5 s, not 0.8.
+- **Harder** (P1 or P2 missed): no ladder; reverted.
+- **If a step meets every band, it stands.** If the last step on its side
+  still misses, the change is reverted (its code and its switch) and the
+  coordinator told: the plan's "can't clear 6 of 6 after a round of
+  tuning", in both directions.
+- **PO1–PO3 are never tuned.**
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -884,7 +1062,7 @@ Every rule keeps the four bots what they are:
 | 7 | the room behind | none. |
 | 8 | **wind runs down, kills wind you up (Q1)** | none: no new input. Measured with the switch on and off. |
 | 9 | **run-down toys and gun tiers (Q4)** | careful and person wind up a run-down toy their path takes them past, as they do the one there is today. One off the path is passed unless the round places it on one. |
-| 9 | **the overwound charge shot (Q3)** | careful and person: with the spring full and no target, keep holding fire once the charge is possible, and let go on the next target, after the person bot's reaction. The sprayer lets go when empty and never charges; the walker never fires. |
+| 9 | **the overwound charge shot (Q3)** | *Amended in round 9's section, before building:* none, no new input. Q3 overwinds with the fire button **up**, and the careful and person policies already let go of fire with no target, so they overwind on their own and fire the cork at the next target (the person bot after its reaction). The sprayer presses again the moment the spring is full and never overwinds; the walker never fires. (The first wording described a hold-to-charge mechanic, which is not Q3's.) Measured in round 9: careful 9–10 corks a run, person 2–6, sprayer 0. |
 | 10 | splits, marks, the chain | none: no new input. The chain is read from `stats.chains3` once it exists. |
 | 11 | **the carousel boss (Q7)** | the careful policy plays it as any toy, plus the round 4 dodge. If the boss needs a rule beyond that (a safe spot, a tell to wait for), the round writes it before tuning, and the person bot must clear 6 of 6 with it. |
 
@@ -2246,3 +2424,152 @@ applied by round 9's builder at the coordinator's GO, before `ex-r8`):
   with a second switch present.
 
 **Committed** as `ex-r8`, with `REVIEW-EX-R8.md` and the contact sheet.
+
+### Round 9: power grows, and the charge shot (Q4 and Q3) — built, measured, and reverted (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's top sections, the bot rules, round 8's section and log, Q3, Q4
+and A6; `REVIEW-EX-R8.md`; the session prompt's hard rules. Round 8's
+review was applied and `ex-r8` committed first (round 8's log, "Review 8
+and its fixes").
+
+**The section:** "Round 9" above, written before any code, with bands both
+ways (P2 harder; P3's ceiling and P4 easier; P5, P6, P7 doing too little),
+and the ladder T1–T4. Its "measured before writing" figures (the bots' path
+cells, the ruler toy off the person bot's laptop path on 4 of 6 seeds) are
+from a trace on `ex-r8`. It was sent to round 8's reviewer before the
+build; the answer came after the measurements (below).
+
+**Outcome: every game change is reverted, on the coordinator's ruling.**
+The working tree's code is `ex-r8`'s, byte for byte (`git diff ex-r8` is
+empty for every `.js`, `.css` and `.html`). What round 9 leaves is this log,
+`FOR-FAHAD.md`'s pause item, and two patches in the coordinator's shared
+notes folder: `ex-r9-q4-tiers.patch` (the whole build, tiers and toys and
+cork, with T1) and `ex-r9-q3-cork.patch` (the cork alone).
+
+**What was built** (all behind one switch, on O, default on; off was
+`ex-r8` exactly):
+- **Q4:** two more run-down toys, the same toy, placed from a list and not
+  the map, on cells all 24 careful and person runs stand on (the desk top
+  at col 207, row −14; the floor at col 246); tiers 1 spread, 2 a quicker
+  spring (0.2 s a shot), 3 pellets through; a hit costs one tier.
+- **Q3:** full spring, fire button up 0.8 s more, overwinds (a glint, a
+  rising ratchet, `Sfx.overwind`); the next pull is a cork (`Sfx.cork`,
+  drawn as a plug): through toys, 2 from each, a shut jack's lid knocked
+  open. The knock-back was built, then cut with the cork alone (round 8's
+  reviewer: dead at 2, and T1 would have switched on unplayed behaviour).
+- **A6 on the HUD:** "spread · quick · through" and "· cork"; the spring's
+  pips pale gold while overwound; a once-a-run line for the first overwind.
+- **The bot rule for the charge shot amended before building** (the row
+  described hold-to-charge; Q3 is button-up): no new input. Confirmed in
+  play: the careful bot overwinds and fires 9–10 corks a run, the person bot
+  2–6, the sprayer none.
+- **Checks:** `test-game` `[power]` ×5 (later `[overwind]` ×2),
+  `test-teach` `[power-switch]` and `[power-hud]`, `test-challenge`
+  `[power]`; each suite holding the switch off. **All 12 breaks** of the
+  full build failed their own check alone (toys placed with it off; a hit
+  taking every tier; tier 2 at 0.3 s; no pierce; overwind at 0.5 s; the cork
+  stopped by its first toy; no knock-back; no jack opening; the game
+  shipping it off; no "cork" on the HUD; overwinding never happening, which
+  failed `test-challenge` `[power]` with the three known misses word for
+  word). Removing `test-rescue`'s hold of the switch changed nothing (13/13):
+  it is blind to the switch.
+
+**The measurements** (fresh pages, both cameras, person collapses over six
+seeds, laptop / phone; power off: drain on 6 / 2, medians 60.0 C / 75.0 B;
+drain off 6 / 4):
+
+| build | drain on: collapses; median | drain off: collapses | person highest tier | careful | misses |
+|---|---|---|---|---|---|
+| Q4 + Q3 as built | 4 / **0**; 66.7 C / 77.5 B | 5 / 2 | 1 on every seed | tier 3, 8 cork kills | P4, P5 |
+| + T1 (cork 1) | 5 / 1; 66.7 C / 72.5 B | 6 / **7** | 1 | tier 3, 2–3 | P2, P5 |
+| + T2 (tier 2 at 0.25 s) | 4 / 0 (as built) | 5 / 2 | 1 | tier 3, 8 | P4, P5 |
+| + T3 (desk toy to col 150) | 4 / 0 | — | 1 | tier 3, 8 | P4, P5 |
+| T1 + T3 | 5 / 1 | — | 1 | tier 3, 2–3 | P5 (P2 not run) |
+| **the cork alone** (cork 2) | 4 / **0**; 60.0 C / 77.5 B | 5 / 2 | — | 7 / 9 cork kills | P4 |
+| the cork alone + T1 | 5 / **0**; 60.0 C / 75.0 B | 4 / 3 | — | 2 cork kills | P4 |
+
+- **P5, the tiers do too little for the fair bar:** the person bot never
+  passes tier 1, on any seed or rung. Traced (laptop, seeds 1 and 3): it
+  winds the desk toy at col 206 (28.3 s) and the desk mouse hits it at col
+  223 (30.4 s); it winds the floor toy at col 245 (33.2 s) and the squad
+  hits it at col 259 (34.9 s); the ruler toy (seed 1, 12.4 s) is lost to
+  the jacks at col 144 (16.9 s). With "a hit costs a tier", a player hit
+  about 2 s after each power-up never stacks one. Its power held: 4–19%
+  against 0–10% off.
+- **P4, too easy on the phone with the drain on:** 0 collapses against 2
+  off, with the cork in, at 2 or at 1. Overwinding hands the person bot a
+  piercing shot at the start of most fights.
+- **T1's P2 miss with the drain off:** at the cork's 1, with the spread, a
+  cork does less to a single toy than a spread pull's three pellets, so the
+  phone's collapses at the toy box rose to 7.
+- **What held throughout:** P1 (every clear; the walker 0/6), P3 (C / B),
+  P6 (the careful bot's cork kills ≥ 2 every seed; the person bot fired
+  2–6), P7 (the drain still bites with power on: person mean wind 5.7–7.2
+  lower, careful 4.0–4.3), PO1 (power off with the drain on hashes
+  4534a658 = `ex-r8` on its 41 fields; both off 999c5170 = `ex-r7`), PO3.
+  The sprayer: 2 / 6 seeds with a collapse with the drain on, as off, and
+  0 0 0 8 0 1 / 1 1 1 1 1 1 collapses with the cork alone.
+
+**Questions and rulings:**
+- **To the coordinator** (`ex-r9-p5.md` in the shared notes folder): P5
+  missed after the ladder. I recommended waiving its person half; then,
+  with the drain-off figures, P4 too. **Ruled: no waivers.** P5 is the
+  band that catches a feature doing too little, and waiving it would repeat
+  round 8's mistake. Revert Q4; keep the cork only if it meets its bands
+  alone, as built, with the section's ladder; otherwise revert all of round
+  9's game changes. The cork alone missed P4 with and without T1, so all of
+  it came out.
+- **Round 8's reviewer, on the section** (answered after the measurements):
+  sound to build. P4 per camera is decided by one seed flipping; band it
+  summed over both cameras (≥ 4 drain on, ≥ 5 off), with a "+10 at most
+  over off's median" guard. The careful bot's tier 3 has little teeth; the
+  person bot's +15 and P6 are the teeth. Track the person bot's time at
+  tier 2. Check that the bots really overwind (they do), cut the dead
+  knock-back (done for the cork alone), and check the desk toy against the
+  springboard's landing (not reached). Passed to the coordinator as a band
+  change after measuring; the coordinator ruled no waivers.
+
+**Re-proof of the reverted tree** (code = `ex-r8` byte for byte):
+- `node build-level.js --check` ok;
+- the suites twice in one fresh page: **385/388 on both passes**, the failure
+  text identical, the three known misses only (`[sprayer]`, `[rank]`,
+  `[toggle]`, at their figures);
+- the scorecard, fresh pages, both cameras: `EX.start()` hashes **4534a658**
+  (= `ex-r8`, 41 fields); `EX.start({ drain: false })` **999c5170** (= `ex-r7`);
+- the contact sheet: the code is `ex-r8`'s, so `scorecard/ex-r8-contact.png`
+  stands; none was taken.
+
+**Review 9 and its fixes** (`REVIEW-EX-R9.md`, lens new player; applied by
+round 10's builder at the coordinator's GO, before `ex-r9`):
+- **Verdict:** ready to commit as a docs-only round once M1 is fixed. The
+  reviewer re-ran five rows of the table from the patches, all exact; the
+  revert is complete (hashes 4534a658 and 999c5170, suites 385/388 twice).
+- **The coordinator's rulings, applied:**
+  - **M1:** `FOR-FAHAD.md`'s round 9 item says "too easy" rests on one run
+    (power off's 2 phone collapses are both on seed 1), and that under the
+    summed bands proposed afterwards the cork as built would have passed
+    (4 ≥ 4 drain on, 7 ≥ 5 off; medians +0 / +2.5). The revert stands:
+    those bands came after measuring.
+  - **M2:** the item adds the reviewer's probe: a 3 s shield after each
+    power-up, without the cork, matched power off's collapses on every band
+    (6 / 2 and 6 / 4) and reached tier 2 on 12 of 12 runs; the 3 s was
+    picked after seeing the trace. "Only a collapse costs a tier" was too
+    easy (phone 0, the sprayer never collapses). The shield is presented as
+    the most promising retry, for Fahad to choose. Not built.
+  - **M3:** the item says a retried cork must cost something: 4 turns of
+    the spring, or charging only while he stands still.
+  - **m1:** the reviewer's three extra retry bands (the sprayer as a guard,
+    the shield's length fixed with its neighbours, P5's person half kept)
+    are in the item.
+  - **The three known misses** (`[sprayer]`, `[rank]`, `[toggle]`), routed
+    to round 9, are re-routed to round 12's cold whole-level review. Their
+    check text in `test-challenge.js` now ends "route: round 6, then round 9,
+    now the round 12 cold review" (text only). `FOR-FAHAD.md`'s pause item
+    lists them as "carried; layout C causes them".
+- **The hash method,** confirmed between three sessions: FNV-1a 32-bit over
+  `JSON.stringify(keys.map(k => run[k]))` for each run, then over the 48 hex
+  strings joined.
+
+**Committed** as `ex-r9` (docs only, and the three check texts), with
+`REVIEW-EX-R9.md`.

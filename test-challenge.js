@@ -835,7 +835,7 @@ function runChallengeTestsAsWas() {
     // all. That was a bug: knocked into the back wall, it was lifted onto
     // the top of it and stood there. See the physics check above.)
     const sprayDown = spray.filter(r => r.deaths > 0).length;
-    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
+    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
         spray.every(r => r.byToys > 0 && r.firedAt > 0 && heldAtBox(r)) && sprayDown * 2 > spray.length,
         `${sprayDown}/${spray.length} collapsed — ` + spray.map(fmt).join(' | '));
 
@@ -946,7 +946,7 @@ function runChallengeTestsAsWas() {
       rec('rank', 'the person bot\'s median run is a C (a known miss until the re-scale: Fahad kept the desk mouse)',
           rankOf(med(p)) === 'C',
           `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))})`);
-      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
+      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
           care.length === 6 && spray.length === 6 && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
           `careful ${show(care)}; sprayer ${show(spray)}`);
     }
@@ -973,7 +973,7 @@ function runChallengeTestsAsWas() {
       try { settings.planted = false; free = SEEDS.slice(0, 3).map(s => run('sprayer', s)); }
       finally { settings.planted = keep; }
       const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0), pl = spray.slice(0, 3);
-      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3) (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9)',
+      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3) (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
           keep === true && sum(pl, 'byToys') > sum(free, 'byToys'),
           `planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
           `aim=free: collapses ${sum(free, 'deaths')}, ${Math.round(sum(free, 'byToys'))}, ${sum(free, 'secs').toFixed(1)}s`);
