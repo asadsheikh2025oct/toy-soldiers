@@ -264,6 +264,29 @@ function runTests() {
   rec('check', 'dying before any checkpoint returns you to the start',
       near(player.x, spawn.start.x, 30), `x=${Math.round(player.x)} (fell at col ${gapCols[0]})`);
 
+  // THE FLAG PAST THE SHELVES, AND ONLY IT (excitement round 7, REVIEW-EX-R6
+  // m1). Toys keep their state across a collapse, so a respawn there can
+  // find the shelf soldier (col 110) still up. At col 118 or 119 he took a
+  // shot at you in 5 s standing (wind 100 to 75, measured in round 6); at
+  // 121, none. Pinned to this flag alone: flag 55 has its own fault (the
+  // duct soldier patrols through it), which the coordinator left for Fahad,
+  // so this is no rule over every flag. Respawn there with only the toys
+  // behind it alive, stand 5 s, and lose no wind.
+  {
+    reset(); clear();
+    const fi = spawn.checks.findIndex(c => c.flagX > 110 * TILE && c.flagX < 124 * TILE);
+    const f = spawn.checks[fi];
+    let behind = 0;
+    if (f) for (const e of enemies) { if (e.x >= f.flagX) e.alive = false; else if (e.alive) behind++; }
+    if (f) { spawn.at = fi; spawn.wind = 100; respawn(); }
+    let hits = 0, w = player.wind;
+    for (let i = 0; i < 300 && f; i++) { update(1 / 60); if (player.wind < w) hits++; w = player.wind; }
+    clear();
+    rec('check', 'a respawn at the flag past the shelves (col 121) takes no fire in 5 s standing, with the toys behind it up',
+        !!f && behind >= 1 && hits === 0 && player.wind === 100,
+        f ? `flag at col ${f.flagX / TILE}, ${behind} toys behind it up, ${hits} hits, wind ${player.wind}` : 'no flag between cols 111 and 123');
+  }
+
   // ---------------------------------------------------------------- assist --
   // Fall into the same gap three times and the game starts helping. These are
   // the rules of that help, which had no direct coverage at all before.

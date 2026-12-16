@@ -261,10 +261,13 @@ const THINGS  = [                                // [col, row, char]
   // read spot by spot no frame of his wind-up reached 3 : 1 against both.
   [110, 10, 't'],
   // LAYOUT C's fifth flag (excitement round 5; LAYOUT-REWORK-PLAN.md §2):
-  // past the shelves, before the pencils. Columns 118-121 make sensible
+  // past the shelves, before the pencils. Columns 120-121 make sensible
   // respawns; most others from 105 to 139 put you under the shelf, between
-  // rocking pencils or in the first jack's reach.
-  [118, 14, 'C'],
+  // rocking pencils or in the first jack's reach. At 121, not 118 (excitement
+  // round 6, REVIEW-EX-R5 M3): toys keep their state across a collapse, and
+  // at 118 or 119 a respawn with the shelf soldier (col 110) still up took a
+  // shot in 5 s standing (wind 100 to 75); at 120 and 121, none.
+  [121, 14, 'C'],
   // THE PENCILS (Fahad, 2026-12-11): colour pencils lying loose on the floor,
   // apart from the desk. Try to jump them and you come down on one, and it
   // rocks you to and fro until you jump off it. Three columns apart, so each
@@ -456,8 +459,8 @@ if (checkCols.length < 2 || checkCols.length > 5) problems.push(`${checkCols.len
 const PAIR_REACH = 60;
 // 90, not 70, since the desk: flag 1 must stay out of the gun's reach of the
 // soldier across the gap, and the next was on the desk top, past the climb -
-// 90 tiles, the climb itself most of them. Since layout C the flag at 118
-// splits that stretch: 63 and 74 tiles.
+// 90 tiles, the climb itself most of them. Since layout C the flag at 121
+// splits that stretch: 66 and 71 tiles.
 const CHECK_SPACING = 90;
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
@@ -641,11 +644,13 @@ const LAND = PIN_END + 2;                         // the column the throw comes 
 // column - so its shots cross the gap at the lip and waiting for it there
 // costs (the lip mouse). Keyed to the gap, not to any jack: moving either
 // one alone breaks it. At layout C's build the jack stands 4 past (282 to
-// 286), as it stood before (267 to 271).
+// 286), as it stood before (267 to 271). The jack must stand on the floor
+// (row GROUND - 1): one on a block, a shelf or the bookcase in that band
+// fires over the lip, not across it at his height (REVIEW-EX-R5 M1).
 {
   const [, far] = PITS.slice().sort((x, y) => x[0] - y[0])[PITS.length - 1];
-  const jacks = THINGS.filter(t => t[2] === 's' && t[0] - far >= 1 && t[0] - far <= 6);
-  if (!jacks.length) problems.push(`no jack stands 1-6 columns past the last gap's far lip (col ${far}): "a gap the jack fires across" has none`);
+  const jacks = THINGS.filter(t => t[2] === 's' && t[1] === GROUND - 1 && t[0] - far >= 1 && t[0] - far <= 6);
+  if (!jacks.length) problems.push(`no jack stands on the floor 1-6 columns past the last gap's far lip (col ${far}): "a gap the jack fires across" has none`);
 }
 // The first tack after the first toy (stage C item 4): it used to take a
 // quarter of your wind in the first half second, before anything else.
@@ -769,6 +774,38 @@ for (const [c, r, ch] of THINGS) {
     }
   }
 }
+
+// CROSSFIRE ON TWO HEIGHTS, COUNTED (A3; excitement round 6). A place is a
+// set of toys, each within the gun's reach (AIM_RANGE) of another - a
+// walker's nearest patrol end, a jack's spot - on rows two or more apart,
+// so you are fired at, or run at, from two heights at once - and with a
+// clear line between them (the game's clearShot, in 8 px steps, between
+// the two nearest points of their beats), so a wall between them doesn't
+// count (layout-plan's answer, round 6). Read off the
+// map, so a toy moved or taken away changes it. Round 6's band asks for 4;
+// the map holds A3_PLACES at round 6's build, and may not hold fewer.
+const A3_PLACES = 1;
+const a3 = (() => {
+  const toys = THINGS.filter(t => 'trs'.includes(t[2])).map(([c, r, ch]) => ({ c, r, span: ch === 's' ? [c, c] : patrolOf(c, r) }));
+  const apart = (p, q) => Math.max(0, p.span[0] - q.span[1], q.span[0] - p.span[1]);
+  const near = (p, q) => Math.min(Math.max((q.span[0] + q.span[1]) / 2, p.span[0]), p.span[1]);
+  const sees = (p, q) => {
+    const ax = near(p, q) * TILE + TILE / 2, ay = p.r * TILE + TILE / 2, bx = near(q, p) * TILE + TILE / 2, by = q.r * TILE + TILE / 2;
+    const n = Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / 8));
+    for (let k = 1; k < n; k++) { const t = k / n; if (solid(at(Math.floor((ax + (bx - ax) * t) / TILE), Math.floor((ay + (by - ay) * t) / TILE)))) return false; }
+    return true;
+  };
+  const group = toys.map((_, i) => i), find = i => (group[i] === i ? i : (group[i] = find(group[i])));
+  const paired = new Set();
+  for (let i = 0; i < toys.length; i++) for (let j = i + 1; j < toys.length; j++) {
+    if (Math.abs(toys[i].r - toys[j].r) >= 2 && apart(toys[i], toys[j]) * TILE <= AIM_RANGE && sees(toys[i], toys[j])) { group[find(i)] = find(j); paired.add(i).add(j); }
+  }
+  const places = new Map();
+  for (const i of paired) { const k = find(i); places.set(k, (places.get(k) || []).concat(toys[i].c)); }
+  return [...places.values()].map(cs => cs.sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]);
+})();
+curve.push(`two heights at once (A3): ${a3.length} place${a3.length === 1 ? '' : 's'}${a3.length ? ' - toys at cols ' + a3.map(p => p.join(', ')).join('; ') : ''}`);
+if (a3.length < A3_PLACES) problems.push(`${a3.length} place${a3.length === 1 ? '' : 's'} with toys on two heights at once (A3); the map held ${A3_PLACES} at excitement round 6`);
 
 HARD_BEATS.forEach(([rule, col, why], i) => {
   if (!used.has(i)) problems.push(`hard beat "${rule}" at col ${col} is listed but breaks nothing - remove it (${why})`);

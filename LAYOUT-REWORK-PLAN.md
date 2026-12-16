@@ -20,8 +20,8 @@ map (§1), the fifth flag (§2) and the measured risk and levers (§3).*
   `ex-r4`, and C2 gives that up): **"Keep layout C".** A miss in round 6 is
   reported to him at the pause. It doesn't stop the work or switch the
   layout.
-- **Asked, not yet answered:** whether the desk's spare key (213) may go
-  (§3, the desk key). Round 6 works either way.
+- **The desk's spare key (213), 2026-12-16: "Yes, remove the key"** (§3,
+  the desk key). Round 6 keeps it only if it passes the keep rule.
 
 **His earlier decisions that this plan must not undo** (the rounds plan's question
 route lists them all):
@@ -333,8 +333,9 @@ section's run for run.
   the careful bot and the sprayer unchanged; the person bot clears 6/6.
 - **Its misses:**
   - **person fire held 2% on one desktop seed** (band ≥ 3%). By the keep
-    rule as written, that one band reverts it. Waiving it is the
-    coordinator's call, asked;
+    rule as written, that one band reverts it. The coordinator ruled
+    **no waiver** (2026-12-16): if this is its only miss, it is reverted
+    and goes first on the pause's list for Fahad, with both tables;
   - the touch window sits on the 50% edge;
   - the median of 40.1 C is near the D line;
   - `[sprayer]`, `[rank]` and `[toggle]` are unchanged (they still fail as
@@ -388,8 +389,8 @@ held to 2%; the squad wave put 66% / 57% of collapses in one window.
    and ≤ 40%.
 
 **What it can promise:**
-- **With the desk key** (Fahad's yes, and the fire-held band waived or
-  met), round 6 has a measured route to its headline band on both cameras.
+- **With the desk key** (Fahad has said yes; no waiver, so person fire
+  held must stay ≥ 3%), round 6 has a measured route to its headline band on both cameras.
 - **Without it,** none of the measured levers reaches the band, and the
   waves have a record of failing. The likeliest outcome is then a logged
   miss, reported to Fahad at the pause, with the desk key (if still
@@ -577,11 +578,11 @@ The rounds' text now lives in `EXCITEMENT-ROUNDS-PLAN.md`; "round 5" and
 **Rejected:** none. M4's budget is the one finding applied in a different
 form, for the reason in its row.
 
-**What stays open:**
-- Fahad's answer on the desk key.
-- The coordinator's ruling on the key's fire-held miss.
-Both are written into the rounds plan as "none yet", with what the builder
-does if neither comes.
+**Settled since (2026-12-16), both written into the rounds plan:**
+- Fahad: "Yes, remove the key".
+- The coordinator: no waiver of person fire held for the key. If that is
+  its only miss, the key is reverted and goes first on the pause's list,
+  with both tables.
 
 ## Appendix: how the figures were measured
 

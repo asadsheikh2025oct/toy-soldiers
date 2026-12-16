@@ -987,6 +987,58 @@ are in `EXCITEMENT-ROUNDS-PLAN.md`, round log, round 5):
 - **Open:** the `draw()` band needs a shown pane, which this session had
   not; hidden, the medians match twin to twin and the p95s are noise.
 
+### Round 6: layout 2, the spread pass (2026-12-16)
+
+The full log, every lever's table and every break are in
+`EXCITEMENT-ROUNDS-PLAN.md`, round log, round 6.
+
+- **Round 5 committed** as `ex-r5`, with its review and the layout papers.
+  The review's fixes: the gap rule asks for the jack on the floor (M1,
+  broken once); the burst comment (N2); `_tools/sync.js` takes its tree as
+  an argument (N3). `draw()` in a shown pane (M2) is still open: no window.
+- **Every lever was measured alone on the round 5 tree, and none passed
+  the keep rule,** so the round's tree plays as round 5's, run for run:
+  - **the desk key:** it wins the spread back (19 / 16 collapses, 3
+    sections, 37% / 50%, median 40.6 C / 47.1 C). But it makes the level
+    harder than the bands allow, with two misses (corrected after review 6,
+    M1; first written as three): person fire held under 3% (2.3% on one
+    desktop seed at whole percent; 2.3, 2.7 and 2.8 on three seeds at one
+    decimal), and the person bot's rank in the suite, D at 37.8 (the mean
+    of the two middle runs; the scorecard reads the same six runs as
+    40.6 C). The sprayer scores lower with it, which its check wants: not a
+    miss. **Reverted by the keep rule, which Fahad's yes was subject to;**
+    the coordinator puts it first on the pause's list;
+  - **the runway's wave:** no move toward the headline, and careful kills
+    in the air 3 (band ≥ 4), after its one tuning pass. Reverted;
+  - **the squad's wave:** 11 / 16 collapses, but still 1 section; person
+    fire held 2.2–2.3%, after its one tuning pass. Reverted;
+  - **A5, the book-pile soldier:** `[readable]` fails at col 211 (backdrop
+    0.000), as predicted. Reverted at the gate;
+  - **flag 118 → 121 (M3): kept.** At 118 a respawn took a shot from the
+    shelf soldier behind you in 5 s standing; at 121, none. It changes no
+    measure, and the coordinator ruled it a review fix, not a spread lever.
+- **The headline band is missed:** 1 section, 67% / 75% in one window;
+  person collapses 6 / 4; the touch median 75.0 B. It goes to Fahad at the
+  pause, beside the desk key's table. The layout stays.
+- **A3, counted:** 1 place with toys on two heights at once and a clear
+  line between them (the runway), against a band of 4. The count is in
+  `--curve`, with a floor in `--check`, broken twice.
+- **Found:** flag 55, like 118 did, respawns you where a toy reaches you:
+  the duct soldier patrols through the flag, a point-blank shot and then a
+  contact hit, wind 100 to 50 in 5 s standing (corrected after review 6,
+  m2). This has been so
+  since before layout C; unchanged, and a note for the pause.
+- **Suites twice in one page:** 374/377 both passes, the three known misses only, at the reference's figures. `--check`: ok. Contact sheet:
+  `scorecard/ex-r6-contact.png` (the flag now at 121 in the pencils still).
+- **Its review** (`REVIEW-EX-R6.md`, no blockers), applied before the tag:
+  the key's misses corrected to two (M1); A3's two named candidates, a
+  mouse under the shelves and a jack on the bookcase, each tried alone and
+  **both reverted by the keep rule** (each made the desktop run easier: 3
+  collapses, median 61.8, the sprayer 0/6), so **A3 stays at 1 place,
+  missed** (M2); a probe that fails if flag 121 goes back to 118 (m1,
+  broken on purpose); flag 55's cause corrected (m2); and `_tools/` noted
+  as local only, kept out of git by design (m3).
+
 ## Parking lot
 
 - **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up
@@ -996,6 +1048,8 @@ are in `EXCITEMENT-ROUNDS-PLAN.md`, round log, round 5):
   about 40% of the bar in one step; the soldier across the second gap
   fires from the screen's edge; blink frames leave the hero invisible on
   some frames; on touch the pads cover the bottom strip of the floor.
+
+- **From round 6:** the duct soldier patrols through flag 55: a point-blank shot and a contact hit in 5 s standing (wind 100 to 50). A note for the pause; a fix would be to his patrol or the flag. The waves' code, as built and reverted, is described in the plan's round 6 log (the patch was `_tools/wave-r6.js`, local only: `_tools/` is kept out of git by design, `.git/info/exclude`).
 
 Carried from `LEVEL1-REPORT.md`'s parking lot, which stays the record for
 level 1's findings. New items go here.

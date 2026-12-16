@@ -1434,3 +1434,253 @@ Not committed: round 5 is committed at the start of round 6, after its
 review, with the layout papers. `[toggle]`'s reversal is for the
 pause's `FOR-FAHAD.md` list (the plan's point 5), not written there yet:
 that list is made at the pause.
+
+### Round 6: layout 2, the spread pass — its bands written before building (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's layout rework, round 6 and round 5's log; `REVIEW-EX-R5.md`;
+`LAYOUT-REWORK-PLAN.md` §3. **Fahad on the desk key: "Yes, remove the
+key"** (2026-12-16, "Decided" above). The bands are round 6's table above,
+written before building and not moved after.
+
+**Round 5 committed** as `ex-r5` (01b304e, tagged) with its review and the
+layout papers, staged by name.
+
+**Round 5's review, applied:**
+- **M1, the gap rule's row:** "a gap the jack fires across" now asks for
+  the jack on the floor (`t[1] === GROUND - 1`), and its message says so.
+  Broken twice in scratch copies (each synced):
+  - the jack at 286 moved to row 12 on a two-row block at 286: `--check`
+    fails only "no jack stands on the floor 1-6 columns past the last gap's
+    far lip (col 282)". With the old filter the same map passes;
+  - the reviewer's cleaner break, the jack at row 12 with nothing under it:
+    exactly two failures, "\"s\" at col 286 row 12 is floating" and the
+    floor rule. With the old filter, "floating" alone: the jack was still
+    accepted.
+- **N2:** the burst comment now opens "past the desk, a soldier's wind-up
+  pays out twice".
+- **N3:** `_tools/sync.js` takes the tree as its argument and has no
+  default. Run with none it stops with a usage line; run on a scratch copy
+  it wrote that copy and left the project's `game.js` byte-equal (md5
+  a76e7f…bc8d before and after). The session prompt's Appendix A still has
+  the project path built in (that file is the coordinator's; not edited).
+- **M3** is lever 5, below. **M2** (`draw()` in a shown pane) stays open:
+  no window this session either.
+
+**The round 5 tree, re-measured first** (a copy, freshly loaded, both
+cameras): equal to round 5's log on every row. One figure the table
+rounds: **the person bot's fire held on desktop seed 2 is 2.6%** (shown
+"3–5%"). The band ≥ 3% is read, as before, at the table's whole percent.
+
+**The levers, each measured alone on the round 5 tree** (copies in the
+scratchpad, each freshly loaded; desktop / touch):
+
+| Lever | Collapses; sections; window | Where | Median | Other misses | Verdict |
+|---|---|---|---|---|---|
+| none (round 5) | 6; 1; 67% / 4; 1; 75% | 296 ×2, 297, 299, 317 ×2 / 293, 294 ×2, 317 | 60.0 C / 75.0 B | — | — |
+| **1. the desk key gone** | **19; 3; 37% / 16; 3; 50%** | 223 ×2, 259 ×4, 265 ×3, 282, 296, 297 ×2, 299, 301, 317 ×4 / 223 ×2, 260 ×4, 282 ×2, 293 ×3, 294 ×3, 317 ×2 | **40.6 C / 47.1 C** | person fire held **2.3%** on desktop seed 2 (band ≥ 3%; 2.3, 2.7, 2.8 on three desktop seeds at one decimal); `[rank]` person **37.8 D** in the suite (a 4th suite failure: the same six desktop runs, the mean of the two middle ones, where the scorecard takes the upper middle, 40.6 C). The sprayer's D runs score lower, 27.5 / 32.5 on seeds 4 and 6 (reference 30.0 / 38.5): toward its check, not a miss (review 6, M1) | **reverted: points 3 and 4** |
+| 2. the runway's wave, built (wake 1.2 s / 100 px) | 6; 1; **83%** / 6; 1; 67% | 297, 299, 300 ×2, 317 ×2 / 293 ×2, 294 ×2, 317 ×2 | 60.0 C / 75.0 B | careful kills in the air **3** on desktop (band ≥ 4) | fails points 1 and 3 |
+| 2. ...its one tuning pass (wake at 160 px) | 6; 1; 67% / 4; 1; 75% | as round 5 | 60.0 C / 75.0 B | careful kills in the air **3** on desktop | **reverted: points 2 and 3** (budget spent) |
+| 3. the squad's wave, built (263 after 257, 1.2 s / 100 px) | 9; 1; 67% / 16; 1; **81%** | 283, 293, 296, 299, 300, 317 ×4 / 293–299 ×13, 317 ×3 | 50.8 C / 55.2 C | person fire held 2.5% / 2.3% (band ≥ 3%) | fails points 1 and 3 |
+| 3. ...its one tuning pass (wake at 160 px) | 11; 1; 64% / 16; 1; 75% | 293, 296 ×2, 297, 300, 317 ×6 / 293 ×2, 294, 295 ×3, 298 ×5, 299, 317 ×4 | 48.3 C / 54.8 C | person fire held **2.3% / 2.2%** (band ≥ 3%) | **reverted: point 3** (budget spent) |
+| 4. A5, the book-pile soldier (col 211) | — | — | — | **the gate:** `[readable]` "col 211 0.000-0.000: winding 80+, march or stand 103 FAILS", as review 2 measured | **reverted at the gate** (no scorecard) |
+| 5. flag 118 → 121 (M3) | 6; 1; 67% / 4; 1; 75% | as round 5 | 60.0 C / 75.0 B | none: equal to round 5 on every row | **kept, as a review fix, not a spread lever** (the coordinator's ruling, below) |
+
+Every other band held for every lever not marked above: clears 6/6, toy
+on camera, near-misses (the key 0.64 / 0.57), the sprayer, the kill gaps,
+careful time and L1 share. The waves added declined dodges at col 151 /
+152 on every seed (the runway wave: the shelf jack's shot, with the
+runway wall's block where the jump lands).
+
+**The desk key's line:** Fahad said yes; it is **reverted by the keep
+rule**, on points 3 and 4, not on fire held alone. The coordinator's
+ruling covered "fire held its only miss"; it misses one more. **Its misses
+are two** (corrected after review 6, M1; first written as three):
+- **person fire held under 3%:** 2.3% on desktop seed 2, the one seed under
+  3% at whole percent; at one decimal, three desktop seeds are under 3.0
+  (2.3, 2.7, 2.8; the round 5 tree has one, 2.6);
+- **the person bot's rank in the suite, D:** 37.8, the mean of the two
+  middle runs of the same six desktop runs that the scorecard reads as
+  40.6 C (it takes the upper middle). 2.2 points under the C line.
+
+The sprayer's D runs score *lower* with the key (30.0 → 27.5, 38.5 →
+32.5), which is what its check asks for: not a miss. It goes first on the
+pause's `FOR-FAHAD.md` list with both tables (the round 5 tree's row and
+the key's, above) and its two misses: "the key wins the spread back (3
+sections, 37% / 50%), at fire held just under 3% on three seeds and a
+person rank 2 points under C in the suite; keep it anyway?" Its copy is kept in the log: one line of `THINGS`,
+`[213, -18, 'k']` removed, the map's rules all pass.
+
+**The waves, as built** (the code, for the record; reverted with its
+copy): `WAVES = [[sleeper col, lead col]]`, `WAKE_BEAT` 1.2 s,
+`WAKE_NEAR` 100 px edge to edge across the floor, `WAKE_TELL` 0.35 s;
+`sealed()` grows `e.asleep || e.waking > 0`, which gives the spec's
+"no target, no touch, bullets glance, the music doesn't count it" through
+the code that already reads `sealed`; asleep, a toy counts its lead's
+stopped time every frame and wakes only on screen; the tell is a 3 px hop
+in place, drawn in whole pixels, its art not advanced while asleep. No bot
+code changed: the bots' target scan is `aimTarget()`, which skips sealed
+toys, as the plan's bot rule asks. One tuning pass each, as the budget
+says: the wake radius 100 → 160 px, so the second toy wakes while the
+first is still up.
+
+**The pattern under every lever** (measured, for the pause): each lever
+that makes the middle lethal (the key, the squad's wave) brings the person
+bot's fire held under 3% on a seed. The reference already sits at 2.6% on
+desktop seed 2. Fire held is a share of the run's frames, and a run with
+more collapses has more frames spent down, walking back and on climbs.
+
+**A3, counted** (new, `build-level.js`, printed by `--curve`): a place is
+a set of toys each within `AIM_RANGE` of another (a walker's nearest
+patrol end, a jack's spot), on rows two or more apart, **with a clear
+line between them** (the game's `clearShot` in 8 px steps, between the
+nearest points of their beats; the planner's addition). **The round's tree
+holds 1:** the runway (the jacks at 147 and 158, the mouse at 163). Without
+the sight line it was 2: the floor mouse at 94 and the shelf soldier at
+110 also counted, but the mouse's back wall at 100–101 stands between
+them. **Band ≥ 4: missed**, graded at the round's end (the planner), and
+no lever lowered it. A floor guards it: `A3_PLACES = 1`, and `--check`
+fails below it. Broken in scratch copies:
+- the shelf jack 158 put on the floor: only "0 places with toys on two
+  heights at once (A3); the map held 1 at excitement round 6";
+- the shelf jack 158 taken away: the same, only;
+- the sight line, the other way: the wall at 100–101 taken away, and the
+  count rises to 2 (94, 110; 147, 158, 163).
+
+The plan's other A3 candidates (the shelves with the
+run-down toy, the lip with the bookcase) need a toy added or moved, and
+the round has no lever for that, so they were not tried.
+
+**Respawns, probed** (M3, measured on the round 5 tree): respawn at each
+flag, with only the toys behind the flag alive, and stand 5 s:
+
+| Flag | Shots | Wind after | Toys behind |
+|---|---|---|---|
+| 55 | 1 | 50 | 30, 50 (the duct soldier) |
+| 118 | 1 | 75 | 50, 78, 94, 110 (the shelf soldier) |
+| 119 | 1 | 75 | same |
+| 120 | 0 | 100 | same |
+| 121 | 0 | 100 | same |
+| 192, 238, 268 | 0 | 100 | — |
+
+So flag 55 has the same fault as 118, and has had it since before layout C.
+**Its cause** (corrected after review 6, m2): the duct soldier patrols
+through flag 55 itself. Standing there, you take a point-blank shot (fired
+from col 55, 3.7 s after the respawn), then he walks into you (4.6 s), 25
+wind each, 100 to 50 in 5 s. Not a shot from behind: a fix would be to his
+patrol or the flag, not a "behind the flag" rule.
+A "behind the flag" rule over every flag would fail on it. By the
+coordinator's ruling, flag 55 is not changed this round and no rule over
+every flag is added; flag 55 goes to the pause list as a fairness note.
+**On the round's tree (flag 121):** 55: 1 shot, wind 50; 121, 192, 238, 268:
+no shot, wind 100.
+
+**Questions, and the answers** (asked while working; I went on around them):
+- **To the planner** (`local_045c3ae2…`): is the A3 band a gate under keep
+  point 3 for every lever, and is the count static or live; the wave's
+  100 px and its tell; whether "met" means "no worse than the round 5 tree"
+  for rows the reference misses. *My cautious readings*: A3 counted
+  statically and graded at the round's end; 100 px edge to edge, the tell
+  a hop with no text or symbol; a row the reference itself misses is met if
+  no worse than it. **Answered: all three right,** with one addition, a
+  clear sight line for A3 (built, above). Rows with an absolute band that
+  round 5 meets stay absolute, person fire held ≥ 3% among them. The
+  coordinator let the answers stand.
+- **To round 5's reviewer** (`local_453050e3…`): M3's rule, and M1's break.
+  *My calls:* M1 broken as the review describes; M3's behind-the-flag rule
+  not built (flag 55, above). **Answered: agreed on both,** with a cleaner
+  M1 break (run, above). Its rule was "build it only if the flag moves";
+  the coordinator's later ruling (no rule over every flag) takes it.
+- **To the coordinator** (`local_2b5223e0…`), as keep-rule calls: the key
+  misses more than fire held, so is it still the pause's first item; and a
+  waiver of point 2 for flag 121, M3's fairness fix. **Ruled:**
+  - **the key:** reverted, first on the pause's `FOR-FAHAD.md` list with
+    both tables and all its misses in plain words (written then as three:
+    fire held 2.3% on one seed, the person bot ranks D in the suite, the
+    sprayer ranks worse; review 6's M1 corrected them to two, above). It
+    wins the spread back but makes the level harder than the bands allow.
+    Fahad decides at the pause;
+  - **flag 121: kept.** "A review fix, not a spread lever: it measures
+    identical to the round 5 tree, so it is kept." Flag 118 was new in C2,
+    not one Fahad placed. `build-level.js` has the flag at 121 with the
+    respawn figures in its comment, and `CHECK_SPACING`'s comment 66 and
+    71 (55 → 121 → 192);
+  - **flag 55:** unchanged, a fairness note for the pause, no rule over
+    every flag.
+
+**The headline grades the round: missed.** 1 section, 67% / 75% in one
+window; person collapses 6 / 4 (band ≥ 7 / ≥ 9); the touch median 75.0 B
+(band < 70). No lever passed the keep rule, so the round's tree measures
+as round 5's, run for run (flag 121 changes only where a collapse
+replays, and none falls between 118 and 121). It goes to Fahad at the
+pause, with the desk key's table beside it. The layout stays.
+
+**The proof, on the round's tree** (round 5's play, flag 121, M1's rule,
+N2's comment, the A3 count; the project served on 127.0.0.1:8125 and 8126,
+re-run after the flag moved):
+- **Suites twice in one fresh page: 374/377 both passes,** identical, the
+  three known misses only, word for word the reference's (`[sprayer]` 2/6;
+  `[rank]` careful 100.0 A ×6, sprayer 77.5 B ×4, 30.0 D, 38.5 D;
+  `[toggle]` planted 0 collapses, 375 wind, 129.9 s; free 13, 1450,
+  290.0 s). teach 23, desk 23, room 15, mouse 19, challenge 30/33, game 75,
+  feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 55. Run on the
+  tree before the flag moved and again after, both times the same. The
+  no-key copy, one pass: 373/377 (`[rank]` person the fourth).
+- `node build-level.js --check`: ok, 320×18 (+28 above), 3 gaps, 2 climbs,
+  3 shelves, 5 checkpoints. The map differs from round 5's only by the
+  flag (md5 bf7841…c3b2; the upper rows equal, e694f4…37a1). `--curve`
+  adds the A3 line.
+- **The scorecard, both cameras, freshly loaded, flag 121:** equal to round
+  5 on every row, person fire held per seed included (above).
+- **New checks broken on purpose:** the gap rule's row (M1, twice) and the
+  A3 floor (twice, plus the sight line shown to bite), above. The waves had no check to break: they were
+  reverted before one was written.
+- **Switches both ways:** none exists yet (`addSwitch` has no caller).
+- **The eight stills:** `scorecard/ex-r6-contact.png`, the same eight spots.
+  The one change on screen: the pencils still (121) now has the flag under
+  the hero. Memory: 10 canvases, 3.7 MB.
+
+**Not done:** `draw()` in a shown pane (M2: no window). Not committed:
+round 6 is committed at the start of round 7, after its review.
+
+**Round 6's review** (`REVIEW-EX-R6.md`, lens new player, by
+`local_73bdd670-db92-4d5a-b05f-a5aba7de5d29`; no blockers), **applied by
+round 7's builder before the tag**, on the coordinator's rulings:
+- **M1, the key's misses:** two, not three. Corrected in the key's row and
+  line above, the coordinator's ruling above (marked), the report's key
+  bullet and the pause list. The ruling and the revert stand.
+- **M2, A3's two named candidates,** each built alone on the round 6 tree,
+  measured once, under the keep rule (desktop / touch; a fresh page each,
+  the round 6 tree re-measured beside them and equal to this log):
+
+  | Candidate | A3 | Person collapses; sections; window | Median | Other | Verdict |
+  |---|---|---|---|---|---|
+  | none (round 6) | 1 | 6; 1; 67% / 4; 1; 75% | 60.0 C / 75.0 B | sprayer 2/6 / 6/6; near-misses 0.49 / 0.43 | — |
+  | **the shelves with the run-down toy:** a mouse on the floor under the shelves, `[104, 14, 'r']`, penned by a one-tile block at 110 (at 112 it could see the pencil at 124, and `--check` failed) | **2** (104, 110) | **3**; 1; 67% / 4; 1; 75% | **61.8 C** / 74.1 B | sprayer **0/6** / 6/6; near-misses 0.88 / **0.42** | **reverted: points 1, 2 and 3** |
+  | **the lip with the bookcase:** a jack on top of the bookcase, `[295, 10, 's']` (no arena toy moved; the lip jack may not leave the floor, review 5's M1) | **1**: the bookcase stands between it and both floor jacks | **3**; 1; 67% / 4; 1; 75% | **61.8 C** / 74.1 B | sprayer **0/6** / 6/6 | **reverted: points 1, 2 and 3** |
+
+  Both make the desktop run easier (fewer collapses, a higher median, the
+  sprayer no longer collapses), and neither moves the headline. **A3 stays
+  at 1 place, against a band of 4: missed,** and it goes to the pause with
+  the headline. Neither was re-banded or re-placed after measuring. The
+  placements were my readings of the plan's two phrases; I asked the
+  planner (`local_045c3ae2…`) to confirm them while I measured (the
+  answer is logged in round 7's entry).
+- **m1, flag 121 unguarded:** `test-game.js` now respawns you at the flag
+  past the shelves, with only the toys behind it up, and asks for no wind
+  lost in 5 s standing. Pinned to that flag alone (not a rule over every
+  flag; flag 55 stays a note). Passes on the tree: "flag at col 121, 5 toys
+  behind it up, 0 hits, wind 100" (76/76). **Broken on purpose** with the
+  flag back at 118 in a synced copy: fails, alone, "flag at col 118, 5 toys
+  behind it up, 1 hits, wind 75" (75/76, three times running).
+- **m2, flag 55's cause:** corrected in the respawn note above and the
+  report: the duct soldier patrols through the flag.
+- **m3:** the tools cited in this log and the report (`_tools/wave-r6.js`,
+  `_tools/sync.js`, `_tools/r4-a2-wip.patch` and the rest) are **local
+  only: `_tools/` is kept out of git by design** (`.git/info/exclude`).
+- **Nits:** N1, the flag's comment now says columns 120-121; N3, the A3
+  paragraph split; N4 (the reviewer's id) is above; N2 (pin A3's place
+  list) not done, as the floor already bites; N5 is the staging, by name.
+- **m4** (`draw()`): the coordinator's ruling for round 7 is to measure it
+  hidden on `ex-r6` and round 7 and log the band as not judged (round 7's
+  entry).
