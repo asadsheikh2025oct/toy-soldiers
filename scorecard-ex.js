@@ -160,6 +160,7 @@ window.EX = (() => {
         hurtSections: m.hurtSecs.size, hurtWhere: [...m.hurtSecs].sort((a, b) => a - b).map(i => SECTIONS[i][1]),
         l1Share: m.bars.length ? l1 / m.bars.length : 0, layerChanges: changes, layerClosest: closest,
         deathCols: m.deathCols, toControl: m.toControl, airKills: m.airKills, chains3: m.chains3,
+        dodges: r.dodges || 0, declined: r.declined || [],
       };
     } finally { f.hook = null; }
   }
@@ -216,7 +217,16 @@ window.EX = (() => {
       'power held, person': pct(P.map(r => r.powerShare)),
       'chain x3 or more, careful': C[0].chains3 === null ? '— (no chain yet)' : rng(C.map(r => r.chains3), 0),
       'sections the person bot is hurt in': rng(P.map(r => r.hurtSections), 0) + ' of ' + SECTIONS.length + ' (' + [...new Set(P.flatMap(r => r.hurtWhere))].join(', ') + ')',
+      // Round 4's dodge: jumps taken, and dodges declined because the jump
+      // would land in a hole or on a pin, by column (tracked, not banded).
+      'dodges, careful; person': rng(C.map(r => r.dodges), 0) + '; ' + rng(P.map(r => r.dodges), 0),
+      // Both bots' declines (round 4's review, S3: the careful bot's were
+      // left out, and the record said none).
+      'declined dodges by column, careful; person': (C.flatMap(r => r.declined).sort((a, b) => a - b).join(' ') || 'none') + '; ' + (P.flatMap(r => r.declined).sort((a, b) => a - b).join(' ') || 'none'),
       'person collapses by column': deaths.slice().sort((a, b) => a - b).join(' ') || 'none',
+      // The count beside the ratio (round 4's review, N4: the ratio alone
+      // hid the fan's 23 -> 40).
+      'person collapses, all six seeds': String(deaths.length),
       '  ...sections with one; most in a 20-col window': `${new Set(deaths.map(sectionOf)).size}; ${deaths.length ? Math.round(100 * window20 / deaths.length) : 0}%`,
       'person clears': P.filter(r => r.cleared).length + '/6',
       'person median score, rank': (() => { const m = median(ranks); return m.toFixed(1) + ' ' + P.find(r => r.score === m).rank; })(),

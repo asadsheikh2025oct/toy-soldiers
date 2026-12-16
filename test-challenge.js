@@ -72,6 +72,67 @@ function runChallengeTests() {
   const shutJackAhead = () => enemies.find(e => e.alive && e.kind === 's' && sealed(e) &&
     cx(e) > cx(player) && cx(e) - cx(player) < FIRE_RANGE * 0.85 && Math.abs(cy(e) - cy(player)) < 60);
 
+  // THE DODGE RULE (round 4, as changed once and frozen: the plan's method
+  // decision). A shot is a threat if it would meet his box within a second
+  // with him going on as he is (`run`: his run this frame, or standing). He
+  // jumps it only if a full jump started now, carried on that run, keeps his
+  // box clear of it until it has passed, the landing included - frame by
+  // frame against the shot's own speed and height, so it holds for every
+  // speed of shot. A jump that clears it but would land in a hole or on a
+  // pin is declined, and counted by column.
+  //
+  // Round 4's review fixed the code to match the rule (S1, N2): the arc is
+  // the game's own, stepped at 1/60 s as update() steps it (gravity, then
+  // the move: 58 px at the top, not the smooth 61.6), and a jump whose head
+  // would meet a solid tile on the way up is no full jump, so no dodge
+  // (under the bookcase, cols 279-286, the first code "dodged" by rising
+  // 0 px and 24 px, and was hit).
+  const ARC = (() => { const a = [0]; let vy = -JUMP, y = 0; for (let k = 1; k <= 60; k++) { vy = Math.min(vy + GRAV / 60, TERMINAL_VY); y += vy / 60; a.push(y < 0 && a[k - 1] >= 0 && (k === 1 || a[k - 1] > 0) ? -y : 0); } return a; })();
+  const LAND = ARC.findIndex((r, k) => k > 0 && r === 0);                   // frames to land, on level ground
+  const dodgeRule = (o = {}) => {
+    const declined = [];
+    const meets = (b, at) => {
+      for (let k = 1; k <= 60; k++) {
+        const x = b.x + b.vx * k / 60, y = b.y + b.vy * k / 60;
+        if (blocksShot(x, y)) return false;                      // as the game ends a shot
+        const p = at(k);
+        if (x < p.x + player.w && x + b.w > p.x && y < p.y + player.h && y + b.h > p.y) return true;
+      }
+      return false;
+    };
+    const standing = run => k => ({ x: player.x + run * k / 60, y: player.y });
+    const jumping = run => k => ({ x: player.x + run * k / 60, y: player.y - ARC[k] });
+    // A solid tile over his head on any rising frame: no full jump here.
+    const ceiling = run => {
+      for (let k = 1; k < LAND && ARC[k] > ARC[k - 1]; k++) {
+        const x = player.x + run * k / 60, top = player.y - ARC[k];
+        for (const px of [x + 1, x + player.w - 1]) if (solidTile(tileAt(Math.floor(px / TILE), Math.floor(top / TILE)))) return true;
+      }
+      return false;
+    };
+    const badLanding = run => {
+      const x = player.x + run * LAND / 60, feet = player.y + player.h;
+      return [x + 2, x + player.w - 2].some(px => {
+        const c = Math.floor(px / TILE), under = tileAt(c, Math.floor((feet + 2) / TILE));
+        return (!solidTile(under) && !shelfTile(under)) || under === '^' || tileAt(c, Math.floor((feet - 4) / TILE)) === '^';
+      });
+    };
+    // Whether to jump now. `o.no` switches one test off, for the check's
+    // own breaks only: 'clear', 'land' or 'ceiling'.
+    const now = (run, t) => {
+      let go = false;
+      for (const b of ebullets) {
+        if (b.life <= 0 || b.seeAt == null || t < b.seeAt || !meets(b, standing(run))) continue;
+        if (o.no !== 'clear' && meets(b, jumping(run))) continue;   // a jump now wouldn't clear it: not yet, or not at all
+        if (o.no !== 'ceiling' && ceiling(run)) continue;           // no jump to be had here
+        if (o.no !== 'land' && badLanding(run)) { if (!b.declined) { b.declined = true; declined.push(Math.floor(cx(player) / TILE)); } continue; }
+        go = true;
+      }
+      return go;
+    };
+    return { declined, now };
+  };
+
   // One run. `kind` is 'walker' (never fires), 'sprayer' (holds fire and
   // right) or 'careful' (stops for every toy it can shoot).
   function run(kind, seed, maxSecs = 120) {
@@ -92,7 +153,13 @@ function runChallengeTests() {
       fireAt = function (e, ...rest) {
         firedAt.n++;
         if (e.x + e.w < cam.x || e.x > cam.x + W) firedAt.offScreen++;
-        return realFire.call(this, e, ...rest);
+        const n0 = ebullets.length, r = realFire.call(this, e, ...rest);
+        // THE DODGE (round 4, A2): each shot
+        // noted as it leaves, with the moment the bot may act on it - at
+        // once for the careful bot, 0.2-0.4 s after for the person bot,
+        // drawn from a generator of the dodge's own.
+        for (let i = n0; i < ebullets.length; i++) ebullets[i].seeAt = t + (reacts ? 0.2 + 0.2 * dodgeRnd() : 0);
+        return r;
       };
       let t = 0, far = 0, lastProgress = 0, deathsSeen = 0, wait = 0, firstDeathX = null;
       // THE SPRING (stage B). Both firing bots let go when the gun clicks
@@ -109,7 +176,9 @@ function runChallengeTests() {
       // - running and jumping on meanwhile, as a person still reacting would.
       // It is the FAIR bar: it must clear every seed. The instant bot alone
       // made all six seeds one run, identical to the tenth of a second.
-      const botRnd = seeded(seed * 7919 + 13);
+      const botRnd = seeded(seed * 7919 + 13), dodgeRnd = seeded(seed * 104729 + 7);
+      const rule = dodgeRule(), declined = rule.declined, dodgeNow = run => rule.now(run, t);
+      let dodge = 0, dodges = 0, held = null, full = 0;
       let lastSeen = null, sawAt = 0, react = 0;
       // Wind lost to hits, read at the one place it is taken: unwind().
       // Split by source: a tack calls unwind with no fromX, a toy (its
@@ -148,6 +217,30 @@ function runChallengeTests() {
           keys.jump = wantsJump();
           if (!tg && !jack) wait = 0;
         }
+        // THE DODGE (round 4, A2): careful and person, on the ground, jump a
+        // shot by the rule above, and hold it 0.3 s - a full jump. In the
+        // air, nothing. Walker and sprayer never dodge.
+        // He keeps the run and the fire key he had when the dodge began: the
+        // first rule let the careful policy's in-the-air branch take over,
+        // which lets go of fire and runs right (round 4's report).
+        if (kind === 'careful') {
+          if (dodge <= 0 && (player.onGround || player.coyote > 0) && !player.climb && dodgeNow(((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * RUN)) {
+            dodge = 0.3; dodges++; held = { left: keys.left, right: keys.right, fire: keys.fire };
+          }
+          if (dodge > 0) { keys.jump = true; keys.left = held.left; keys.right = held.right; keys.fire = held.fire && !reload; dodge -= 1 / 60; }
+          // A JUMP IT HAS BUFFERED, IT JUMPS (round 4's review, S2; a bot
+          // bug, fixed and logged). Landing with a jump still buffered from
+          // the air, the policy used to let go of jump, so the game fired the
+          // buffered jump and cut it at once to a 6 px hop (31-49 a run); a
+          // gap met mid-hop then got no jump at all, and every person-bot
+          // collapse logged at col 267 was a fall into the hole at 265-267.
+          // A careful player who sees a pit holds the jump: so does the bot,
+          // for 0.25 s from the landing, when a gap is ahead. Only then: held
+          // on every buffered landing, it lost the careful bot in the second
+          // duct (stuck at col 76, 74 collapses on every seed).
+          if (player.onGround && player.jumpBuf > 0 && !keys.jump && !player.climb && gapAhead()) full = 0.25;
+          if (full > 0) { keys.jump = true; full -= 1 / 60; }
+        }
         // THE CLIMBING HABIT (stage R3a), every bot alike: standing on something
         // climbable that goes up, press jump - a fresh press, so it lets go a
         // frame between tries - and once climbing, hold it to the top.
@@ -183,7 +276,7 @@ function runChallengeTests() {
       return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),
                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
                firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
-               keys: pickups.map(p => p.taken) };
+               keys: pickups.map(p => p.taken), dodges, declined };
     } finally {
       Math.random = rnd;
       // eslint-disable-next-line no-global-assign
@@ -766,6 +859,58 @@ function runChallengeTests() {
           k >= 0 && runs.every(r => r.keys[k]),
           `key at col ${Math.floor(pickups[k].x / TILE)} (row ${Math.floor(pickups[k].y / TILE)}); taken in ` +
           `${runs.filter(r => r.keys[k]).length} of ${runs.length} runs`);
+    }
+    // THE DODGE (round 4): the careful and person bots jump shots by the
+    // plan's rule, and the walker and the sprayer never do. Counted over
+    // the runs above; which shots, and when, the scorecard tracks.
+    {
+      const d = rs => rs.reduce((n, r) => n + (r.dodges || 0), 0);
+      rec('dodge', 'the careful and person bots dodge shots, the walker and the sprayer never',
+          d(care) + d(people) > 0 && d(walk) === 0 && d(spray) === 0 && [...walk, ...spray, ...care, ...people].every(r => Array.isArray(r.declined)),
+          `dodges: careful ${d(care)}, person ${d(people)}, walker ${d(walk)}, sprayer ${d(spray)}; declined at cols ${[...care, ...people].flatMap(r => r.declined).join(' ') || 'none'}`);
+    }
+    // THE DODGE RULE, STEPPED (round 4's review, S4): the rule itself, on
+    // set-ups where the answer is known, so taking out any of its tests
+    // fails here. The hero standing (or running right) on the floor; one
+    // chest-high shot coming at him, seen at once.
+    //  - open floor (col 12), the shot 90 px off: a jump now clears it, so
+    //    he jumps, and stepping the frames through, it misses;
+    //  - the shot 5 px off: no jump clears it, so no jump;
+    //  - running at col 262 at a shot 150 px off: a jump would clear it but
+    //    land in the hole at cols 265-267, so it is declined and counted
+    //    (and with the landing test off, it would be taken);
+    //  - under the bookcase (col 282): no jump there (and with the ceiling
+    //    test off, it would be taken).
+    {
+      const realUnwind = unwind;
+      const set = (col, D, run) => {
+        calm(); player.x = col * TILE; player.y = floorY - player.h; player.vx = player.vy = 0; player.invuln = 0; player.wind = 100;
+        steps(2); player.x = col * TILE; cam.x = Math.max(0, player.x - 200);
+        ebullets.push({ x: run ? player.x + player.w + D : player.x + player.w + D, y: player.y + 14, w: 5, h: 5, vx: -RUSTY_SHOT, vy: 0, life: 2.4, seeAt: 0 });
+      };
+      const ask = (col, D, run, no) => { set(col, D, run); const r = dodgeRule({ no }); return { go: r.now(run, 0), declined: r.declined.length }; };
+      let r = {};
+      try {
+        const pre = tileAt(12, 15) === '#' && !solidTile(tileAt(12, 11)) && !solidTile(tileAt(12, 12)) && [262, 263, 264].every(c => tileAt(c, 15) === '#') &&
+                    [265, 266, 267].every(c => !solidTile(tileAt(c, 15))) && solidTile(tileAt(282, 12)) && tileAt(282, 15) === '#';
+        r.pre = pre;
+        // 1: clears, and misses when stepped
+        set(12, 90, 0); r.open = dodgeRule().now(0, 0);
+        let hits = 0;
+        // eslint-disable-next-line no-global-assign
+        unwind = function (...a) { hits++; return realUnwind.apply(this, a); };
+        for (let i = 0; i < 60; i++) { keys.jump = i < 18; update(1 / 60); }
+        r.openHits = hits;
+        r.close = ask(12, 5, 0).go;
+        r.hole = ask(262, 150, RUN); r.holeNoLand = ask(262, 150, RUN, 'land').go;
+        r.roof = ask(282, 90, 0).go; r.roofNoCeil = ask(282, 90, 0, 'ceiling').go;
+      } finally {
+        // eslint-disable-next-line no-global-assign
+        unwind = realUnwind; clear(); reset();
+      }
+      rec('dodge', 'the rule, stepped: a shot a jump clears is jumped and misses; one no jump clears is not jumped; a jump into a hole is declined and counted; none under a ceiling',
+          r.pre && r.open === true && r.openHits === 0 && r.close === false && r.hole && r.hole.go === false && r.hole.declined === 1 && r.holeNoLand === true && r.roof === false && r.roofNoCeil === true,
+          `tiles as expected ${r.pre}; open floor: jumped ${r.open}, hits ${r.openHits}; 5 px off: jumped ${r.close}; at the hole: jumped ${r.hole && r.hole.go}, declined ${r.hole && r.hole.declined} (landing test off: ${r.holeNoLand}); under the bookcase: jumped ${r.roof} (ceiling test off: ${r.roofNoCeil})`);
     }
     rec('careful', 'a bot that stops and shoots on the instant clears every seed',
         care.every(r => r.cleared), care.map(fmt).join(' | '));

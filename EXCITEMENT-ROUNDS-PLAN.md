@@ -429,3 +429,228 @@ change taken back), so a change that misses a band can be reverted alone.
   yes, so that one is a question in `FOR-FAHAD.md`, not re-banded.
 - Figures and breaks in `EXCITEMENT-REPORT.md`, round 3.
 
+### Round 4: bullets you can dodge, crossfire, set pieces — bands written before building (2026-12-16)
+
+**First, round 3's review** (`REVIEW-EX-R3.md`; outcomes in the report):
+the turnaround rewritten at Fahad's word (B1); the burst made a high-low
+pair 0.1 s apart, so the dodge that beats one shot beats it (S1); the
+sprayer's B explained and gone, and `[rank]` split in two (S2). Round 3
+is committed as `ex-r3` with those fixes, and **round 4's bands are
+written against that tree** ("R3 final" below, measured with the
+scorecard in a fresh copy, 2026-12-16).
+
+**What the round changes, in the order it gives way** (A3, A5, A7 first,
+as the rounds table says):
+1. **A2, the dodge (bots):** the rule written at round 0, built as
+   written. Careful and person: each frame on the ground (or in coyote
+   time), an enemy bullet whose straight path meets his box, as it stands
+   that frame, within 0.5 s is a thing to react to: jump, and hold it 0.3
+   s (a full jump). In the air, nothing. The person bot reacts after 0.2–
+   0.4 s from the shot's firing, drawn per bullet from a generator of its
+   own (so its other reactions are untouched). Walker and sprayer: no
+   dodge.
+2. **A2, the jack's fan (game):** a jack that is up fires one fan of
+   three slower shots (130 px/s), centred on its bearing to him and
+   ±15° either side, instead of its aimed 170 px/s shots every 0.75 s.
+   Slower and spread, so it can be read and jumped.
+3. **A3, crossfire on two heights** (placements only, the §9 A3 spots),
+   **A5, the shooting run off the ruler launch**, **A7, the mouse carrying
+   a key**: built only if 1 and 2 are in and measured.
+
+**Why these bands:** the dodge and the fan are for near-misses (§9.1:
+none to speak of); the fan adds the jacks' shots at the careful bot. The
+rest must not get worse. Measured alone too (a copy with one change taken
+back), so a change that misses can be reverted alone.
+
+| Measure (careful unless named) | R3 final, desktop / touch | Round 4 band (both cameras) | Final target |
+|---|---|---|---|
+| **Near-misses per shot that reached him, person** (pooled over six seeds) | 32/63 = 0.51 / 37/44 = 0.84 | **≥ 1.0** | ≥ 2 |
+| **Shots the toys fire at the careful bot** | 4 / 3 | **≥ 4** | 12–25 |
+| Where the person bot collapses | 2 sections; 45% / 50% | ≥ 2 sections, no 20-col window over 50% | ≥ 3, ≤ 40% |
+| Sections the person bot is hurt in | 3–5 / 3–5 | ≥ 3 | ≥ 5 |
+| Longest kill gap, spanning the climb; not | 11.3 / 11.2 s; 3.2 / 3.3 s | ≤ 11.3 / ≤ 11.2 s; ≤ 8 s | ≤ 10 s; ≤ 8 s |
+| Kills in the first 30 s | 7 / 8 | ≥ 6 | ≥ 6 |
+| Toy on camera | 55% / 64% | ≥ 55% | ≥ 65% |
+| Fire held; person | 11–12% / 12%; 3–5% / 3–5% | ≥ 11%; ≥ 3% | ≥ 18%; ≥ 12% |
+| Toys stopped by the sprayer | 5–7 / 5–7 of 16 | ≥ 5 | ≥ half |
+| Decisions per 10 s; fewest | 5.7 / 5.7; 2 / 2 | ≥ 5; ≥ 2 | ≥ 4 |
+| Careful bot's time | 44.1–44.2 / 42.3 s | 43–50 / 41–50 s | 45–52 s |
+| Walker / sprayer / careful / person | 0/6, 6/6 collapse, 6/6, 6/6 | 0/6, ≥ 4/6 collapse, 6/6, 6/6 | the same |
+| Music L1 share | 67–68% / 65% | 40–70% | 40–70% |
+| Collapse to control, person | 0.42–1.10 s | ≤ 2 s | ≤ 2 s |
+| `draw()` p95 | 0.8–0.9 ms | ≤ 1 ms | ≤ 1 ms |
+| Person median rank | 40.6 C / 37.6 D | tracked (the accepted miss) | C |
+| Places with two live toys on two heights at once (A3) | not counted yet | if A3 is built: ≥ 4 | ≥ 4 |
+
+**Round 4, stopped mid-round (2026-12-16) on a question about the bands.**
+Steps 1 and 2 were built and measured (figures in the report, round 4):
+- **The dodge rule, as written, moves the bands by itself.** With the
+  round 3 game and only the new bot rule (the fan taken back), the person
+  bot collapses 73% in one 20-col window on desktop (band ≤ 50%; it jumps
+  into col 267 ten times), its fire held falls to 2% on a seed (band ≥ 3%),
+  and shots at the careful bot fall to 2 (band ≥ 4). These bands were
+  written against R3 final as the old bots measured it, so **they can't
+  judge a game change once the bots dodge**.
+- **The jack's fan, measured against the dodging bots,** meets its own two
+  bands (near-misses 1.08 / 1.00 a hit; shots at the careful bot 11 / 6),
+  but HEAD misses careful fire held on desktop (10%, band ≥ 11%), person
+  fire held (2%) and the collapse window (78% desktop).
+- **Both are reverted** (the code is kept in `_tools/r4-a2-wip.patch`),
+  nothing of round 4 is in the tree but these bands. **The question,
+  for the coordinator to settle or take to Fahad:** may round 4's bands be
+  re-written against R3 final measured *with* the dodging bots, as a
+  logged decision (the bot rule was written at round 0 and is unchanged;
+  only the baseline it is measured from moves)? Or is the dodge rule itself
+  to be changed (a logged decision too), for example "jump only when the
+  shot will arrive within the jump's window" rather than "within 0.5 s"?
+
+**Method decision (2026-12-16, the coordinator, with round 3's reviewer;
+no final target is loosened, so it doesn't need Fahad): the dodge rule is
+changed once, then the baseline is re-measured.** Logged before anything
+is re-measured:
+1. **The rule, as changed:** careful and person, on the ground (or in
+   coyote time): a shot that would meet his box within the next second if
+   he went on as he is (his current run or stand) is a threat. He jumps
+   only if a full jump started on this frame, carried on his current run
+   (simulated frame by frame from `JUMP` and `GRAV` against the shot's own
+   speed and height), keeps his box clear of that shot until it has
+   passed, the landing included. No fixed time window, so the rule holds
+   for the soldiers' 240 px/s, the jack's 170, the fan's 130 and the
+   burst's high-low pair. The person bot acts only 0.2–0.4 s after each
+   shot is fired (its own generator, drawn per shot). In the air, nothing.
+   While the dodge lasts (0.3 s of jump held) he keeps the run and the
+   fire key he had on the frame it began. Walker and sprayer: no dodge.
+2. **A dodge that would land in a hole or on a pin is declined,** and he
+   takes the hit. The scorecard counts declined dodges by column (person),
+   a tracked measure. If one place tops the count (col 267 is the
+   suspect), that is a design finding for the layout rework or a later
+   round, not something to tune away.
+3. **The rule is frozen after this one change.** If the re-measure looks
+   bad, the answer is the game, not the rule.
+4. **Before the new baseline is used,** the round explains the odd moves
+   of the first rule (shots at the careful bot down to 2, person fire held
+   down to 2%) and fixes any side effect in the bot; the walker and the
+   sprayer don't dodge, so their round 3 figures must come out identical.
+5. **Both baselines are kept** in the bands table (R3 final as the old
+   bots measured it, and as the fixed bots measure it), and the fan is
+   measured alone.
+
+**Scope, changed (2026-12-16):** round 4 is now the dodge rule and the
+jack's fan only. **A3 (crossfire), A5 (the ruler-launch shooting run) and
+A7 (the mouse carrying a key) are deferred to the layout rework** (Fahad
+chose layout C; `LAYOUT-PROPOSAL.md`, `REVIEW-LAYOUT-C.md` and the rework
+plan put them in its round 6, because their spots move with the layout).
+Deferred, not dropped. Round 4's bands are re-written below against R3
+final as the fixed bots measure it, and the table above is superseded
+for every measure the dodge moves.
+
+**The re-measure, and why the first rule moved things (2026-12-16).**
+Scorecard in fresh copies, both cameras:
+- **The walker and the sprayer** come out identical, run for run (time to
+  the millisecond, kills, collapses, score, shots at them), with the old
+  bots and the fixed ones. The fixed rule touches nothing it shouldn't.
+- **Person fire held, 2% under the first rule, was a side effect:** in
+  the air the careful policy's own branch lets go of fire and runs right,
+  so every dodge dropped the fire key and ran him forward. The fixed rule
+  keeps the keys he had: person fire held 3–4% / 3–5% again.
+- **Shots at the careful bot, 4 → 2, is not a side effect:** traced on
+  seed 1, the careful bot jumps the shelf jack's shot at col 218; that
+  moves its timing so it stops the squad soldier at col 242 before his
+  wind-up ends, and his burst (two of the four shots) is never fired.
+- **The collapse window, 45% → 74% on desktop, is the dodge working, and
+  a design finding:** the person bot now jumps the squad's shots, so three
+  of its six collapses at col 244 become collapses at col 267 (the toy
+  box's first guard), eight in all there. ~~No dodge was declined
+  anywhere, so 267 is not about landing; it is the next wall after the
+  squad.~~ **Corrected by round 4's review (S2, S3):** the careful bot
+  declines a dodge at col 262 on every seed (the scorecard showed only the
+  person's), and every collapse at col 267 is a fall into the hole at
+  cols 265-267, from an old bot habit (below), not the toy box's guard.
+
+**Round 4's bands, re-written against R3 final as the fixed bots measure
+it** (by the same principles as the first table: the two A2 measures get
+a step toward their targets, everything else no worse). *Written after
+the fan's first figures were on screen: the fan was run in the same batch
+as the re-baseline, so I saw them; the bands follow the first table's
+principles mechanically, not the fan.*
+
+| Measure | R3 final, old bots | R3 final, fixed bots (desktop / touch) | Round 4 band |
+|---|---|---|---|
+| Near-misses per hit, person (pooled) | 0.51 / 0.84 | 41/44 = 0.93 / 31/44 = 0.70 | ≥ 1.0 |
+| Shots at the careful bot | 4 / 3 | 2 / 3 | ≥ 4 |
+| Most person collapses in 20 cols; sections | 45% / 50%; 2 | 74% / 59%; 2 | ≤ 74% / ≤ 59% (no worse); ≥ 2 |
+| Fire held, careful; person | 11–12% / 12%; 3–5% | 13% / 13%; 3–4% / 3–5% | ≥ 11%; ≥ 3% |
+| Sections the person is hurt in | 3–5 | 3–5 | ≥ 3 |
+| Careful time | 44.1 / 42.3 s | 43.8 / 42.6 s | 43–50 / 41–50 s |
+| Decisions per 10 s; fewest | 5.7; 2 | 5.2 / 5.6; 2 | ≥ 5; ≥ 2 |
+| Kill gaps; first 30 s; toy on camera; sprayer's toys; the four bots; L1 share; collapse to control | as before | unchanged but for the touch gap off the climb 2.8 s | as in the first table |
+| Dodges, careful; person (tracked) | 0 | 2 / 3; 0–3 | tracked |
+| Declined dodges by column (tracked) | — | none | tracked |
+
+**Round 4, as built (2026-12-16):**
+- **Kept: the dodge rule** (the bots), as changed once and now frozen.
+- **Reverted, by the band rule: the jack's fan.** Measured against the
+  fixed bots it missed three bands: near-misses on touch 0.84 a hit
+  (≥ 1.0), the collapse window on desktop 75% (≤ 74%), person fire held
+  2% on a desktop seed (≥ 3%); and the person bot's desktop collapses went
+  from 23 to 40, 22 of them at cols 275–282 under the bookcase jack.
+  It met shots at the careful bot (11 / 6) and near-misses on desktop
+  (1.07). The code is in `_tools/r4-a2-wip.patch` (its game.js half).
+- **A3, A5 and A7: deferred to the layout rework** (its round 6), as
+  above.
+- Figures, the trace and the checks: `EXCITEMENT-REPORT.md`, round 4.
+
+**Round 4's review, and round 4 final (2026-12-16).** `REVIEW-EX-R4.md`:
+no blockers, four should-fixes; outcomes in the report. Two are bot
+fixes, logged here as decisions (the coordinator's calls):
+- **S1, the code made to match the frozen rule, not a rule change:** the
+  rule says "a full jump ... keeps his box clear"; the code flew a smooth
+  arc through ceilings, so under the bookcase it "dodged" by rising 0 and
+  24 px. Now a jump whose head meets a solid tile on the way up isn't a
+  dodge, and the arc is the game's own, stepped at 1/60 s (58 px at the
+  top, not 61.6; N2).
+- **S2, a bot bug fixed (logged):** landing with a jump buffered from the
+  air, the careful policy let go of jump, so the game fired the buffered
+  jump and cut it to a 6 px hop; a gap met mid-hop then got no jump. Now,
+  with a gap ahead, the careful and person bots hold a buffered jump for
+  0.25 s from the landing. (Held on every buffered landing, it stranded
+  the careful bot in the second duct, so it is held only with a gap
+  ahead.) Walker and sprayer untouched: their runs are identical.
+
+**Round 4 final, the bots as fixed** (scorecard, fresh copies), beside the
+earlier baselines. With the S2 fix off, the same tree measures as in the
+"fixed bots" column again but for the ceiling fix's small shifts, kept
+for the record:
+
+| Measure | R3 final, old bots | R3 final, first fixed bots | S2 fix off (S1 on) | **Round 4 final** |
+|---|---|---|---|---|
+| Person collapses (count) | 20 / 20 | 23 / 17 | 23 / 17 | **10 / 14** |
+| Most in 20 cols; sections | 45% / 50%; 2 | 74% / 59%; 2 | 74% / 59%; 2 | **40% / 50%; 2** |
+| At col 267 | 2 / 3 | 8 / 3 | 8 / 3 | **0 / 1** |
+| Near-misses per hit, person | 0.51 / 0.84 | 0.93 / 0.70 | 0.91 / 0.74 | 0.87 / 0.71 |
+| Shots at the careful bot | 4 / 3 | 2 / 3 | 2 / 3 | 2 / 3 |
+| Fire held, careful; person | 11–12%, 3–5% / 12%, 3–5% | 13%, 3–4% / 13%, 3–5% | 13%, 3–4% / 13%, 3–5% | 14%, 3–5% / 12%, 3–5% |
+| Person median | 40.6 C / 37.6 D | 31.1 D / 49.8 C | 31.1 D / 48.5 C | **60.0 C / 51.0 C** |
+| Dodges, careful; person | 0 | 2 / 3; 0–3 | 2 / 3; 0–2 / 0–1 | 2 / 3; 0–2 / 0–1 |
+| Declined dodges, careful; person | — | 262 ×6; none (both) | 262 ×6; none | 262 ×6; none |
+
+Everything else holds as before (kill gaps 11.2 / 11.2 and 3.1 / 2.6 s,
+first 30 s 7 / 8, toy on camera 57% / 65%, the sprayer's toys 5–7, the
+four bots' clears, decisions 5.2 / 5.6, the L1 share 67–68%, collapse to
+control ≤ 1.1 s, careful time 44.4 / 43.0 s).
+
+**Col 267, now:** with a person who jumps a pit properly, no desktop run
+and one touch run falls there. The real design finding left for the
+layout rework is the **careful bot's declined dodge at col 262** (its
+jump would land in the hole), and the squad (244/245) and the bookcase
+(278–284) as before.
+
+**The bands, settled (N4):** one rule, written per measure. The two A2
+measures step toward their targets (near-misses ≥ 1.0, shots ≥ 4); every
+other measure is **no worse than the baseline**, careful fire held
+included (≥ 13%, the fixed bots' figure), as the collapse window is; the
+person collapse count is tracked beside its ratio. The fan was judged
+against the first fixed-bots column and reverted; it is not re-measured
+here (round 4 final has no game change), and its code is kept in the
+report, round 4, so it survives (N5). Round 4 final is the tree the layout
+rework re-measures from.

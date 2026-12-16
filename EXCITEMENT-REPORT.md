@@ -91,6 +91,7 @@ layers.
 | 1 | 371 / 371, twice in one page (`test-audio.js` 44 → 57); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24 MB in 14 canvases | +12 KB (`audio.js`, `game.js`) | all fixed or deferred (round 2) | pick music A or B |
 | 2 | 374 / 375, twice in one page; the one failure is `[rank]`, the person bot's D that Fahad accepted with the desk mouse; `node build-level.js --check` passes | 0.2–0.3 / 0.5–0.7 ms | 24 MB in 14 canvases | +3 KB (`game.js`, `fx.js`) | all fixed, partly true or deferred (round 3) | music: B picked; the rank re-scale comes after all new toys |
 | 3 | 371 / 372, twice in one page; the one failure is `[rank]`, the accepted D; `node build-level.js --check` passes | 0.3 / 0.8–0.9 ms | 3.7 MB in 10 canvases at load (ex-r2 the same, measured the same way) | +6.5 KB (`audio.js`, `game.js`) | 1 blocker (fixed at Fahad's word: the turnaround rewritten), 2 should-fixes fixed, 6 nits fixed, partly fixed or recorded (round 4) | the guards in turn (a question); the new turnaround and the lower mix (his ear) |
+| 4 | 377 / 377, twice in one page (the two `[dodge]` checks new; the person `[rank]` passes again, 50.3 C, with the review's two bot fixes); `node build-level.js --check` passes | 0.3 / 0.8–1.0 ms | not re-measured: no game change since `ex-r3` | +0 in the game; test-challenge +6 KB | 4 should-fixes and 5 nits, all fixed (the review's outcomes, round 4) | the guards in turn; the new turnaround (his ear); the bots now dodge (a method decision, logged) |
 
 ## Rounds
 
@@ -786,6 +787,180 @@ the A chord:
   the shot 3.1 dB over the music's loudest; the lead 4.24 notes a second;
   the old-tune and the three-tune checks pass. **The L1 share** 67–68% /
   65% (round 4's scorecard, unchanged: the share is set by the toys).
+
+### Round 4: bullets you can dodge (2026-12-16)
+
+#### First attempt: stopped mid-round on the baseline
+
+- **Committed first:** round 3 with its review's fixes, as `ex-r3`
+  (c2fd8de, tagged). The plan's round 4 bands section was kept out of it
+  as a blob.
+- **Bands written before building:** in the plan, round 4, against R3
+  final (the `ex-r3` tree, scorecard in a fresh copy).
+- **Built and measured:** the dodge rule (careful and person jump a shot
+  whose path meets them within 0.5 s; the person 0.2–0.4 s after it is
+  fired, from its own generator), and the jack's fan (once a pop, three
+  130 px/s shots, on its bearing and 15° either side, in place of aimed
+  170 px/s shots every 0.75 s). Each measured alone in a copy.
+
+| Measure (band) | R3 final (old bots) | Dodge only | Fan only (old bots) | Both |
+|---|---|---|---|---|
+| Near-misses per hit, person, pooled (≥ 1.0) | 0.51 / 0.84 | 0.87 / 0.72 | 0.35 / 0.39 | **1.08 / 1.00** |
+| Shots at the careful bot (≥ 4) | 4 / 3 | 2 / 3 | 11 / 6 | **11 / 6** |
+| Most person collapses in 20 cols (≤ 50%) | 45% / 50% | **73%** / 59% | 52% / 55% | **78%** / 50% |
+| Person collapses, desktop | 244 ×6, 249, 250 ×2, 267 ×2, 279, 280 ×4, 282, 302 ×3 | 48, 72 ×2, 244 ×3, 267 ×10, 278 ×3, 279, 281, 286 ×4, 302 | — | 48, 72 ×2, 244, 267 ×10, 278 ×3, 286 ×5, 302 |
+| Fire held, person (≥ 3%) | 3–5% / 3–5% | **2–3%** / 3–5% | 3–5% / 3–5% | **2–4%** / 3–4% |
+| Fire held, careful (≥ 11%) | 11–12% / 12% | 12% / 13% | 11% / 11% | **10–12%** / 11% |
+| Sections the person is hurt in (≥ 3) | 3–5 | 4–6 / 3–5 | 3–5 | 4–6 / 3–5 |
+| Decisions per 10 s; fewest (≥ 5; ≥ 2) | 5.7; 2 | 5.3–5.6; 2 | 6.1–7.1; 2 | 6.0–7.4; 2 |
+| Careful time (43–50 / 41–50 s) | 44.1 / 42.3 | 43.5 / 43.0 | 45.1–47.1 / 44.6 | 43.2–47.7 / 44.6 |
+| Person median | 40.6 C / 37.6 D | 29.6 D / 48.4 C | 29.4 D / 53.1 C | 29.4 D / 56.5 C |
+
+Every other band held in every copy (kill gaps, first 30 s, toy on
+camera, the sprayer's toys, the four bots' clears, the L1 share 61–70%,
+collapse to control).
+
+**What it says:** the bot rule, not the game, moves the collapse window
+and person fire held: the round 3 game played by dodging bots already
+misses them (the person bot's dodge jumps land it in trouble at col 267,
+ten collapses). The fan does what it is for (it makes the near-miss band
+with the dodge, and the jacks fire at the careful bot), but with it the
+tree still misses three bands. **Both were reverted** (kept in
+`_tools/r4-a2-wip.patch`); the round stops here on a question about the
+baseline (the plan, round 4, "stopped mid-round"). A3, A5 and A7 not
+started. No new check was written, so none was broken; the twelve suites
+were not re-run on this tree (it is `ex-r3`'s code).
+
+#### The coordinator's answer, and round 4 finished
+
+**Decided (the plan, round 4, "Method decision"):** change the dodge rule
+once, then re-baseline; a dodge that would land in a hole or on a pin is
+declined and counted; the rule is then frozen; the odd moves are
+explained before the new baseline is used; both baselines are kept. The
+round's scope became the dodge rule and the jack's fan; **A3, A5 and A7
+are deferred to the layout rework** (its round 6), not dropped.
+
+**The dodge rule, as changed** (`test-challenge.js`, `run()`): a shot is
+a threat if it would meet his box within a second with him going on as he
+is; he jumps only if a full jump started now, on his current run,
+simulated frame by frame from `JUMP` and `GRAV` against the shot's speed
+and height, keeps him clear until it has passed, the landing included; a
+jump that would land in a hole or on a pin is declined and counted by
+column; the person bot acts 0.2–0.4 s after each shot is fired; while the
+dodge lasts he keeps the run and fire key he had. The scorecard gains two
+tracked rows: dodges (careful; person) and declined dodges by column.
+
+**The odd moves, explained** (the plan has the detail):
+- the walker and the sprayer: identical, run for run, old bots and fixed;
+- person fire held 2%: the first rule's dodges let the in-the-air branch
+  drop the fire key; fixed (3–4% / 3–5%);
+- shots at the careful bot 4 → 2: a dodge at col 218 moves its timing so
+  the squad soldier at col 242 dies before his burst; real, not a bug;
+- the collapse window 45% → 74% (desktop): the person bot now survives the
+  squad more often and collapses at col 267 instead (8 there). *Corrected
+  by round 4's review (below): the careful bot declines a dodge at col 262
+  every seed, and the col-267 collapses are falls into the hole at
+  265-267 from an old bot habit, not the guard.*
+
+| Measure | R3 final, old bots | R3 final, fixed bots | + the jack's fan | Band |
+|---|---|---|---|---|
+| Near-misses per hit, person (pooled) | 0.51 / 0.84 | 0.93 / 0.70 | 1.07 / **0.84** | ≥ 1.0 |
+| Shots at the careful bot | 4 / 3 | 2 / 3 | 11 / 6 | ≥ 4 |
+| Most person collapses in 20 cols | 45% / 50% | 74% / 59% | **75%** / 46% | ≤ 74% / ≤ 59% |
+| Person collapses, desktop (count) | 20 | 23 | 40 | — |
+| Fire held, careful; person | 11–12%, 3–5% / 12%, 3–5% | 13%, 3–4% / 13%, 3–5% | 11–13%, **2–4%** / 12%, 3–5% | ≥ 11%; ≥ 3% |
+| Careful time | 44.1 / 42.3 | 43.8 / 42.6 | 45.6–47.3 / 44.8 | 43–50 / 41–50 |
+| Decisions per 10 s | 5.7 / 5.7 | 5.2 / 5.6 | 6.8–7.0 / 6.0 | ≥ 5 |
+| Person median | 40.6 C / 37.6 D | 31.1 D / 49.8 C | 27.5 D / 56.5 C | tracked |
+| Dodges, careful; person | 0; 0 | 2 / 3; 0–3 | 3–4 / 2; 1–3 | tracked |
+| Declined dodges | — | none | none | tracked |
+
+Every other measure held in every column (kill gaps, the first 30 s, toy
+on camera, the sprayer's toys, the four bots' clears, the L1 share,
+collapse to control, sections hurt).
+
+**So: the dodge rule is kept; the jack's fan is reverted** (three bands
+missed, and the person bot's desktop collapses nearly doubled, 22 of 40
+under the bookcase jack at cols 275–282). Its code stays in
+`_tools/r4-a2-wip.patch`. **The fan alone, with the old bots** (the first
+attempt's table): near-misses 0.35 / 0.39, shots 11 / 6.
+
+**New check, broken on purpose:**
+
+| Check | Break | Failed |
+|---|---|---|
+| `[dodge]` (test-challenge): careful and person dodge, walker and sprayer never | the dodge switched off in a copy | `[dodge]` ("careful 0, person 0") and the accepted `[rank]`, nothing else (30 of 32) |
+
+**The suites, twice in one page:** **371 of 372, both times** (370 at
+`ex-r3`, plus `[dodge]`). The one failure is the first `[rank]`, the
+person median (30.3 D on the suite's own runs), Fahad's accepted miss; the
+second `[rank]` passes (careful all A, the sprayer at most C). teach 23,
+desk 23, room 15, mouse 19, challenge 31/32, game 75, feel 39, soldier
+38, rusty 21, rescue 13, jack 23, audio 55. `[dodge]` in the suite's page:
+careful 12 dodges, person 7, walker and sprayer 0; **the careful runs
+decline a dodge at col 262 on every seed** (the landing would be off the
+floor at the toy box's mouth), a second note for the layout rework.
+`node build-level.js --check` passes. Draw cost: median 0.3 ms, p95
+0.8–1.1 ms over five passes in a hidden pane (band ≤ 1 ms; nothing drawn
+changed since `ex-r3`, whose figure was 0.8–0.9; N6's noise). Contact
+sheet: `scorecard/ex-r4-contact.png` (the same eight spots, unchanged
+from round 3: round 4 changed no art and nothing in the game).
+
+### Round 4's review: the outcomes (2026-12-16, before `ex-r4`)
+
+`REVIEW-EX-R4.md`: no blockers, four should-fixes, five nits. Applied at
+the coordinator's word, and `ex-r4` committed at once (the layout rework
+re-measures from round 4 final), not at the start of round 5.
+
+| Finding | Outcome |
+|---|---|
+| **S1:** the dodge's jump ignored ceilings; under the bookcase the person bot "dodged" by rising 0 and 24 px, and was hit | **Fixed, as the code matching the frozen rule** (logged in the plan). A jump whose head meets a solid tile on the way up is no dodge. The arc is now the game's own, stepped at 1/60 s (58 px; N2). |
+| **S2:** every person collapse at col 267 was a fall into the hole at 265–267, from an old bot habit (a buffered jump cut to a 6 px hop on landing, then no jump for the gap mid-hop) | **Fixed as a bot bug, logged.** With a gap ahead, the careful and person bots hold a buffered jump 0.25 s from the landing. Measured on and off (the plan's round 4 final table): **col 267 collapses 8 / 3 → 0 / 1**, person collapses 23 / 17 → 10 / 14, the window 74% / 59% → 40% / 50%, person median 31.1 D / 48.5 C → 60.0 C / 51.0 C. Held on every buffered landing, the first try stranded the careful bot in the second duct (col 76, 74 collapses a seed); now only with a gap ahead. Walker and sprayer runs identical. |
+| **S3:** the careful bot declines a dodge at col 262 on every seed; the record said none | **Fixed.** The scorecard's row is now "declined dodges by column, careful; person" (262 ×6; none). The plan's and the report's sentences are corrected in place. |
+| **S4:** `[dodge]` didn't guard the rule | **Fixed.** A second `[dodge]` check, stepped like `[burst]`'s: a shot a jump clears is jumped and misses (col 12, 90 px); one 5 px off isn't jumped; at col 262 running, a jump into the hole is declined and counted; under the bookcase (col 282), no jump. Its preconditions (the tiles) are asserted. **Broken three ways** (below). |
+| N1: the suite count | **Fixed:** 375 at `ex-r3`, **377** now (the two `[dodge]` checks). |
+| N2: the arc 4 px optimistic | **Fixed** with S1 (the stepped arc). |
+| N3: the dodge costs the person bot on tracked measures | **True, and now reversed by S2:** person collapses 20 / 20 (old bots) → 10 / 14; the suite's own person median **50.3 C**, so the accepted `[rank]` miss now passes. For the re-scale, which is set against the bots as they are. |
+| N4: band principles | **Fixed:** one rule, per measure, in the plan: the A2 measures step toward the target, every other is "no worse than the baseline" (careful fire held ≥ 13%); the person collapse count tracked beside its ratio (a scorecard row now). |
+| N5: the fan's code only in an ignored folder | **Fixed:** the fan's game code is below, in the report, so it lives in git. |
+
+**Breaks** (each in a copy; test-challenge):
+
+| Break | Failed |
+|---|---|
+| no clearance test | the stepped `[dodge]` ("5 px off: jumped true"), and `[careful]`'s key by the last flag (11 of 12 runs: the broken rule jumps shots it can't clear) |
+| no landing test | the stepped `[dodge]` ("at the hole: jumped true, declined 0") alone |
+| no ceiling test | the stepped `[dodge]` ("under the bookcase: jumped true") alone |
+| the dodge off | the first `[dodge]` ("careful 0, person 0") and the person `[rank]` (35.6 D: the median's C now rests on the dodge and the pit fix) |
+
+**The jack's fan, kept for the layout rework** (reverted in round 4; this
+is its game.js change against `ex-r4`):
+
+```js
+// beside JUDDER:
+// The jack's fan (round 4, A2): its shots' speed, and the angle between them.
+const JACK_SHOT = 130, JACK_FAN = 15 * Math.PI / 180;
+
+// in update(), the jack's 'up' state, in place of
+//   if (e.cool <= 0 && sees && onScreen(e)) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
+//   if (e.t > 2.4) { e.state = 'drop'; e.t = 0; }
+        if (!e.fanned && e.cool <= 0 && sees && onScreen(e)) {
+          const a = Math.atan2(dy, dx);
+          for (const k of [-1, 0, 1]) fireAt(e, Math.cos(a + k * JACK_FAN), Math.sin(a + k * JACK_FAN), JACK_SHOT);
+          e.fanned = true;
+        }
+        if (e.t > 2.4) { e.state = 'drop'; e.t = 0; e.fanned = false; }
+```
+
+**The suites, `ex-r4` as committed:** every suite twice in one page,
+**377 of 377 both times** (375 at `ex-r3`, plus the two `[dodge]`
+checks). For the first time since round 2 the person `[rank]` passes:
+the suite's person median is 50.3 C (with the dodge off it is 35.6 D).
+teach 23, desk 23, room 15, mouse 19, challenge 33, game 75, feel 39,
+soldier 38, rusty 21, rescue 13, jack 23, audio 55. `node build-level.js
+--check` passes. Draw cost: median 0.3 ms, p95 0.8–1.0 ms over three
+passes (band ≤ 1 ms). Contact sheet: `scorecard/ex-r4-contact.png`,
+remade on this tree (no art or game change since `ex-r3`).
 
 ## Parking lot
 
