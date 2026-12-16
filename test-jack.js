@@ -33,7 +33,15 @@
 //      rounds and four reviews behind a 21-tick drawing
 // ============================================================================
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runJackTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runJackTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runJackTestsAsWas() {
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
   const sheet = Jack.sheet, F = Jack.frame;

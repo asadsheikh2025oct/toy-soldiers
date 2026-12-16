@@ -1073,6 +1073,83 @@ The full log is in `EXCITEMENT-ROUNDS-PLAN.md`, round log, round 7.
 - **The pause's list is in `FOR-FAHAD.md`**, under "The pause". The work
   stops there for Fahad's go-ahead. Committed as `ex-r7`, tagged.
 
+### Round 8: wind runs down, kills wind you up (2026-12-16)
+
+The full log is in `EXCITEMENT-ROUNDS-PLAN.md`: the "Round 8" section
+(scope and bands, written before building) and the round log, round 8.
+
+- **Fahad's go:** "Start round 8", after the pause. `ex-r7` was already
+  tagged (8c99d6b).
+- **Built, behind a pause-screen switch** ("Wind runs down: on (U)", on by
+  default, as "Behind switches first" says):
+  - wind falls 1 a second while he is up, except on a climb or in the
+    cushion, and never below 25 by the drain alone;
+  - a toy his gun stops gives +8, or +14 within 60 px, capped at 100, wound
+    on the bar with the key's notch and click;
+  - keys, hits, flags and the rank are unchanged.
+  - Off is `ex-r7` exactly.
+- **The scorecard:** "hurt" no longer counts the drain. It tracks wind
+  drained and wound, and toys stopped.
+- **The suites:** each holds the switch off while it runs, so its checks
+  measure the level as it was. Seven new checks, each broken on purpose:
+  `test-game` `[drain]` ×5, `test-teach` `[drain-switch]`, and
+  `test-challenge` `[drain]` (the careful and person bots clear every seed
+  with the drain on, and the person bot collapses no more than with it
+  off).
+- **The figures, switch off / on** (laptop; phone):
+
+  | | off | on |
+  |---|---|---|
+  | person clears | 6/6; 6/6 | 6/6; 6/6 |
+  | person collapses (six runs) | 6; 4 | 6; 2 |
+  | person median rank | C; B | C; B |
+  | careful's lowest wind | — | 74; 73 |
+
+  - Off, all 48 runs are identical to `ex-r7`'s.
+  - On, every band is met at Q1's own figures, with no tuning. The
+    laptop's collapses are at the band's edge (6 against 6).
+- **Short of Q1's aim** (tracked, not banded): the careful bot's wind
+  never dips below 50 (its lowest is 73), and the person bot stops 4–7
+  toys, not 9. For round 9's tiers and the end of the rounds.
+- **Round 7's reviewer, asked to check the section,** answered after the
+  measurements. Its point: the bands catch "harder", not "does nothing" or
+  "easier".
+  - Measured: the careful bot's lowest wind is 75 off and 74 on; the
+    person bot's drops (to 19–38 from 25–50).
+  - The phone's person collapses fall from 4 to 2.
+  - The bands were kept as written. Whether the drain should bite harder
+    is left to the coordinator and to Fahad's play.
+- **For Fahad:** how to try the switch, in `FOR-FAHAD.md` under "Round 8".
+- **Not committed:** `ex-r8` is made after round 8's review.
+
+### Round 8's review: the outcomes (2026-12-16, before `ex-r8`)
+
+`REVIEW-EX-R8.md`, lens systems and tests: no blocker, two majors, five
+minors, two nits. Applied by round 9's builder on the coordinator's rulings.
+
+- **M1, the drain didn't reach a player who stops every toy:** the careful
+  bot's mean wind was *higher* with the switch on (96.6 against 95.0), and
+  a switch with no drain at all passed every band. **Ruled: kills wind him
+  only to 75** (`KILL_CAP`); only a key fills the bar. Two revert bands
+  added: mean wind, switch on minus off, person at least 3 lower (N5) and
+  careful at least 2 lower (N6). Measured: careful −4.4 / −4.4, person
+  −6.5 / −6.5; person collapses 6 / 2 and median C / B, as off. Asserted
+  in `test-challenge` `[drain]`.
+- **M2, the write-up for Fahad:** it now says the phone's 2 collapses
+  against 4 mean easier, that a player who stops every toy barely feels the
+  drain, and that the cap is what makes it bite. "The careful bot dips
+  below 50" is stated as unreachable while the keys are kept.
+- **Minors:** a hit at 25.0–25.5 no longer leaves the bar at 0% while he
+  stands; `[drain-switch]` now catches a game that ships the drain off;
+  the drain rests through the respawn blink (a flag's 50 stays 50); the
+  stagger still drains; the switch's button stays in its place in the list;
+  the hard-to-see drain is taste call 15, with no art changed.
+- **Each fix broken on purpose** and seen to fail alone (six breaks, in the
+  plan's log).
+- **Re-proved:** switch off equal to `ex-r7` (all 48 runs); the suites
+  twice, 385/388 on both passes, the three known misses only; `--check`.
+- **Committed** as `ex-r8`.
+
 ## Parking lot
 
 - **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up

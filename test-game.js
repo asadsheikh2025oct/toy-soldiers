@@ -7,7 +7,15 @@
 // Note: `node build-level.js --check` is the other half of this suite. It proves
 // the map baked into game.js is still what the generator produces.
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runTestsAsWas() {
   // The player's own best, read before and checked after: this suite clears
   // the level for real and once wrote a 0.07 s clear there (REVIEW-L1-R8, S4).
   const bestBefore = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();
@@ -926,6 +934,112 @@ function runTests() {
       `(${shookBy.x}, ${shookBy.y}) — a second copy 3px off the first adds those 3 rows` +
       (shookBy.x === 0 && shookBy.y === 0 ? ' — AND NO SHAKE WAS IN FLIGHT, so this proved nothing' : ''));
   reset();
+
+  // ------------------------------------------------- wind runs down (Q1) --
+  // Excitement round 8, behind its switch (the suite holds it off; these
+  // checks set it on). Every toy put to sleep, so nothing shoots or walks
+  // into him, and each check asserts where he is before it reads the wind.
+  // The figures are the plan's (Q1's), written here as numbers, not read
+  // from the game's constants: a check that read DRAIN passed with it at 2.
+  {
+    const keepDrain = settings.drain;
+    const asleep = () => { reset(); clear(); enemies.forEach(e => e.alive = false); };
+    const atStart = () => { standAtX(spawn.start.x); player.vx = player.vy = 0; step(2); };
+    try {
+      // The rate, and the switch: 10 s standing at the start, from 80.
+      settings.drain = true; asleep(); atStart(); player.wind = 80; const d0 = stats.drained; step(600);
+      const on = { wind: player.wind, drained: stats.drained - d0, up: player.down <= 0 && !player.climb };
+      settings.drain = false; asleep(); atStart(); player.wind = 80; step(600);
+      const off = { wind: player.wind, drained: stats.drained };
+      rec('drain', 'wind runs down 1 a second while he is up, and not at all with the switch off',
+          on.up && near(on.wind, 70, 0.05) && near(on.drained, 10, 0.05) && off.wind === 80 && off.drained === 0,
+          `on: 80 -> ${on.wind.toFixed(3)} in 10 s (counted ${on.drained.toFixed(3)}); off: 80 -> ${off.wind}`);
+
+      // The floor: from 30, 20 s leaves him at DRAIN_FLOOR, up, no collapse.
+      settings.drain = true; asleep(); atStart(); player.wind = 30; const deaths0 = stats.deaths; step(1200);
+      rec('drain', 'the drain alone stops at 25 and never collapses him',
+          player.wind === 25 && player.down <= 0 && stats.deaths === deaths0,
+          `30 -> ${player.wind} in 20 s; down ${player.down.toFixed(2)}; collapses ${stats.deaths - deaths0}`);
+
+      // The pauses: on a climb, sunk in the cushion, while down.
+      const pauses = {};
+      {
+        asleep();
+        // The foot of a leg: an H with something to stand on under it.
+        let leg = null;
+        for (let r = -UPPER; r < ROWS && !leg; r++) for (let c = 0; c < COLS && !leg; c++)
+          if (tileAt(c, r) === 'H' && !'H.'.includes(tileAt(c, r + 1))) leg = { c, r };
+        if (!leg) throw new Error('test setup: no foot of a leg');
+        player.x = leg.c * TILE + TILE / 2 - player.w / 2; player.y = (leg.r + 1) * TILE - player.h; grace = 0; step(2);
+        if (!climbAt(player)) throw new Error('test setup: not at the leg');
+        player.wind = 80; keys.jump = true; let held = 0;
+        for (let i = 0; i < 30; i++) { step(1); if (player.climb) held++; }
+        clear();
+        pauses.climb = held === 30 && player.wind === 80; pauses.climbD = `climbing ${held}/30 frames, wind ${player.wind}`;
+      }
+      {
+        asleep();
+        let u = null;
+        for (let r = -UPPER; r < ROWS && !u; r++) for (let c = 0; c < COLS && !u; c++) if (tileAt(c, r) === 'u' && tileAt(c - 1, r) === 'u' && tileAt(c + 1, r) === 'u') u = { c, r };
+        if (!u) throw new Error('test setup: no cushion');
+        player.x = u.c * TILE + TILE / 2 - player.w / 2; player.y = u.r * TILE - player.h; player.vy = 0; grace = 0; step(2);
+        player.wind = 80; let sunk = 0;
+        for (let i = 0; i < 60; i++) { step(1); if (onCushion(player)) sunk++; }
+        pauses.cushion = sunk === 60 && player.wind === 80; pauses.cushionD = `sunk ${sunk}/60 frames, wind ${player.wind}`;
+      }
+      {
+        asleep(); atStart(); player.wind = 60; player.down = 1; step(30);
+        pauses.down = player.down > 0 && player.wind === 60; pauses.downD = `down ${player.down.toFixed(2)}, wind ${player.wind}`;
+      }
+      rec('drain', 'it does not run on a climb, sunk in the cushion, or while he is down',
+          pauses.climb && pauses.cushion && pauses.down, `${pauses.climbD}; ${pauses.cushionD}; ${pauses.downD}`);
+
+      // Kills: far +8, close +14, but a kill winds him only to 75 (the cap,
+      // REVIEW-EX-R8 M1); a key's wind above it is never lowered; off +0.
+      const killAt = (dx, w, sw) => {
+        settings.drain = sw; asleep(); atStart(); player.wind = w;
+        const e = enemies.find(o => o.kind === 't');
+        e.alive = true; e.x = cx(player) + dx - e.w / 2; e.y = player.y + player.h - e.h;
+        const w0 = player.wind; kill(e, player.x); return player.wind - w0;
+      };
+      const far = killAt(200, 50, true), close = killAt(40, 50, true), capped = killAt(40, 70, true), keyed = killAt(40, 95, true), offK = killAt(40, 50, false);
+      rec('drain', 'a toy stopped gives 8 wind, 14 within 60 px, only up to 75, never lowers a key\'s wind, and nothing with the switch off',
+          far === 8 && close === 14 && capped === 5 && keyed === 0 && offK === 0,
+          `far +${far}, close +${close}, at 70 +${capped}, at 95 +${keyed}, off +${offK}`);
+
+      // The bar (REVIEW-EX-R8 m1): a hit at 25.3 leaves him up at 0.3, and
+      // the bar must not read empty while he stands.
+      {
+        settings.drain = true; asleep(); atStart(); player.wind = 25.3; player.invuln = 0;
+        unwind(25); ratchet.shown = -1; const bar = ratchetWind();
+        rec('drain', 'a hit that leaves a fraction of wind leaves him up, and the bar above 0%',
+            player.down <= 0 && player.wind > 0 && bar >= 1, `wind ${player.wind.toFixed(2)}, down ${player.down}, bar ${bar}%`);
+      }
+
+      // The blink (REVIEW-EX-R8 m3): respawned at a flag with 50, he still
+      // has 50 when the blink ends, and the drain runs again after it.
+      {
+        settings.drain = true; asleep();
+        spawn.at = 0; spawn.wind = 50; respawn(); grace = 0; step(1);
+        const blink0 = player.fresh; let n = 0;
+        while (player.fresh > 0 && n < 200) { step(1); n++; }
+        const atEnd = player.wind; step(60);
+        rec('drain', 'the drain rests through the respawn blink: a flag\'s 50 is 50 when he can be touched',
+            blink0 > 0 && n >= 60 && atEnd === 50 && player.wind < 50 && player.down <= 0,
+            `blink ${(n / 60).toFixed(2)} s, wind ${atEnd} at its end, ${player.wind.toFixed(2)} a second later`);
+      }
+
+      // A key still gives KEY_WIND.
+      settings.drain = true; asleep(); atStart();
+      const p = pickups[0];
+      if (!p) throw new Error('test setup: no key');
+      p.taken = false; player.wind = 40;
+      player.x = p.x + p.w / 2 - player.w / 2; player.y = p.y + p.h - player.h; player.vx = player.vy = 0; grace = 0;
+      step(1);
+      rec('drain', 'a key still gives 50 with wind running down',
+          p.taken && near(player.wind, 90, 0.05), `taken ${p.taken}; 40 -> ${player.wind.toFixed(3)}`);
+    } finally { settings.drain = keepDrain; clear(); reset(); }
+  }
 
   reset(); clear();
   const bestAfter = (() => { try { return localStorage.getItem('ts-best-1'); } catch (e) { return 'blocked'; } })();

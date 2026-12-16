@@ -20,7 +20,15 @@
 //     finding exactly that bug on the player's own flash; it is measured
 //     against the drawn frame here from the start.
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runRustyTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runRustyTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runRustyTestsAsWas() {
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
   const sheet = Rusty.sheet, F = Rusty.frame;

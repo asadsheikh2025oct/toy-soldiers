@@ -15,7 +15,16 @@
 //  checks load the real page in a frame of a phone's size.
 // ============================================================================
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself. Its button is painted again after, as [drain-switch] paints it.
 async function runTeachTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return await runTeachTestsAsWas(); }
+  finally { settings.drain = keep; const sw = switches.find(s => s.id === 'drain'); if (sw) paintSwitch(sw); }
+}
+async function runTeachTestsAsWas() {
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
   const wasMuted = Sfx.muted; Sfx.muted = true;
@@ -723,6 +732,49 @@ async function runTeachTests() {
       }
       rec('switches', 'a pause-screen switch: on by default, shown only paused under shake, switched by its key or a tap without going on, kept on the device',
           Object.values(r).length === 8 && Object.values(r).every(Boolean),
+          Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
+    }
+    // ROUND 8'S SWITCH: wind runs down, on the pause screen as the
+    // mechanism above makes every switch, on unless this device said off,
+    // and U switches it while paused. What the device kept is put back.
+    {
+      const keepStarted = started, KEY = 'ts-sw-drain', keepSet = settings.drain;
+      const read = () => { try { return localStorage.getItem(KEY); } catch (e) { return 'blocked'; } };
+      const kept = read();
+      let sw = switches.find(s => s.id === 'drain');
+      let r = {};
+      try {
+        r.there = !!sw && sw.code === 'KeyU' && sw.label === 'Wind runs down' && !!sw.btn && sw.btn.parentNode === document.getElementById('options');
+        // On for a device that never said: taken back and added again as the
+        // game adds it, with nothing kept (the suite holds it off meanwhile).
+        try { localStorage.removeItem(KEY); } catch (e) { /* blocked */ }
+        // Back in its own place in the list after, not at the end of it
+        // (REVIEW-EX-R8 m4).
+        const box = sw.btn.parentNode, after = sw.btn.nextSibling, at = [...box.children].indexOf(sw.btn);
+        dropSwitch('drain'); sw = addSwitch('drain', 'Wind runs down', 'KeyU');
+        if (box) box.insertBefore(sw.btn, after);
+        r.inPlace = [...box.children].indexOf(sw.btn) === at;
+        r.onUnlessOff = settings.drain === true;
+        // And the game's own default, not addSwitch's (REVIEW-EX-R8 m2): the
+        // real page, freshly loaded with nothing kept, has the drain on and
+        // says so on its pause screen.
+        {
+          const { f, d, w } = await page(740, 360, false);
+          try { r.shipsOn = w.eval('settings.drain') === true && /^Wind runs down: on/.test((d.getElementById('sw-drain-btn') || {}).textContent || ''); }
+          finally { f.remove(); }
+        }
+        reset(); started = true; pause();
+        settings.drain = true; paintSwitch(sw);
+        r.reads = /^Wind runs down: on/.test(sw.btn.textContent) && (input.touch || /\(U\)$/.test(sw.btn.textContent));
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU', cancelable: true }));
+        r.viaU = settings.drain === false && paused && read() === '0' && /Wind runs down: off/.test(sw.btn.textContent);
+      } catch (e) { r.threw = false; r.err = String(e); }
+      finally {
+        unpause(); started = keepStarted; settings.drain = keepSet; if (sw) paintSwitch(sw); reset();
+        try { if (kept === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); } catch (e) { /* blocked */ }
+      }
+      rec('drain-switch', 'the pause screen has "Wind runs down: on (U)", on unless this device said off (the game ships it on), and U switches it while paused',
+          Object.keys(r).length === 6 && Object.values(r).every(v => v === true),
           Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
     }
   } finally {

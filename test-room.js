@@ -11,7 +11,15 @@
 //   - the game plays exactly as it did: the room is drawing, never collision.
 // ============================================================================
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runRoomTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runRoomTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runRoomTestsAsWas() {
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
   const wasMuted = Sfx.muted; Sfx.muted = true;

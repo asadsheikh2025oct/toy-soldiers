@@ -16,7 +16,15 @@
 // All three passed a reading of the code and all three were obvious the
 // moment anyone actually looked at him, which is the lesson.
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runArtTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runArtTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runArtTestsAsWas() {
   const wasMuted = Sfx.muted;
   Sfx.muted = true;
   const out = [];

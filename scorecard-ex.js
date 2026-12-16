@@ -62,6 +62,7 @@ window.EX = (() => {
 
   function watch(t, m) {
     m.frames++;
+    m.wsum += player.wind;                    // the mean wind (REVIEW-EX-R8 §3.5, E1 and E2)
     const col = Math.floor(cx(player) / TILE);
     m.colT.push([t, col]);
     if (keys.fire) m.fireFrames++;
@@ -84,8 +85,12 @@ window.EX = (() => {
       }
       m.kills = stats.kills;
     }
-    // Hurt: wind going down, by section.
-    if (player.wind < m.wind - 1e-6) m.hurtSecs.add(sectionOf(col));
+    // Hurt: wind going down, by section - to a hit or a tack, not to the
+    // drain (round 8): what the drain took this frame is put back, and what
+    // a kill gave taken off, before the two are compared. Off, both are 0.
+    const drained = (stats.drained || 0) - m.drained, wound = (stats.wound || 0) - m.wound;
+    m.drained += drained; m.wound += wound;
+    if (player.wind + drained - wound < m.wind - 1e-6) m.hurtSecs.add(sectionOf(col));
     if (m.wind >= 50 && player.wind < 50) m.dips++;
     if (m.wind < 50 && player.wind >= 50) m.recoveries++;
     m.lowWind = Math.min(m.lowWind, player.wind);
@@ -130,7 +135,7 @@ window.EX = (() => {
 
   function oneRun(run, f, kind, seed) {
     const m = { frames: 0, fireFrames: 0, toyFrames: 0, powerFrames: 0, kills: 0, killT: [], killCol: [], airKills: 0,
-      wind: 100, lowWind: 100, dips: 0, recoveries: 0, deaths: 0, deathCols: [], downAt: null, toControl: [],
+      wind: 100, lowWind: 100, wsum: 0, drained: 0, wound: 0, dips: 0, recoveries: 0, deaths: 0, deathCols: [], downAt: null, toControl: [],
       hurtSecs: new Set(), chains3: null, decT: [], seen: new Set(), hazards: null, colT: [],
       shots: new Map(), bulletHits: 0, nearMisses: 0, wiped: 0, bars: [], barNear: false };
     f.hook = t => { if (!m.hazards) m.hazards = hazardsOnMap(); watch(t, m); };
@@ -174,6 +179,10 @@ window.EX = (() => {
         l1Share: m.bars.length ? l1 / m.bars.length : 0, layerChanges: changes, layerClosest: closest,
         deathCols: m.deathCols, toControl: m.toControl, airKills: m.airKills, chains3: m.chains3,
         dodges: r.dodges || 0, declined: r.declined || [],
+        // Round 8's drain, tracked: wind it took, and wind kills gave back.
+        drained: m.drained, wound: m.wound,
+        // Its review's measure (E1, E2): player.wind averaged over every frame.
+        wmean: m.frames ? m.wsum / m.frames : 0,
       };
     } finally { f.hook = null; }
   }
@@ -237,6 +246,11 @@ window.EX = (() => {
       // Both bots' declines (round 4's review, S3: the careful bot's were
       // left out, and the record said none).
       'declined dodges by column, careful; person': (C.flatMap(r => r.declined).sort((a, b) => a - b).join(' ') || 'none') + '; ' + (P.flatMap(r => r.declined).sort((a, b) => a - b).join(' ') || 'none'),
+      // Round 8's drain (0 and 0 with it off), and the kills that pay for it.
+      'wind drained; wound by kills, careful': rng(C.map(r => r.drained), 0) + '; ' + rng(C.map(r => r.wound), 0),
+      'wind drained; wound by kills, person': rng(P.map(r => r.drained), 0) + '; ' + rng(P.map(r => r.wound), 0),
+      'mean wind, careful; person (six-seed average)': (C.reduce((a, r) => a + r.wmean, 0) / C.length).toFixed(1) + '; ' + (P.reduce((a, r) => a + r.wmean, 0) / P.length).toFixed(1),
+      'toys stopped, careful; person': rng(C.map(r => r.kills), 0) + '; ' + rng(P.map(r => r.kills), 0),
       'person collapses by column': deaths.slice().sort((a, b) => a - b).join(' ') || 'none',
       // The count beside the ratio (round 4's review, N4: the ratio alone
       // hid the fan's 23 -> 40).

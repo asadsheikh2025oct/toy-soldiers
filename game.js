@@ -363,6 +363,19 @@ const JINGLE_SECS = 1.7;        // the splash jingle's length: the music starts 
 const RESCUE_TELL = 160;        // px either side of a run-down toy at which the game says what it is
 const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
 const KEY_WIND = 50;            // what a key puts back
+// WIND RUNS DOWN, KILLS WIND YOU UP (excitement round 8; REVIEW-L1-EXCITEMENT
+// §9.4 Q1), behind the pause screen's "Wind runs down" switch. With it on,
+// wind falls DRAIN a second while he is up - not on a climb, not sunk in the
+// cushion, or the desk becomes a timer - and never below DRAIN_FLOOR, one
+// hit: the drain puts him in danger, it never collapses him by itself. A toy
+// his gun stops gives KILL_WIND back, KILL_WIND_CLOSE if its centre is within
+// KILL_CLOSE px of his, but only up to KILL_CAP: only a key fills the bar
+// (REVIEW-EX-R8 M1, the coordinator's ruling; without the cap a player who
+// stops every toy sat higher with the drain on than off). The drain also
+// rests through the respawn's blink, so a flag's half wind is 50 when he can
+// next be touched (REVIEW-EX-R8 m3). Off, none of it: the level as ex-r7
+// left it.
+const DRAIN = 1, DRAIN_FLOOR = 25, KILL_WIND = 8, KILL_WIND_CLOSE = 14, KILL_CLOSE = 60, KILL_CAP = 75;
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
 // climbs a notch every RATCHET_STEP seconds of game time, with a click and
 // a turn of the brass key at its end, instead of jumping. Only the drawing
@@ -718,7 +731,7 @@ function reset() {
   // where his dimensions are decided, and the physics asks it rather than
   // keeping a second copy that can drift out of step with the drawing.
   player = { x: L.start.x, y: L.start.y, w: Soldier.box.w, h: Soldier.box.h, vx: 0, vy: 0, onGround: false, facing: 1, rideT: 0, rollHeld: false, thrown: false, throwVx: 0,
-             wind: 100, invuln: 0, cool: 0, spread: 0, down: 0, stagger: 0, coyote: 0, jumpBuf: 0,
+             wind: 100, invuln: 0, fresh: 0, cool: 0, spread: 0, down: 0, stagger: 0, coyote: 0, jumpBuf: 0,
              spring: SPRING, rewind: 0, dry: false, dryFor: 0, glint: 0,
              lastGroundX: null, lastGroundY: null, bestX: L.start.x, stuck: 0,
              rightWas: false, leftWas: false, tapDir: 0, tapAgo: 9, jumpAgo: 9, wade: 0, wadeDir: 0, strain: 0 };
@@ -744,7 +757,7 @@ function reset() {
   // aimed / aimedHits are what the clear screen's accuracy is made of: only
   // shots fired with a toy in range count, and a shot counts as a hit once
   // however many of its pellets land. shots / hits stay as they were.
-  stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0 };
+  stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0, drained: 0, wound: 0 };
   // The art block is state too, and it used to outlive this. See ART_CLEAR.
   Object.assign(art, ART_CLEAR);
   if (art.anim) art.anim.set('idle', true);
@@ -939,7 +952,7 @@ function respawn() {
   // leave you no way over it but through it.
   for (const r of rollers) Object.assign(r, { x: r.x0, y: r.y0, vx: 0, ph: 0, spin: 0 });
   Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: spawn.wind, invuln: 1.2, down: 0, stagger: 0, onRoller: null, thrown: false, rollHeld: false, rideT: 0, wade: 0, strain: 0, tapAgo: 9, jumpAgo: 9,
-                         spring: SPRING, rewind: 0, dry: false, dryFor: 0 });
+                         spring: SPRING, rewind: 0, dry: false, dryFor: 0, fresh: 1.2 });
   ebullets.length = 0;
   grace = GRACE;
 }
@@ -1241,6 +1254,15 @@ function update(dt) {
         : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`, moved);
       player.stuck = 0;
     }
+    // THE DRAIN (round 8, see DRAIN). What it takes is counted apart from
+    // the hits, so "hurt" still means hurt (scorecard-ex.js).
+    if (settings.drain && !player.climb && !onCushion(player) && !(player.fresh > 0) && player.wind > DRAIN_FLOOR) {
+      const d = Math.min(DRAIN * dt, player.wind - DRAIN_FLOOR);
+      player.wind -= d; stats.drained += d;
+    }
+    // Counted after the drain reads it, so the frame the blink ends on is
+    // still a resting one: 50 at the flag is 50 when he can be touched.
+    if (player.fresh > 0) player.fresh -= dt;
   }
 
   if (player.y > WORLD_H + 20 && player.down <= 0) {
@@ -1771,6 +1793,12 @@ function kill(e, fromX) {
   const spawnedAt = Fx.count;
   const x = cx(e), y = cy(e);
   const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
+  // KILLS WIND YOU UP (round 8, see DRAIN), wound on the bar by the key on
+  // his back as a key's wind is: a notch and its click.
+  if (settings.drain && player.down <= 0) {
+    const w = Math.min(KILL_CAP, player.wind + (Math.hypot(x - cx(player), y - cy(player)) <= KILL_CLOSE ? KILL_WIND_CLOSE : KILL_WIND));
+    if (w > player.wind) { stats.wound += w - player.wind; player.wind = w; ratchet.armed = true; }
+  }
   // Scaled to the toy. A mouse is 20x12 and a jack is 20x24; the same
   // nine shards read as a shower off one and a shrug off the other.
   const bulk = Math.sqrt(e.w * e.h) / 18;
@@ -3543,7 +3571,9 @@ function keyTaken() {
   if (ratchet.shown >= 100 || player.wind <= ratchet.shown) { ratchet.turn = !ratchet.turn; ratchet.clicks++; Sfx.rewind(); }
 }
 function ratchetWind() {
-  const real = Math.max(0, Math.round(player.wind));
+  // Standing, he shows at least 1%: the drain can leave a hit at 25.0-25.5
+  // standing him at 0.3, and the bar read empty (REVIEW-EX-R8 m1).
+  const real = player.wind > 0 ? Math.max(1, Math.round(player.wind)) : 0;
   if (ratchet.shown < 0 || real <= ratchet.shown || !ratchet.armed) { ratchet.shown = real; ratchet.next = stats.time; ratchet.armed = false; return real; }
   while (ratchet.shown < real && stats.time >= ratchet.next) {
     ratchet.shown = Math.min(real, ratchet.shown + RATCHET_NOTCH);
@@ -4065,6 +4095,8 @@ function dropSwitch(id) {
   const i = switches.findIndex(s => s.id === id); if (i < 0) return;
   const [sw] = switches.splice(i, 1); if (sw.btn) sw.btn.remove(); delete settings[id];
 }
+// The first of the three bold changes (excitement round 8): see DRAIN.
+addSwitch('drain', 'Wind runs down', 'KeyU');
 
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).

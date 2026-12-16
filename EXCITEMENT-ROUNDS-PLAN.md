@@ -207,6 +207,11 @@ section, a bare §1, §2 or §3 means `LAYOUT-REWORK-PLAN.md`'s.*
   - **His answer (2026-12-16): "Yes, remove the key".** Round 6 measures
     it alone; it is kept if it passes the keep rule (no waiver: see lever
     1).
+  - **Final, at the pause (2026-12-16), after watching runs with and
+    without it: "keep the key since this is level 1, we want players to
+    move to the next level knowing that collecting keys helps them".** The
+    key stays. Difficulty, if wanted later, comes from more hazards or
+    obstacles, not from taking keys away. "For now this looks fine."
 
 **Who answers questions while these rounds run:**
 - **Round 5's layout questions** (the map, its columns, the reference, the
@@ -736,6 +741,119 @@ the wall?
   today it is the other way round. The switch still works.
 - **His open questions,** still waiting: the guards in turn, and round 3's
   B1 if it is still open.
+
+---
+
+## Round 8: wind runs down, kills wind you up (Q1) — written before building (2026-12-16)
+
+*Fahad said "Start round 8" after the pause. This is `REVIEW-L1-EXCITEMENT`
+§9.4 Q1, the first of the three bold changes, behind its switch. The bands
+below are written before any of it is built, and they don't change after
+measuring.*
+
+**Scope** (`game.js`; the scorecard's reading of "hurt"; new checks; nothing
+in the map, the room or the art):
+- **The drain.** While he is in play and on his feet, wind falls **1 a
+  second** (`DRAIN`).
+  - **Paused:** on a climb (the chair's leg, the cable, the desk's legs),
+    sunk in the cushion, while he is down, and whenever play is not running
+    (the pause, the splash, the clear). Q1 asks this: "the climbs and the
+    cushion must pause the drain, or the desk becomes a timer".
+  - **A floor:** the drain alone never takes him below **25**
+    (`DRAIN_FLOOR`, one toy's hit). It brings him to one hit from down. It
+    never collapses him by itself. A player lost at the foot of the chair is
+    in danger, not on a timer.
+- **Kills wind you up.** A toy his gun stops gives **+8** wind, or **+14**
+  if its centre is within **60 px** of his (Q1's figures), capped at 100.
+  Only while he is up. *Ruled after review 8 (M1):* a kill winds him only
+  up to **75** (`KILL_CAP`); only a key fills the bar. Uncapped, the
+  careful bot sat higher with the switch on than off. The bar shows it the way a key's wind shows: the
+  key on his back turns a notch, with its click.
+- **Unchanged:** a key's +50, a hit's 25, a tack's 25, the flags' half-wind
+  floor, the respawn at the flag's wind, the spring, the rank.
+- **The switch:** `addSwitch('drain', 'Wind runs down', 'KeyU')`, a line on
+  the pause screen, **"Wind runs down: on (U)"**, kept on the device under
+  `ts-sw-drain`.
+  - **Default on.** "Behind switches first" above says the default is on,
+    because that is the direction Fahad chose. He plays it both ways and
+    decides at the next pause.
+  - **Off is the level as `ex-r7` left it:** no drain and no wind from kills.
+- **The bots:** no new rule (the bot rules' row 8: no new input).
+- **The scorecard:** "hurt" now means wind lost to a hit or a tack, not to
+  the drain. The game counts what the drain took (`stats.drained`) and what
+  kills gave (`stats.wound`), and the scorecard leaves both out of "hurt".
+  New tracked fields: kills, wind drained, and wind wound, per run.
+- **The suites:** their existing checks measure the level as it was. So
+  each suite holds the switch off while it runs, and puts back what it
+  found. New checks set it on themselves.
+
+**New checks, each broken on purpose before it is trusted:**
+- `test-game` **`[drain]`**, five checks:
+  - the rate: 10 s standing on open floor with no toy near, at 80, takes
+    10 (to ±0.05); with the switch off, 0;
+  - the floor: from 30, 20 s leaves him at 25, up, with no collapse;
+  - the pauses: none on the chair's leg, none sunk in the cushion, none
+    while down;
+  - kills: a toy stopped far gives +8, one within 60 px +14, capped at 100,
+    and with the switch off +0;
+  - a key still gives +50.
+- `test-teach` **`[drain-switch]`:** the switch is on the pause screen as
+  "Wind runs down: on (U)", on by default, and U switches it while paused.
+- `test-challenge` **`[drain]`:** the person and careful bots, six seeds,
+  with the switch on, clear 6/6. *Amended while building:* the person bot's
+  collapses are also no more than with the switch off (N3). A drain of 6 a
+  second with no floor still cleared 6/6, because there is no game over, so
+  "clears" alone had no teeth.
+- *Amended while building:* the `test-game` checks state the plan's
+  figures as numbers. A first version read `DRAIN` from the game, and
+  passed with it set to 2.
+
+**The bands, measured with the switch off** (any difference is a bug,
+found and fixed, never accepted):
+- **O1.** All 48 scorecard runs (`EX.start({ drain: false })`) are equal to
+  `ex-r7`'s, run for run, on `ex-r7`'s fields. Both trees are hashed in one
+  page by one method.
+- **O2.** The suites pass twice in one page: 375/378 plus the new checks.
+  The three known misses are word for word at their figures: `[sprayer]`
+  2/6; `[rank]` careful 100.0 A ×6, sprayer 77.5 B ×4, 30.0 D, 38.5 D;
+  `[toggle]` planted 0, 375, 129.9 s; free 13, 1450, 290.0 s.
+- **O3.** `node build-level.js --check` is ok, and the map is unchanged.
+
+**The bands, measured with the switch on** (`EX.start()`, both cameras):
+- **N1.** The person bot clears **6 of 6**, desktop and touch.
+- **N2.** The careful bot clears 6 of 6. The walker clears 0 of 6.
+- **N3.** The person bot's collapses don't rise (Q1's own bar): over six
+  seeds, at most what the switch off gives (6 desktop, 4 touch).
+- **N4.** The person bot's median rank is C or better on both cameras.
+- **N5 and N6, added by the coordinator's ruling on review 8 (E1, E2),
+  revert bands:** mean wind (`player.wind` averaged over every frame, then
+  over six seeds), switch on minus switch off:
+  - **N5 (E1):** the person bot's at least **3 lower**;
+  - **N6 (E2):** the careful bot's at least **2 lower**.
+
+  They catch a drain that does too little. As first built (no cap) N6
+  failed: +1.6 / +0.5.
+- **Q1's "the careful bot dips below 50 twice" is unreachable in level 1
+  while the keys are kept** (review 8 §3.2): four keys refill it, and it is
+  hit twice, late. It stays tracked, not a target for the drain. N6 is
+  what the drain is held to instead.
+- **Tracked, not a revert band:** the careful bot's lowest wind and dips. Also tracked: kills, the person bot's sections hurt, the collapse
+  spread, fire held, and wind drained and wound.
+
+**Tuning, and when to revert:**
+- The figures start at Q1's (1 a second, +8, +14 within 60 px). If N1–N4
+  miss, the tuning ladder runs one step at a time. Each step is measured on
+  both cameras:
+  1. drain 0.75 a second;
+  2. drain 0.5 a second;
+  3. the floor at 50, not 25.
+- **If a step meets N1–N4, it stands.** Kill values and the pauses stay
+  Q1's.
+- **If the last step still misses, the drain is reverted** (its code and
+  its switch), and the coordinator is told. That is the plan's "the person
+  bot can't clear 6 of 6 with a switch on after a round of tuning".
+- **Off bands O1–O3 are never tuned:** they are met exactly, or the round
+  isn't done.
 
 ---
 
@@ -1809,6 +1927,10 @@ copies in the scratchpad, each freshly loaded; `ex-r6` served beside it):
   median 0.3 ms, p95 0.8 / 0.5 / 0.8; round 7 median 0.3 ms, p95 0.9 /
   0.7 / 0.7. The medians match; the p95s are timer noise (the room is one
   blit per layer, 0.003–0.006 ms).
+  - **Measured by the coordinator in a shown pane, at the pause
+    (2026-12-16), on `ex-r7`:** `HX.cost()` three times, median 0.3 / 0.2 /
+    0.2 ms, **p95 0.6 / 0.6 / 0.5 ms**. That's ≤ 1 ms at every run, so the
+    band is **met** for rounds 5–7 (≤ 1 ms absolute; no twin needed).
 - **The eight stills:** `scorecard/ex-r7-contact.png`. Against
   `ex-r6-contact.png`, pixel by pixel: the pencils cell differs by 1,879
   px (round 5's stopgap socket gone from the wall), the toy box cell by
@@ -1882,3 +2004,245 @@ blockers), **applied before the tag** on the coordinator's rulings:
 
 **Committed as `ex-r7`, tagged, at the pause.** Nothing of round 8 starts
 until Fahad says go.
+
+### Round 8: wind runs down, kills wind you up (Q1) — its section written before building (2026-12-16)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+this plan's top sections, the bot rules, rounds 5–7's logs and Q1;
+`REVIEW-EX-R7.md`; the session prompt's hard rules. `ex-r7` was already
+committed and tagged at the pause (8c99d6b). The coordinator's edits made
+after it (this plan, `FOR-FAHAD.md`) are kept for `ex-r8`.
+
+**The section:** "Round 8" above, written before any code: its scope, the
+switch, the off bands O1–O3, the on bands N1–N4, the tuning ladder and
+when to revert. It was sent to round 7's reviewer to check before the
+build (see "Questions" below).
+
+**What was built:**
+- **`game.js`:**
+  - `DRAIN` 1 a second, `DRAIN_FLOOR` 25, `KILL_WIND` 8,
+    `KILL_WIND_CLOSE` 14 within `KILL_CLOSE` 60 px;
+  - the drain runs in `update()` while he is up and not on a climb or sunk
+    in the cushion. Down, paused, on the splash or the clear, `update()`
+    doesn't reach it;
+  - kills wind him up in `kill()`, which only his gun calls. That arms the
+    key's ratchet, so the bar winds a notch with its click, as a key's does;
+  - `stats.drained` and `stats.wound`;
+  - `addSwitch('drain', 'Wind runs down', 'KeyU')`.
+  - With the switch off, none of these lines runs. The two new stats stay
+    at 0.
+- **`scorecard-ex.js`:**
+  - "hurt" puts back the frame's drain and takes off its kill wind before
+    comparing;
+  - new fields: `drained` and `wound`;
+  - new table rows: wind drained and wound (careful, person), and toys
+    stopped (careful, person).
+- **The suites:** each of the twelve wraps its body as `…AsWas()`, holds
+  the switch off while it runs, and puts back what it found.
+  - `test-teach` also repaints the switch's button after, so the pause
+    screen doesn't read "off" with the switch on. A first run left it so.
+  - `test-challenge`'s `botsOnly` (the scorecard's bots) is left alone. It
+    plays whatever the caller set.
+- **New checks (7):**
+  - `test-game` `[drain]` ×5: the rate, the floor, the pauses, kills, and
+    the key;
+  - `test-teach` `[drain-switch]`;
+  - `test-challenge` `[drain]`.
+- **Two checks were amended while building** (noted in the section; the
+  bands themselves didn't change):
+  - `test-game`'s figures are written as numbers. Its first version read
+    `DRAIN` and passed with `DRAIN = 2`.
+  - `test-challenge` `[drain]` adds N3. "Clears" alone passed a drain of
+    6 a second with no floor: there is no game over.
+
+**Tuning:** none. Q1's figures met N1–N4 at the first measurement, so the
+ladder wasn't used.
+
+**The proof** (copies in the scratchpad, each served as the site's root on
+127.0.0.1 and freshly loaded; `ex-r7` from `git archive`):
+- **O1, met:** with `EX.start({ drain: false })`, all 48 runs hash equal to
+  `ex-r7`'s on `ex-r7`'s 38 fields. Both are FNV-1a over each run's
+  fields in `ex-r7`'s order, in two fresh pages: **9ac4bd52** on both.
+  `DG()` reads round 7's row exactly:
+  - 6 / 4 collapses;
+  - 60.0 C / 75.0 B;
+  - fire held 3.5 2.6 3.8 4.6 3.4 5.1;
+  - careful 45.4 / 43.9 s.
+
+  The new fields read 0 / 0 on every run.
+- **O2, met:** the suites twice in one fresh page, **382/385 on both
+  passes** (375 + the 7 new). The failure text is identical between passes,
+  and the misses are the three known ones at their figures:
+  - `[sprayer]` 2/6;
+  - `[rank]` careful 100.0 A ×6; sprayer 77.5 B ×4, 30.0 D, 38.5 D;
+  - `[toggle]` planted 0, 375, 129.9 s; free 13, 1450, 290.0 s.
+
+  By suite: teach 24, desk 23, room 15, mouse 19, challenge 31/34, game 81,
+  feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 55.
+- **O3, met:** `node build-level.js --check` is ok, and `build-level.js`
+  is unchanged from `ex-r7` (the map isn't touched).
+- **The switch on** (`EX.start()`, a fresh page), desktop / touch:
+
+  | | off (= `ex-r7`) | on | band |
+  |---|---|---|---|
+  | person clears | 6/6 / 6/6 | **6/6 / 6/6** | N1 6/6 |
+  | careful clears; walker clears | 6/6, 0/6 | **6/6, 0/6** both | N2 |
+  | person collapses, six seeds | 6 / 4 | **6 / 2** | N3 ≤ 6 / ≤ 4 |
+  | person median rank | 60.0 C / 75.0 B | **60.0 C / 75.0 B** | N4 C or better |
+  | person collapses by column | 296 296 297 299 317 317 / 293 294 294 317 | 296 297 299 317 317 317 / 294 317 | tracked |
+  | careful wind: lowest, dips, recoveries | — | 74,0,0 / 73,0,0 every seed | tracked (target 2 dips) |
+  | wind drained; wound by kills, careful | 0; 0 | 41; 67 / 39; 66 | tracked |
+  | wind drained; wound, person | 0; 0 | 32–53; 32–66 / 32–39; 32–64 | tracked |
+  | toys stopped, careful; person | 16; 4–7 | 16; 4–7 both | tracked (Q1: person ≥ 9) |
+  | person hurt in (sections) | 4–6 of 11 | 4–6 of 11 both | tracked |
+  | collapse spread (sections; 20-col window) | 1; 67% / 1; 75% | 1; 67% / 1; 50% | tracked |
+  | fire held, person | 3–5% / 3–6% | 3–5% / 3–6% | tracked |
+  | careful time | 45.4 / 43.9 s | 45.4 / 43.9 s | — |
+
+  **N1–N4 met.** N3 is met with no room on the laptop: 6 against 6.
+- **Tracked, and missed:** Q1's aim that the careful bot's wind dips below
+  50 twice a run. Its lowest is 73–74, and it never dips.
+  - The careful bot is hit twice (50 wind), stops all 16 toys (+67), and
+    loses about 40 to the drain in 45 s.
+  - The person bot stops only 4–7 toys, so Q1's "kills rise to at least 9"
+    isn't met either. The bots' policy didn't change (no new rule), so
+    their kills didn't change.
+  - Both are for the end of the rounds. Round 9's tiers move the wind curve
+    again. No band was written for them in round 8.
+- **Checks broken on purpose** (copies, each in its own fresh page; each
+  fails its own check alone):
+
+  | Break | Fails |
+  |---|---|
+  | `DRAIN = 2` | `[drain]` rate: "80 -> 60.000 in 10 s" |
+  | `DRAIN_FLOOR = 0` | `[drain]` floor: "30 -> 10.0" |
+  | the climb and cushion pauses removed | `[drain]` pauses: "wind 79.5 … wind 79.0" |
+  | the close kill gives +8 | `[drain]` kills: "close +8" |
+  | the cap at 200 | `[drain]` kills: "at 95 +14" |
+  | a key gives 40 with the drain on | `[drain]` key: "40 -> 79.983" |
+  | the switch on key V | `[drain-switch]`: "there false" |
+  | `DRAIN = 6`, no floor | `test-challenge` `[drain]`: "person collapses 37 on, 6 off". The three known misses are word for word. |
+  | the suite's pin removed (`test-challenge`) | two `[rules]` checks (respawn on 49.07, not 50), and the known misses move (`[rank]` sprayer 68.2 C; `[toggle]` free 18, 1776, 360.0 s) |
+  | the scorecard's "hurt" back to plain wind going down (one person run, seed 1, switch on) | sections hurt 11 of 11 ("run, first soldier, …"), against 4 fixed |
+- **Switch both ways:**
+  - the scorecard on and off, above;
+  - `[drain-switch]` (U while paused flips it, kept as "0"; on for a device
+    that never said);
+  - the pause line reads "Wind runs down: on  (U)".
+- **The eight stills:** `scorecard/ex-r8-contact.png`, taken with the
+  switch on. Pixel by pixel against `ex-r7-contact.png`: 0 0 0 0 0 0 0 5
+  (the toy box's known noise). With the switch off the sheet differs by
+  7 px at the toy box and nothing elsewhere. The drain draws nothing on the
+  canvas: the bar is the page's own HUD.
+- **Not measured this round:** `draw()` (nothing per frame was added to
+  drawing) and memory.
+
+**Questions:** one, to round 7's reviewer
+(`local_75da6a2e-43c9-4cd1-9e0c-88553d8360c8`): check the section before
+the build (the bands, N3, the dips being tracked, and the suites holding
+the switch off). Its answer came after the measurements: it was queued
+while this session was busy, and was read from its transcript.
+- **Its main point:** every on band guards against "harder", and every
+  tuning step makes it easier. So a switch that did nothing, or made the
+  level easier, would pass. It suggested three things:
+  - a revert band: the careful bot's lowest wind lower with the switch on,
+    and below 50 at least once on the middle seed;
+  - a ceiling: the person bot's median rank no higher with the switch on;
+  - a ladder step the other way (less wind per kill, or a faster drain).
+- **Measured against it** (laptop, seeds 1, 3 and 5, lowest wind / dips
+  below 50 / collapses):
+  - careful: 75 / 0 / 0 off, 74 / 0 / 0 on;
+  - person: 50 / 0, 25 / 3, 50 / 0 off; 35 / 2, 19 / 3, 38 / 2 on, no
+    collapses in either.
+
+  The drain bites the person bot and barely touches the careful one. Of
+  the suggested bands:
+  - "lower lowest wind" holds (74 < 75);
+  - "rank no higher" holds (C = C, B = B);
+  - "careful below 50 on the middle seed" misses, as the tracked target
+    does.
+  - The phone's person collapses fall from 4 to 2: on that one measure,
+    the switch makes the level easier.
+- **My call:** the bands stay as written, because they don't change after
+  measuring. The reviewer's point and these figures are passed on. Whether
+  the drain should be harsher is a matter of taste for Fahad ("on but
+  gentler or harsher" is in `FOR-FAHAD.md`). The coordinator may also
+  rule a harsher ladder before the tag. Nothing was reverted or retuned.
+- **Its smaller points:**
+  - **The suites set the switch in memory only, never stored, and restore
+    it in `finally`.** So a failing suite can't leave a device with the
+    drain off.
+  - **Only `kill()` gives wind, and only his bullets call it.** Not the
+    run-down toy, not a fall, not a toy's crossfire.
+  - **The drain does run during a hit's stagger and a respawn's
+    blink.** Neither is a climb or the cushion, and Q1 names only those.
+    Logged, not changed.
+  - **Fractional wind:** the bar rounds; the flag floor takes a
+    `max`; a collapse is `wind <= 0`. Read, not tested.
+  - **A reload keeping the switch, and U doing nothing outside the
+    pause:** the existing `[switches]` check covers both, for every
+    switch.
+  - **A suite pass with the switch on, for information:** the pin break
+    above is that pass for `test-challenge`. Two `[rules]` checks read
+    the respawn wind exactly (49.07 against 50), and the known misses move.
+    The other suites weren't run so.
+
+**Review 8 and its fixes** (`REVIEW-EX-R8.md`, lens systems and tests;
+applied by round 9's builder at the coordinator's GO, before `ex-r8`):
+- **The coordinator's rulings:**
+  - **M1, adopted:** `KILL_CAP = 75`. A kill winds him only to 75; a key
+    still fills to 100, and a kill never lowers a key's wind. Everything
+    else stays Q1's. Bands N5 (E1) and N6 (E2) added to the section.
+  - **M2:** `FOR-FAHAD.md` uses the review's wording, says plainly that a
+    player who stops every toy barely feels the drain and that the cap is
+    what makes it bite, and states "dips below 50" as unreachable, a fact.
+  - **m1:** the bar shows at least 1% while he stands (`ratchetWind`).
+  - **m2:** `[drain-switch]` loads the real page with nothing kept and
+    asserts the game ships the drain on.
+  - **m3:** the drain rests through the respawn's 1.2 s blink
+    (`player.fresh`, counted down after the drain reads it, so the frame
+    the blink ends on rests too). The stagger still drains.
+  - **m4:** `[drain-switch]` puts the button back where it was.
+  - **m5:** no art change; taste call 15 in `FOR-FAHAD.md`.
+  - **n2:** the kills check tests at 70 (+5, to 75) and at 95 (+0).
+- **New and changed checks** (385 → 388): `test-game` `[drain]` gains two
+  (the bar above 0% after a hit at 25.3; the flag's 50 still 50 when the
+  blink ends, and 49.00 a second later); `test-challenge` `[drain]` gains
+  N5/N6 (mean wind, every frame, six seeds, both bots); `[drain-switch]`
+  gains `shipsOn` and `inPlace`; the kills check is restated for the cap.
+  `test-challenge`'s `run()` returns `wmean`; the scorecard tracks it and
+  has a row for it.
+- **The cap reproduces the review's figures** (fresh page, `EX.start()`,
+  desktop / touch):
+  - person collapses **6 / 2**; median **60.0 C / 75.0 B**; per seed on the
+    desktop 72.5 42.1 60.0 43.6 60.0 55.2 (the review's, exactly);
+  - mean wind, careful **90.6 / 91.7** against 95.0 / 96.1 off (−4.4 /
+    −4.4); person **60.7 / 60.4** against 67.2 / 66.9 (−6.5 / −6.5, the
+    review's figure with the blink pause);
+  - careful lowest wind 69 every seed; drained 41, wound 12; the sprayer's
+    collapses 9 / 6. Every clear unchanged (person and careful 6/6, walker
+    0/6).
+- **O1, re-proved:** `EX.start({ drain: false })` against `ex-r7`'s own
+  scorecard, two fresh pages, FNV-1a over each run's 38 `ex-r7` fields in
+  order, then over the 48: **999c5170** on both. Drained / wound 0 / 0 on
+  every run. (This hash's method differs from the round's first, 9ac4bd52;
+  the agreement is what counts.) Mean wind off: 95.0 / 67.2 desktop, 96.1 /
+  66.9 touch.
+- **O2, re-proved:** the suites twice in one fresh page: **385/388 on both passes** (382 + the three new), the failure text identical between passes, the three known misses only, at their figures (`[sprayer]` 2/6; `[rank]` careful 100.0 A ×6, sprayer 77.5 B ×4, 30.0 D, 38.5 D; `[toggle]` planted 0, 375, 129.9 s; free 13, 1450, 290.0 s). By suite: teach 24, desk 23, room 15, mouse 19, challenge 32/35, game 83, feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 55. About 16 minutes a pass in a background tab.
+- **O3:** `node build-level.js --check` ok; `build-level.js` unchanged.
+- **Every fix broken on purpose** (a copy each, a fresh page each, the
+  suite alone):
+
+  | Break | Fails, alone |
+  |---|---|
+  | `KILL_CAP = 100` | `test-game` 82/83: kills "at 70 +14, at 95 +5"; `test-challenge`: N6 "careful 95.0 off, 96.6 on (1.6)" beside the three known misses word for word |
+  | `ratchetWind` back to `Math.max(0, …)` | `test-game` 82/83: "wind 0.30, down 0, bar 0%" |
+  | the blink pause removed | `test-game` 82/83: "wind 48.80… at its end" |
+  | the game ships the drain off (review 8 §6's line) | `test-teach` 23/24: `shipsOn false` |
+  | `insertBefore` removed, and a second switch added after the drain (as round 9's will be) | `test-teach` 23/24: `inPlace false` |
+  | `DRAIN = 0` (kills only, with the cap) | `test-challenge` 31/35: N5/N6 "person 67.2 off, 67.1 on (−0.1); careful 95.0 off, 95.0 on (0.0)", beside the three known misses word for word |
+
+  With one switch the button is last either way, so `inPlace` was broken
+  with a second switch present.
+
+**Committed** as `ex-r8`, with `REVIEW-EX-R8.md` and the contact sheet.

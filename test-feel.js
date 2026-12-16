@@ -7,7 +7,15 @@
 // and the reason it is separate is the first check in it: hit-stop must not
 // be able to reach the simulation, and a suite that shares a file with the
 // simulation's own checks is a suite that cannot prove that.
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. This
+// suite's checks measure the level as it was, so it holds the switch off
+// while it runs and puts back what it found; a check of the drain sets it
+// on itself.
 function runFeelTests() {
+  const keep = settings.drain; settings.drain = false;
+  try { return runFeelTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runFeelTestsAsWas() {
   const wasMuted = Sfx.muted, wasState = state;
   Sfx.muted = true;
   const out = [];

@@ -23,7 +23,16 @@
 //  so a failure is the same failure on the next run.
 // ============================================================================
 
+// WIND RUNS DOWN (excitement round 8) is a switch, on by default. Every
+// check here but [drain] measures the level as it was, so the suite holds
+// the switch off while it runs and puts back what it found. The scorecard's
+// bots (botsOnly) play whatever the caller set.
 function runChallengeTests() {
+  if (runChallengeTests.botsOnly) return runChallengeTestsAsWas();
+  const keep = settings.drain; settings.drain = false;
+  try { return runChallengeTestsAsWas(); } finally { settings.drain = keep; }
+}
+function runChallengeTestsAsWas() {
   const out = [];
   const rec = (area, name, pass, detail) => out.push({ area, name, pass, detail });
   const SEEDS = [1, 2, 3, 4, 5, 6];
@@ -161,7 +170,7 @@ function runChallengeTests() {
         for (let i = n0; i < ebullets.length; i++) ebullets[i].seeAt = t + (reacts ? 0.2 + 0.2 * dodgeRnd() : 0);
         return r;
       };
-      let t = 0, far = 0, lastProgress = 0, deathsSeen = 0, wait = 0, firstDeathX = null;
+      let t = 0, far = 0, lastProgress = 0, deathsSeen = 0, wait = 0, firstDeathX = null, wsum = 0, frames = 0;
       // THE SPRING (stage B). Both firing bots let go when the gun clicks
       // empty and hold off until it is full again - the sprayer because a
       // bot that held an empty trigger for ever would be the walker with
@@ -265,6 +274,7 @@ function runChallengeTests() {
         // The scorecard's eyes (scorecard-ex.js): read-only, once a frame,
         // after the frame it reads. Absent, nothing changes.
         if (runChallengeTests.hook) runChallengeTests.hook(t);
+        wsum += player.wind; frames++;                        // the mean wind (REVIEW-EX-R8 §3.5)
         trouble.assist = false;                               // the level, not the safety net
         for (const e of enemies) if (e.alive && (e.wind > 0 || e.gather > 0 || e.state === 'judder')) seen.add(e);
         if (player.x > far) { far = player.x; lastProgress = t; }
@@ -277,7 +287,7 @@ function runChallengeTests() {
       return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),
                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
                firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
-               keys: pickups.map(p => p.taken), dodges, declined };
+               keys: pickups.map(p => p.taken), dodges, declined, wmean: frames ? wsum / frames : 0 };
     } finally {
       Math.random = rnd;
       // eslint-disable-next-line no-global-assign
@@ -977,6 +987,34 @@ function runChallengeTests() {
     const shots = all.reduce((n, r) => n + r.firedAt, 0), off = all.reduce((n, r) => n + r.offScreen, 0);
     rec('fair', 'no toy fires from off screen', shots > 0 && off === 0,
         `${shots} enemy shots over ${all.length} runs; ${off} born outside the camera`);
+
+    // WIND RUNS DOWN (excitement round 8): the same two bots that must clear
+    // every seed, with the drain on. The checks above hold it off (see the
+    // foot of this file): they measure the level as it was.
+    {
+      const keep = settings.drain;
+      let dc, dp;
+      try { settings.drain = true; dc = SEEDS.map(s => run('careful', s, 180)); dp = SEEDS.map(s => run('person', s, 180)); }
+      finally { settings.drain = keep; }
+      // Clearing alone has no teeth: there is no game over, so a bot that
+      // collapses forty times still gets out (a drain of 6 a second with no
+      // floor did, every seed). Q1's own bar is the teeth: the person bot's
+      // collapses, over six seeds, don't rise above the switch off's.
+      const n = rs => rs.reduce((a, r) => a + r.deaths, 0);
+      rec('drain', 'with wind running down, the careful and the person bot still clear every seed, and the person bot collapses no more than with it off',
+          dc.every(r => r.cleared) && dp.every(r => r.cleared) && n(dp) <= n(people),
+          `person collapses ${n(dp)} on, ${n(people)} off; careful ${n(dc)} on, ${n(care)} off — ` +
+          'careful: ' + dc.map(fmt).join(' | ') + ' || person: ' + dp.map(fmt).join(' | '));
+      // And it must bite (REVIEW-EX-R8 M1, E1 and E2): a drain that kills
+      // pay back in full is no drain. Mean wind, every frame of every run,
+      // over the six seeds: the person bot at least 3 lower with it on, the
+      // careful bot at least 2 lower. Numbers, the plan's, not the game's.
+      const mean = rs => rs.reduce((a, r) => a + r.wmean, 0) / rs.length;
+      const e1 = mean(people) - mean(dp), e2 = mean(care) - mean(dc);
+      rec('drain', 'wind running down bites: mean wind at least 3 lower for the person bot and 2 lower for the careful bot',
+          e1 >= 3 && e2 >= 2,
+          `person ${mean(people).toFixed(1)} off, ${mean(dp).toFixed(1)} on (${(-e1).toFixed(1)}); careful ${mean(care).toFixed(1)} off, ${mean(dc).toFixed(1)} on (${(-e2).toFixed(1)})`);
+    }
   } finally {
     clear(); reset(); Sfx.muted = wasMuted;
   }

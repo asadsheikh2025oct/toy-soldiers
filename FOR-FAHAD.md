@@ -9,6 +9,56 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Round 8: wind that runs down (2026-12-16)
+
+This is your yes to "wind runs down slowly, and stopping a toy winds you
+back up". It's behind a switch, so you can play the level both ways and
+then say which one stays.
+
+**What it does, with the switch on:**
+- **His wind runs down slowly while you play,** about a tenth of the bar
+  every 10 seconds. Standing still costs you.
+- **It stops running down** while he climbs (the chair's leg, the cable)
+  and while he wades through the cushion, so the desk is never a race.
+- **It never knocks him down by itself.** It stops at a quarter of the bar.
+  From there, one more hit puts him down.
+- **Every toy you stop winds him back up** a little, and a bit more if you
+  stopped it up close. You'll see the key on his back turn and hear its
+  click.
+- **Stopping a toy winds you up to three-quarters at most; only a key
+  fills the bar.** That way a player who stops everything still feels it.
+  (Added after round 8's review; see below.)
+- **Keys still give half a bar,** as before.
+
+**How to try it:**
+1. Start the game, then pause (**P** or **Esc**, or the pause button on a
+   phone).
+2. Under "Screen shake" there's a new line: **"Wind runs down: on (U)"**.
+3. Press **U** (or tap the line) to switch it off, and again to switch it
+   back on. The game remembers your choice on that device.
+4. Play once with it on and once with it off. **It starts on.**
+
+**What the test bots found:**
+- **With it on,** the bot that plays like a person still finishes every
+  run, on a laptop and on a phone.
+  - On a phone it collapses less with it on (2 times against 4), because
+    stopping toys winds it back up. On the laptop it's 6 either way.
+  - Its rank doesn't change: C on the laptop, B on the phone.
+- **A player who stops every toy barely feels the drain, and the cap is
+  what makes it bite.** Before the cap, the bot that plays perfectly sat
+  *higher* on average with it on than off (kills paid the drain back in
+  full). With the cap, its average wind is 4 points lower with it on, and
+  the person-like bot's is 6 to 7 points lower. Neither collapses more.
+- **A fact, not a question:** the perfect bot's wind never drops below
+  half in level 1, with it on or off. The four keys keep refilling it, and
+  it's hit only twice, late. That stays true while the keys are kept, which
+  is your decision, so the drain can't be tuned to reach it.
+- **With it off,** the level plays exactly as it did before this round.
+
+**Your call, when you've played it:** keep it on, keep it off, or keep it
+on but gentler or harsher. Is wind running down something you feel while
+you play, or do you not notice it?
+
 ## The pause: layout C is built (2026-12-16)
 
 Rounds 5, 6 and 7 re-laid level 1 as you chose ("Keep layout C"). The
@@ -57,6 +107,11 @@ the rule that a change must not make anything else worse. This is a
 report, not a vote: you've kept layout C. Your options are below.
 
 ### 1. The desk's spare key: remove it anyway?
+
+**Answered 2026-12-16: keep the key.** "keep the key since this is level
+1, we want players to move to the next level knowing that collecting keys
+helps them." More difficulty, if wanted, comes later from hazards or
+obstacles.
 
 **The key is in the level now.** You said "yes, remove the key". The
 rounds keep a change only if it makes nothing else worse, and this one
@@ -335,6 +390,12 @@ Decisions the rounds left to you, with what was measured.
     "spread shot"?
 14. **The school bag** behind the pencils: a reviewer thought it could read
     as a covered birdcage. Keep it, or redraw it?
+15. **Seeing the wind run down.** The bar is 92 px wide, so the drain
+    moves it under a pixel a second, and nothing marks the point where the
+    drain stops (a quarter, one hit from down). Round 8's reviewer could
+    see it fall only by looking for it. Nothing was redrawn. Should the
+    bar change colour, or pulse once, when the drain is holding him at a
+    quarter?
 
 ## Answered (2026-12-16, after the round 3 review)
 
