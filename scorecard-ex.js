@@ -66,7 +66,9 @@ window.EX = (() => {
     // own Music.nextLayer at the end of the run. Game time, not the audio
     // clock, so it holds with no sound.
     const barSecs = Music.STEP * Music.BAR;
-    if (enemies.some(e => e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE)) m.barNear = true;
+    // In the toy box's arena it asks for L2 (round 3); the share counts L1 and up.
+    if (cx(player) >= arenaX) m.barNear = 2;
+    else if (enemies.some(e => e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE)) m.barNear = Math.max(+m.barNear || 0, 1);
     while (t >= (m.bars.length + 1) * barSecs) { m.bars.push(m.barNear); m.barNear = false; }
     // Kills, when and where, and whether in the air.
     if (stats.kills > m.kills) {
@@ -142,7 +144,7 @@ window.EX = (() => {
       for (const near of m.bars) {
         const was = lay.layer; lay = Music.nextLayer(lay, near); sinceChange++;
         if (lay.layer !== was) { changes++; closest = Math.min(closest, sinceChange); sinceChange = 0; }
-        if (lay.layer === 1) l1++;
+        if (lay.layer >= 1) l1++;
       }
       return {
         kind, seed, cleared: r.cleared, secs: r.secs, deaths: r.deaths, kills: r.kills, toys: enemies.length,

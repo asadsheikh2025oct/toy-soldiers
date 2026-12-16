@@ -237,6 +237,93 @@ function runChallengeTests() {
           spawn.at === spawn.checks.length - 1 && kept === FLAG_FLOOR && down && player.down <= 0 && player.wind === FLAG_FLOOR,
           `touched the last flag on 25: it kept ${kept}; collapsed ${down}; came back on ${player.wind}`);
     }
+    // THE LATER SOLDIERS' BURST (excitement round 3): a soldier from the
+    // jacks on fires twice per wind, BURST_GAP apart, on one bearing; the
+    // early ones once; and a hit between the two cancels the second. Each
+    // soldier stood alone in front of him, 120 px off, with his cooldown
+    // spent; shots counted at fireAt.
+    {
+      const realFire = fireAt, shots = [];
+      const one = (pick, hitAt = null) => {
+        calm(); shots.length = 0;
+        const e = pick(); e.alive = true; e.cool = 0; e.hp = 9; e.home = Math.floor(e.x / TILE);
+        // On whichever side he can see him from: the squad's wall at cols
+        // 237-238 stands between col 236 and the first of them.
+        player.y = e.y + e.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+        player.x = e.x - 120; if (!clearShot(cx(e), cy(e), cx(player), cy(player))) player.x = e.x + 120;
+        cam.x = Math.max(0, player.x - 200);
+        let t = 0;
+        for (let i = 0; i < 90; i++) {
+          player.invuln = 99; player.wind = 100; steps(1); t += 1 / 60;
+          if (hitAt !== null && shots.length === hitAt) { bullets.push({ x: cx(e) - 2, y: cy(e) - 2, w: 5, h: 3, vx: 1, vy: 0, life: 0.2, shot: { aimed: false, hit: false } }); hitAt = null; }
+          if (shots.length >= 1 && t > shots[0].t + 0.6) break;
+        }
+        return { col: e.home, n: shots.length, gap: shots.length > 1 ? shots[1].t - shots[0].t : null };
+      };
+      let r;
+      try {
+        // eslint-disable-next-line no-global-assign
+        fireAt = function (e, ...a) { shots.push({ t: stats.time }); return realFire.call(this, e, ...a); };
+        const soldiers = () => enemies.filter(e => e.kind === 't');
+        // "Later" by the map, not by BURST_FROM, so the check still reads
+        // the right soldiers if the constant is wrong.
+        const LATER = 200 * TILE;
+        r = { early: one(() => soldiers().find(e => e.x < LATER && Math.abs(e.y + e.h - floorY) < 2)),
+              late: one(() => soldiers().find(e => e.x >= LATER)),
+              cut: one(() => soldiers().find(e => e.x >= LATER), 1),
+              which: (reset(), soldiers().filter(e => e.burst).map(e => Math.floor(e.x / TILE)).join(' ')) };
+      } finally {
+        // eslint-disable-next-line no-global-assign
+        fireAt = realFire; reset();
+      }
+      rec('burst', `the later soldiers fire two shots ${BURST_GAP} s apart per wind-up, the early ones one, and a hit between cancels the second`,
+          r.early.n === 1 && r.late.n === 2 && Math.abs(r.late.gap - BURST_GAP) < 1.5 / 60 && r.cut.n === 1 && r.which === '242 248 290',
+          `early (col ${r.early.col}): ${r.early.n} shot; late (col ${r.late.col}): ${r.late.n} shots ${r.late.gap === null ? '' : r.late.gap.toFixed(3) + ' s apart'}; hit after the first: ${r.cut.n}; bursting soldiers at cols ${r.which}`);
+    }
+    // THE BURST DOESN'T PUNISH THE DODGE THE EARLY SOLDIERS TEACH (round 4,
+    // ex-r3's review S1). Each squad soldier alone, the hero standing on the
+    // floor 150 px off on the side he can see; a full jump (held 40 frames)
+    // started when the first shot is D px from his centre, D from 0 to 140
+    // in 5s. The D's at which he is not hit must be the same with the burst
+    // as with that soldier's single shot, and must be a real window (at
+    // least 50 px of them). Round 3's same-bearing burst, 0.2 s apart, cut
+    // 30-110 px to 30-70.
+    {
+      const realUnwind = unwind, sweep = (col, burst) => {
+        let row = '';
+        for (let D = 0; D <= 140; D += 5) {
+          calm(); player.invuln = 0;
+          const e = enemies.find(x => x.kind === 't' && Math.floor(x.x / TILE) === col); e.alive = true; e.cool = 0; e.hp = 9; e.burst = burst;
+          player.y = e.y + e.h - player.h; player.vx = player.vy = 0; player.wind = 100;
+          player.x = e.x - 150; if (!clearShot(cx(e), cy(e), cx(player), cy(player))) player.x = e.x + 150;
+          cam.x = Math.max(0, player.x - 200);
+          const before = ebullets.length; let first = null, jumpAt = -1, hits = 0;
+          // eslint-disable-next-line no-global-assign
+          unwind = function (...a) { hits++; return realUnwind.apply(this, a); };
+          for (let i = 0; i < 90; i++) {
+            keys.jump = jumpAt >= 0 && i - jumpAt < 40;
+            player.wind = 100; update(1 / 60);
+            if (!first && ebullets.length > before) first = ebullets[ebullets.length - 1];
+            if (first && jumpAt < 0 && Math.abs(first.x + 2.5 - cx(player)) <= D) jumpAt = i;
+          }
+          row += hits ? 'x' : '.';
+        }
+        return row;
+      };
+      let got = [];
+      try {
+        reset();
+        const squad = enemies.filter(e => e.kind === 't' && e.x >= 200 * TILE && e.x < 260 * TILE);
+        got = squad.map(e => Math.floor(e.x / TILE)).map(col => ({ col, one: sweep(col, false), two: sweep(col, true) }));
+      } finally {
+        // eslint-disable-next-line no-global-assign
+        unwind = realUnwind; clear(); reset();
+      }
+      const open = row => (row.match(/\./g) || []).length * 5;
+      rec('burst', 'a full jump that dodges a squad soldier\'s single shot dodges his burst too, from the same distances',
+          got.length === 2 && got.every(g => g.one === g.two && open(g.one) >= 50 && g.one.includes('x')),
+          got.map(g => `col ${g.col}: one shot ${open(g.one)} px open, the burst ${open(g.two)} px${g.one === g.two ? ', the same D\'s' : ' DIFFERENT: ' + g.one + ' / ' + g.two}`).join('; '));
+    }
     // NOTHING RUNS UNDER THE TITLE SCREEN. Two real frames half a second
     // apart, with the title still up and then without it. The clock used to
     // count under the title: a 30-second run cleared as "time 199.2s".
@@ -696,9 +783,16 @@ function runChallengeTests() {
       const med = a => (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2;
       const p = sc(people), rankOf = v => RANKS.find(([, at]) => v >= at - 1e-9)[0];
       const show = rs => rs.map(r => r.score.score.toFixed(1) + r.score.rank).join(' ');
-      rec('rank', 'the person bot\'s median run is a C, every careful run an A, and the sprayer never above a C',
-          rankOf(med(p)) === 'C' && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
-          `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))}); careful ${show(care)}; sprayer ${show(spray)}`);
+      // Two checks, not one (round 4, ex-r3's review S2): the person bot's
+      // median is a known miss Fahad accepted with the desk mouse until the
+      // rank is re-scaled, and inside one check that already failed a
+      // sprayer B went unseen. The careful and sprayer clauses stand alone.
+      rec('rank', 'the person bot\'s median run is a C (a known miss until the re-scale: Fahad kept the desk mouse)',
+          rankOf(med(p)) === 'C',
+          `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))})`);
+      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C',
+          care.length === 6 && spray.length === 6 && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
+          `careful ${show(care)}; sprayer ${show(spray)}`);
     }
 
     // THE AIM TOGGLE DOES SOMETHING at the scale of the level: the sprayer

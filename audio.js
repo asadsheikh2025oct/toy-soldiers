@@ -370,165 +370,232 @@ const Sfx = {
 };
 
 // ---------------------------------------------------------------- music ----
-// THE BEDROOM, WOUND TIGHT (excitement round 1). Fahad heard the old track
-// as "a lullaby ... it needs to be fast paced": a music box at 100 bpm in
-// eighths, no kick. This is two 8-bar sketches of its replacement, A and B,
-// picked on the pause screen (game.js, the music switch), for him to choose
-// between before the whole 32 bars are written (REVIEW-L1-EXCITEMENT §5).
+// THE BEDROOM, WOUND TIGHT (excitement rounds 1 and 3). Fahad heard the old
+// track as "a lullaby ... it needs to be fast paced": a music box at 100 bpm
+// in eighths, no kick. Round 1 wrote two 8-bar sketches, A and B; he picked
+// B (2026-12-15), and round 3 wrote it out as the full track below, after
+// REVIEW-L1-EXCITEMENT §5's plan: 32 bars, the intro once, then a loop of
+// the other 30 (47.4 s at 152 bpm, §8.6's "45 s or more").
 //
-// What they share, from the brief: 152 bpm in sixteenths; a minor mode; a
-// kick on beat one of every bar with a click a phone can hear; a snare on
-// two and four with a roll into every fourth bar; hats; a struck-tin clank
-// on the off-beats; a square bass through a lowpass, an octave up so a phone
-// carries it; the old music box kept as a fast arpeggio an octave above the
-// lead; and a new lead on a 25% pulse, the "tin whistle". Every voice is
-// still tin, a spring or a box (audio.js's rule): the kick is a box being
-// thumped, the clank a struck tin.
+// What it keeps from the brief: 152 bpm in sixteenths; D dorian, with the
+// B section in the relative major (F); a kick on beat one of every bar with
+// a click a phone can hear; a snare on two and four with a roll into every
+// fourth bar; hats; a struck-tin clank on the off-beats; a square bass
+// through a lowpass, an octave up so a phone carries it; the old music box
+// kept as a fast arpeggio above the lead; and a lead on a 25% pulse, the
+// "tin whistle". Every voice is still tin, a spring or a box (audio.js's
+// rule): the kick is a box being thumped, the clank a struck tin, the crash
+// a tin lid.
 //
-// TWO LAYERS, gated on bar lines: L0 (nothing in reach) is kick, snare,
+// THREE LAYERS, gated on bar lines: L0 (nothing in reach) is kick, snare,
 // eighth hats, bass and arpeggio; L1 (a toy in reach) adds the lead,
-// sixteenth hats and the tin clank. A layer is held at least two bars
-// before it may change again (§8.6: "switches at most once every 2 bars").
+// sixteenth hats and the tin clank; L2 (the toy box, from the arena's wall)
+// adds the bass doubled an octave up and a crash on each 4-bar downbeat of
+// the loop. A layer is held at least two bars before it may change again
+// (§8.6: "switches at most once every 2 bars"), and drops after one bar
+// with nothing in reach.
 //
-// The melodies are new, written for this game; written out here so anyone
-// can check they are not known tunes. One token a sixteenth, '.' holds,
-// '-' rests, one bar a line.
+// The melody is new, written for this game; written out here so anyone can
+// check it is not a known tune. One token a sixteenth, '.' holds, '-'
+// rests, one bar a line.
 //
-// A, in E minor, Em D C D | Em D C B. A dotted 3-3-3 hook against the beat:
-//   1 Em  B5 .  -  E5 .  -  A5 .  -  B5 .  G5 .  E6 .  .
-//   2 D   -  A5 B5 D6 .  B5 .  -  A5 .  F#5 . E5 F#5 A5 .
-//   3 C   E6 .  -  G5 .  -  C6 .  -  D6 .  E6 .  G6 .  .
-//   4 D   -  F#6 E6 D6 . A5 .  -  B5 .  A5 .  F#5 . D6 .
-//   5 Em  (bar 1 again)
-//   6 D   -  A5 B5 D6 .  F#6 . -  E6 .  D6 .  A5 .  B5 .
-//   7 C   C6 .  -  G5 .  -  E6 .  -  D6 .  C6 .  F#5 A5 B5
-//   8 B   D#6 . -  B5 .  -  F#5 . -  B5 .  A5 .  F#5 . .
-// B, in D dorian, Dm G Dm C | Dm G F C. Staccato, repeated notes, the
-// dorian B natural:
-//   1 Dm  -  -  A5 .  A5 -  D6 .  -  C6 A5 -  F5 .  G5 .
-//   2 G   B5 .  -  G5 -  D5 -  G5 B5 .  -  A5 .  G5 .  .
-//   3 Dm  -  -  A5 .  A5 -  F6 .  -  E6 C6 -  D6 .  A5 .
-//   4 C   C6 .  -  G5 -  E5 -  G5 C6 .  -  B5 .  A5 .  .
-//   5 Dm  D6 .  D6 -  A5 .  D6 .  -  F6 .  E6 D6 .  C6 .
-//   6 G   B5 .  B5 -  G5 .  B5 .  -  D6 .  C6 B5 .  A5 .
-//   7 F   A5 .  A5 -  F5 .  A5 .  -  C6 .  B5 A5 .  G5 .
-//   8 C   E6 .  -  C6 .  -  G5 .  -  E5 .  G5 .  -  -  -
-// Neither opens on a run up the scale from the tonic, nor on a leap of a
-// fourth on the first downbeat (§5, "specifically avoid"). test-audio.js
-// checks that neither shares a run of five notes' intervals with the old
+//   INTRO (bars 1-2, once): no lead. A box thumped, then wound: the tin
+//   ratchet in quarters, then eighths, then sixteenths, into the kick.
+//     1 Dm  (no lead)
+//     2 A   (no lead)
+//   A (bars 3-10), Dm G Dm C | Dm G F C: sketch B as Fahad heard it.
+//     3 Dm  -  -  A5 .  A5 -  D6 .  -  C6 A5 -  F5 .  G5 .
+//     4 G   B5 .  -  G5 -  D5 -  G5 B5 .  -  A5 .  G5 .  .
+//     5 Dm  -  -  A5 .  A5 -  F6 .  -  E6 C6 -  D6 .  A5 .
+//     6 C   C6 .  -  G5 -  E5 -  G5 C6 .  -  B5 .  A5 .  .
+//     7 Dm  D6 .  D6 -  A5 .  D6 .  -  F6 .  E6 D6 .  C6 .
+//     8 G   B5 .  B5 -  G5 .  B5 .  -  D6 .  C6 B5 .  A5 .
+//     9 F   A5 .  A5 -  F5 .  A5 .  -  C6 .  B5 A5 .  G5 .
+//    10 C   E6 .  -  C6 .  -  G5 .  -  E5 .  G5 .  -  -  -
+//   A' (bars 11-18), Dm G Dm C | Bb F G C: the hook, answered higher, the
+//   music box up an octave.
+//    11 Dm  -  -  A5 .  A5 -  D6 .  -  C6 A5 -  F5 .  G5 .
+//    12 G   B5 .  -  D6 -  G5 -  D6 B5 .  -  E6 .  D6 .  .
+//    13 Dm  -  -  F6 .  F6 -  D6 .  -  A5 C6 -  D6 .  F6 .
+//    14 C   E6 .  -  C6 -  G5 -  E6 G6 .  -  F6 .  E6 .  .
+//    15 Bb  D6 .  D6 -  Bb5 . F5 .  -  Bb5 . C6 D6 .  F6 .
+//    16 F   C6 .  C6 -  A5 .  F5 .  -  A5 .  C6 F6 .  E6 .
+//    17 G   D6 .  D6 -  B5 .  G5 .  -  D6 .  G6 F6 .  D6 .
+//    18 C   E6 .  -  G6 .  -  E6 .  -  C6 .  D6 .  E6 .  .
+//   B (bars 19-26), in F, F C Dm Bb | F C Bb C: a lift, not a breakdown -
+//   the lead in longer notes, the bass in straight eighths.
+//    19 F   C6 .  .  .  A5 .  F6 .  .  .  G6 .  A6 .  F6 .
+//    20 C   E6 .  .  .  G6 .  E6 .  .  .  C6 .  D6 .  .  .
+//    21 Dm  F6 .  .  .  A6 .  F6 .  .  .  D6 .  E6 .  F6 .
+//    22 Bb  D6 .  .  .  Bb5 . C6 .  .  .  D6 .  F6 .  .  .
+//    23 F   C6 .  .  .  A6 .  G6 .  .  .  F6 .  C6 .  A5 .
+//    24 C   G5 .  .  .  C6 .  E6 .  .  .  G6 .  E6 .  C6 .
+//    25 Bb  Bb5 . .  .  D6 .  G6 .  .  .  F6 .  D6 .  C6 .
+//    26 C   E6 .  .  .  G6 .  C6 .  .  .  E6 .  G6 .  .  .
+//   TURNAROUND (bars 27-32), Dm C Bb C | Bb A: four on the floor and a
+//   galloping bass; the lead climbs while the bass falls. Two bars of
+//   arpeggios wound up from the bottom of the lead's range, then a figure
+//   (a third down, a leap up, a step run to the top and back) twice, a
+//   step higher the second time, then a climb to B-flat at the top of the
+//   range, falling a half step into the A chord and back to bar 3. Round 4
+//   rewrote it: round 3's was a pedal note on every other eighth with a
+//   line above (A A D A F A E A), and Fahad heard a mild likeness to a
+//   known tune in it (ex-r3's review B1). test-audio.js's [melody] keeps
+//   that figure out of every bar.
+//    27 Dm  D5 .  F5 -  A5 .  C6 D6 -  E6 .  C6 -  A5 D6 .
+//    28 C   C5 .  E5 -  G5 .  C6 D6 -  E6 .  D6 -  G5 C6 .
+//    29 Bb  D6 .  Bb5 - F6 .  D6 E6 -  F6 .  G6 -  F6 E6 .
+//    30 C   E6 .  C6 -  G6 .  E6 F6 -  G6 .  A6 -  G6 F6 .
+//    31 Bb  F6 .  D6 -  Bb6 . A6 G6 -  F6 .  G6 -  A6 Bb6 .
+//    32 A   A6 .  E6 -  C#6 . D6 E6 -  G6 .  F6 -  E6 C#6 .
+// None of it opens on a run up the scale from the tonic, nor on a leap of
+// a fourth on the first downbeat (§5, "specifically avoid"). test-audio.js
+// checks that the lead shares no run of five notes' intervals with the old
 // tune or the jingle, nor a run of six with Bella Ciao, Greensleeves or
-// Korobeiniki (ex-r1's review heard those in B's bars 3 and 7-8 and A's
-// bar 7; those bars were rewritten in round 2).
+// Korobeiniki (ex-r1's review heard those in round 1's sketches; those bars
+// were rewritten in round 2). The rest is ears.
+//
+// Sketch A (E minor) came out in round 3: Fahad picked B, and a switch
+// that could only bring back the sketch he passed over had nothing left to
+// choose. It is in git at ex-r2.
 const Music = (() => {
   'use strict';
-  const BPM = 152, STEP = 60 / BPM / 4, BAR = 16, BARS = 8, LEN = BAR * BARS;
+  const BPM = 152, STEP = 60 / BPM / 4, BAR = 16;
   const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const hz = n => { const m = /^([A-G])(#|b)?(\d)$/.exec(n); return 440 * Math.pow(2, (SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1) - 69) / 12); };
   const up = (n, k) => { const m = /^([A-G](?:#|b)?)(\d)$/.exec(n); return m[1] + (+m[2] + k); };
-  const toks = bars => bars.join(' ').split(/\s+/);
 
-  // Each sketch: its lead, its chords (the bass's root and the arpeggio's
-  // notes, a bar each), and its drums as one string a bar (x a hit).
-  const SKETCHES = {
-    A: {
-      name: 'A: E minor, the dotted hook',
-      lead: toks([
-        'B5 . - E5 . - A5 . - B5 . G5 . E6 . .',
-        '- A5 B5 D6 . B5 . - A5 . F#5 . E5 F#5 A5 .',
-        'E6 . - G5 . - C6 . - D6 . E6 . G6 . .',
-        '- F#6 E6 D6 . A5 . - B5 . A5 . F#5 . D6 .',
-        'B5 . - E5 . - A5 . - B5 . G5 . E6 . .',
-        '- A5 B5 D6 . F#6 . - E6 . D6 . A5 . B5 .',
-        'C6 . - G5 . - E6 . - D6 . C6 . F#5 A5 B5',
-        'D#6 . - B5 . - F#5 . - B5 . A5 . F#5 . .',
-      ]),
-      chords: [['E3', 'E G B'], ['D3', 'D F# A'], ['C3', 'C E G'], ['D3', 'D F# A'],
-               ['E3', 'E G B'], ['D3', 'D F# A'], ['C3', 'C E G'], ['B2', 'B D# F#']],
-      // R the root, O its octave, 5 the fifth; a gallop of root, root-octave.
-      bass: 'R-ROR-ROR-ROR-RO',
-      arp: [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 1, 2, 1],
-      kick: 'x.......x.......', pickup: 7,                 // the "a" of two, every other bar
-      snare: '....x.......x...', roll: '....x.......xxxx',
-      hat0: 'x.x.x.xxx.x.xxxx', hat1: 'xxxxxxoxxxxxxxox',   // o an open hat, on the "and"
-      tin1: '..x...x...x...x.',
-    },
-    B: {
-      name: 'B: D dorian, the staccato tin',
-      lead: toks([
-        '- - A5 . A5 - D6 . - C6 A5 - F5 . G5 .',
-        'B5 . - G5 - D5 - G5 B5 . - A5 . G5 . .',
-        '- - A5 . A5 - F6 . - E6 C6 - D6 . A5 .',
-        'C6 . - G5 - E5 - G5 C6 . - B5 . A5 . .',
-        'D6 . D6 - A5 . D6 . - F6 . E6 D6 . C6 .',
-        'B5 . B5 - G5 . B5 . - D6 . C6 B5 . A5 .',
-        'A5 . A5 - F5 . A5 . - C6 . B5 A5 . G5 .',
-        'E6 . - C6 . - G5 . - E5 . G5 . - - -',
-      ]),
-      chords: [['D3', 'D F A'], ['G2', 'G B D'], ['D3', 'D F A'], ['C3', 'C E G'],
-               ['D3', 'D F A'], ['G2', 'G B D'], ['F2', 'F A C'], ['C3', 'C E G']],
-      bass: 'R-R-O-R-5-R-O-RR',                           // driving eighths, a kick at the end
-      arp: [0, 2, 1, 3, 0, 2, 1, 3, 3, 1, 2, 0, 3, 1, 2, 1],
-      kick: 'x.....x.x..x....', pickup: 14,
-      snare: '....x.......x...', roll: '....x.......x.xx',
-      hat0: 'x.xxx.x.x.x.x.xx', hat1: 'xxoxxxxxxxoxxxxx',
-      tin1: '...x...x...x...x',
-    },
+  // Each section's kit: the bass (R the root, O its octave, 5 the fifth),
+  // the music box's octave, and the drums as one string a bar (x a hit,
+  // o an open hat). `tin` is a clank in every layer (the intro's ratchet);
+  // `tin1` only in L1 and up.
+  const A = {
+    bass: 'R-R-O-R-5-R-O-RR', arpUp: 0,
+    kick: 'x.....x.x..x....', pickup: 14,
+    snare: '....x.......x...', roll: '....x.......x.xx',
+    hat0: 'x.xxx.x.x.x.x.xx', hat1: 'xxoxxxxxxxoxxxxx',
+    tin1: '...x...x...x...x',
   };
-  for (const k in SKETCHES) {
-    const s = SKETCHES[k];
-    if (s.lead.length !== LEN) throw new Error(`sketch ${k}: ${s.lead.length} lead steps, not ${LEN}`);
-  }
-
-  let sketch = 'A';
-  // The chord's notes for the arpeggio, in the sixth octave, with the root
-  // an octave up as the fourth.
-  const arpNotes = (s, bar) => { const ns = s.chords[bar][1].split(' '); const o = SEMI[ns[0][0]] >= SEMI.F ? 5 : 6; return [ns[0] + o, ...ns.slice(1).map(n => n + (SEMI[n[0]] < SEMI[ns[0][0]] ? o + 1 : o)), ns[0] + (o + 1)]; };
+  const KIT = {
+    I1: Object.assign({}, A, { bass: 'R---------------', kick: 'x...............', pickup: -1, snare: '................', roll: '................',
+                              hat0: '................', hat1: '................', tin: 'x...x...x...x...', tin1: '................' }),
+    I2: Object.assign({}, A, { bass: 'R-R-R-R-RRRRRRRR', kick: 'x.......x.......', pickup: -1, snare: '............xxxx', roll: '............xxxx',
+                              hat0: 'x.x.x.x.x.x.x.x.', hat1: 'x.x.x.x.xxxxxxxx', tin: 'x.x.x.x.xxxxxxxx', tin1: '................' }),
+    A,
+    A2: Object.assign({}, A, { arpUp: 1 }),
+    B: Object.assign({}, A, { bass: 'R-R-R-R-O-R-5-R-', tin1: '..x...x...x...x.' }),
+    T: Object.assign({}, A, { bass: 'R-RRO-OOR-RRO-OO', kick: 'x...x...x...x...', pickup: -1 }),
+    T6: Object.assign({}, A, { bass: 'R-RRO-OOR-RRO-OO', kick: 'x...x...x...x...', pickup: -1, snare: '....x...x.x.xxxx', roll: '....x...x.x.xxxx' }),
+  };
+  // The 32 bars: section, chord (the bass's root and the arpeggio's notes),
+  // and the lead.
+  const SONG = [
+    ['I1', 'D3', 'D F A', '- - - - - - - - - - - - - - - -'],
+    ['I2', 'A2', 'A C# E', '- - - - - - - - - - - - - - - -'],
+    ['A', 'D3', 'D F A', '- - A5 . A5 - D6 . - C6 A5 - F5 . G5 .'],
+    ['A', 'G2', 'G B D', 'B5 . - G5 - D5 - G5 B5 . - A5 . G5 . .'],
+    ['A', 'D3', 'D F A', '- - A5 . A5 - F6 . - E6 C6 - D6 . A5 .'],
+    ['A', 'C3', 'C E G', 'C6 . - G5 - E5 - G5 C6 . - B5 . A5 . .'],
+    ['A', 'D3', 'D F A', 'D6 . D6 - A5 . D6 . - F6 . E6 D6 . C6 .'],
+    ['A', 'G2', 'G B D', 'B5 . B5 - G5 . B5 . - D6 . C6 B5 . A5 .'],
+    ['A', 'F2', 'F A C', 'A5 . A5 - F5 . A5 . - C6 . B5 A5 . G5 .'],
+    ['A', 'C3', 'C E G', 'E6 . - C6 . - G5 . - E5 . G5 . - - -'],
+    ['A2', 'D3', 'D F A', '- - A5 . A5 - D6 . - C6 A5 - F5 . G5 .'],
+    ['A2', 'G2', 'G B D', 'B5 . - D6 - G5 - D6 B5 . - E6 . D6 . .'],
+    ['A2', 'D3', 'D F A', '- - F6 . F6 - D6 . - A5 C6 - D6 . F6 .'],
+    ['A2', 'C3', 'C E G', 'E6 . - C6 - G5 - E6 G6 . - F6 . E6 . .'],
+    ['A2', 'Bb2', 'Bb D F', 'D6 . D6 - Bb5 . F5 . - Bb5 . C6 D6 . F6 .'],
+    ['A2', 'F2', 'F A C', 'C6 . C6 - A5 . F5 . - A5 . C6 F6 . E6 .'],
+    ['A2', 'G2', 'G B D', 'D6 . D6 - B5 . G5 . - D6 . G6 F6 . D6 .'],
+    ['A2', 'C3', 'C E G', 'E6 . - G6 . - E6 . - C6 . D6 . E6 . .'],
+    ['B', 'F2', 'F A C', 'C6 . . . A5 . F6 . . . G6 . A6 . F6 .'],
+    ['B', 'C3', 'C E G', 'E6 . . . G6 . E6 . . . C6 . D6 . . .'],
+    ['B', 'D3', 'D F A', 'F6 . . . A6 . F6 . . . D6 . E6 . F6 .'],
+    ['B', 'Bb2', 'Bb D F', 'D6 . . . Bb5 . C6 . . . D6 . F6 . . .'],
+    ['B', 'F2', 'F A C', 'C6 . . . A6 . G6 . . . F6 . C6 . A5 .'],
+    ['B', 'C3', 'C E G', 'G5 . . . C6 . E6 . . . G6 . E6 . C6 .'],
+    ['B', 'Bb2', 'Bb D F', 'Bb5 . . . D6 . G6 . . . F6 . D6 . C6 .'],
+    ['B', 'C3', 'C E G', 'E6 . . . G6 . C6 . . . E6 . G6 . . .'],
+    ['T', 'D3', 'D F A', 'D5 . F5 - A5 . C6 D6 - E6 . C6 - A5 D6 .'],
+    ['T', 'C3', 'C E G', 'C5 . E5 - G5 . C6 D6 - E6 . D6 - G5 C6 .'],
+    ['T', 'Bb2', 'Bb D F', 'D6 . Bb5 - F6 . D6 E6 - F6 . G6 - F6 E6 .'],
+    ['T', 'C3', 'C E G', 'E6 . C6 - G6 . E6 F6 - G6 . A6 - G6 F6 .'],
+    ['T', 'Bb2', 'Bb D F', 'F6 . D6 - Bb6 . A6 G6 - F6 . G6 - A6 Bb6 .'],
+    ['T6', 'A2', 'A C# E', 'A6 . E6 - C#6 . D6 E6 - G6 . F6 - E6 C#6 .'],
+  ];
+  const BARS = SONG.length, INTRO = 2 * BAR, LEN = BARS * BAR, LOOP = LEN - INTRO;
+  const lead = [];
+  SONG.forEach(([, , , l], b) => { const t = l.split(/\s+/); if (t.length !== BAR) throw new Error(`bar ${b + 1}: ${t.length} lead steps, not ${BAR}`); lead.push(...t); });
+  // Where step i of the music falls in the song: the intro once, then the
+  // loop of bars 3-32 for ever.
+  const pos = i => i < LEN ? Math.max(0, i) : INTRO + ((i - INTRO) % LOOP);
+  // The chord's notes for the arpeggio, in the sixth octave (or the fifth,
+  // from F up), with the root an octave up as the fourth.
+  const arpNotes = (chord, k) => { const ns = chord.split(' '); const o = (SEMI[ns[0][0]] >= SEMI.F ? 5 : 6) + k; return [ns[0] + o, ...ns.slice(1).map(n => n + (SEMI[n[0]] < SEMI[ns[0][0]] ? o + 1 : o)), ns[0] + (o + 1)]; };
+  const ARP = [0, 2, 1, 3, 0, 2, 1, 3, 3, 1, 2, 0, 3, 1, 2, 1];
 
   // The notes of one step, as data: what the sequencer plays and what a
-  // test can read without hearing it. `layer` 0 or 1.
-  function notes(i, layer = 1, which = sketch) {
-    const s = SKETCHES[which]; i = ((i % LEN) + LEN) % LEN;
-    const bar = i / BAR | 0, p = i % BAR, out = [];
-    // The lead, in L1: a note rings to the next note or rest.
-    const m = s.lead[i];
+  // test can read without hearing it. `layer` 0, 1 or 2.
+  function notes(i, layer = 1) {
+    const p = pos(i), bar = p / BAR | 0, st = p % BAR, out = [];
+    const [sec, root, chord] = SONG[bar], kit = KIT[sec];
+    // The lead, in L1 and up: a note rings to the next note or rest.
+    const m = lead[p];
     if (layer >= 1 && m !== '.' && m !== '-') {
-      let k = 1; while (k < BAR && s.lead[(i + k) % LEN] === '.') k++;
+      let k = 1; while (k < BAR && lead[pos(i + k)] === '.') k++;
       out.push({ part: 'lead', note: m, hz: hz(m), steps: k });
     }
-    // The bass.
-    const b = s.bass[p];
+    // The bass; in L2 doubled an octave up, the two in phase, so the root
+    // steps back (dim) under its double.
+    const b = kit.bass[st];
     if (b !== '-') {
-      const root = s.chords[bar][0], fifth = hz(root) * 1.5;
-      out.push({ part: 'bass', note: root, hz: b === 'O' ? hz(up(root, 1)) : b === '5' ? fifth : hz(root) });
+      const f = b === 'O' ? hz(up(root, 1)) : b === '5' ? hz(root) * 1.5 : hz(root);
+      out.push({ part: 'bass', note: root, hz: f, dim: layer >= 2 });
+      if (layer >= 2) out.push({ part: 'bass8', note: up(root, 1), hz: f * 2 });
     }
     // The music box, in sixteenths.
-    { const an = arpNotes(s, bar)[s.arp[p]]; out.push({ part: 'arp', note: an, hz: hz(an) }); }
-    // The drums.
-    if (s.kick[p] === 'x' || (bar % 2 === 1 && p === s.pickup)) out.push({ part: 'kick' });
-    const sn = (bar % 4 === 3 ? s.roll : s.snare)[p];
-    if (sn === 'x') out.push({ part: 'snare', v: s.snare[p] === 'x' ? 1 : 2 });   // 2: a roll stroke, softer
-    const h = (layer >= 1 ? s.hat1 : s.hat0)[p];
-    if (h !== '.') out.push({ part: 'hat', open: h === 'o' });
-    if (layer >= 1 && s.tin1[p] === 'x') out.push({ part: 'tin' });
+    { const an = arpNotes(chord, kit.arpUp)[ARP[st]]; out.push({ part: 'arp', note: an, hz: hz(an) }); }
+    // The drums. The loop's bars count from bar 3: a roll into every fourth.
+    const q = bar - 2;
+    if (kit.kick[st] === 'x' || (q >= 0 && q % 2 === 1 && st === kit.pickup)) out.push({ part: 'kick' });
+    const sn = (q >= 0 && q % 4 === 3 ? kit.roll : kit.snare)[st];
+    if (sn === 'x') out.push({ part: 'snare', v: kit.snare[st] === 'x' ? 1 : 2 });   // 2: a roll stroke, softer
+    // In L2 the crash takes the hat's place on each 4-bar downbeat.
+    const crash = layer >= 2 && q >= 0 && q % 4 === 0 && st === 0;
+    const h = (layer >= 1 ? kit.hat1 : kit.hat0)[st];
+    if (h !== '.' && !crash) out.push({ part: 'hat', open: h === 'o' });
+    if ((kit.tin && kit.tin[st] === 'x') || (layer >= 1 && kit.tin1[st] === 'x')) out.push({ part: 'tin' });
+    if (crash) out.push({ part: 'crash' });
     return out;
   }
 
-  // THE LAYER, decided on each bar line from whether a toy was in reach in
-  // the bar just gone. Up as soon as one is; down after two bars without;
-  // and never two changes inside two bars.
+  // THE LAYER, decided on each bar line from what the bar just gone held:
+  // `near` is 0 (nothing), 1 or true (a toy in reach) or 2 (the toy box).
+  // Up as soon as one is; down after a bar without; never two changes
+  // inside two bars (`held`), so it cannot flicker. Round 3 made it a bar,
+  // not two: with the 16 toys of round 2 the lift was on 74-77% of a
+  // careful run, and §8.6 asks 40-70%; down after one bar it is 65-68%.
   function nextLayer(st, near) {
-    const s = { layer: st.layer, held: st.held + 1, quiet: near ? 0 : st.quiet + 1 };
-    const want = near ? 1 : s.quiet >= 2 ? 0 : s.layer;
+    const lv = near === true ? 1 : (+near || 0);
+    const s = { layer: st.layer, held: st.held + 1, quiet: lv ? 0 : st.quiet + 1 };
+    const want = lv ? lv : s.quiet >= 1 ? 0 : s.layer;
     if (want !== s.layer && s.held >= 2) { s.layer = want; s.held = 0; }
     return s;
   }
 
   // Levels, set against the effects through a phone's speaker in
-  // test-audio.js ([music]): the shot on top, the footstep over the music's
-  // median moment, and the music's RMS within 3 dB of the old track's.
-  const VOL = { lead: 0.02, bass: 0.012, arp: 0.01, arpDur: 0.07, kick: 0.075, click: 0.05, snare: 0.026, body: 0.025, hat: 0.014, open: 0.01, tin: 0.012 };
+  // test-audio.js ([music]): the shot on top with a margin, the footstep
+  // over the music's median moment, and the music's RMS within 3 dB of the
+  // old track's.
+  // Round 3 took the lead, the drums, the tin and the bass down 4-4.5 dB
+  // from the sketches' levels: across 32 bars the parts meet more often
+  // (kick and snare in the turnaround, lead, bass and kick in the B
+  // section, the crash in L2), and the music's loudest moment had come
+  // 0.6 dB over the shot; [music] now asks 3 dB under it in every layer
+  // (ex-r1's review N3). The arpeggio and the hats are as they were.
+  const VOL = { lead: 0.0118, bass: 0.0082, bass8: 0.006, arp: 0.01, arpDur: 0.07, kick: 0.045, click: 0.0295, snare: 0.0152, body: 0.0148, hat: 0.014, open: 0.01, tin: 0.0082, crash: 0.0055 };
 
-  let on = false, timer = null, next = 0, step = 0, lay = { layer: 0, held: 2, quiet: 2 }, near = false;
+  let on = false, timer = null, next = 0, step = 0, lay = { layer: 0, held: 2, quiet: 2 }, near = 0;
   function play(n, t) {
     const A = Audio2, d = Math.max(0, t - A.ctx.currentTime), dest = A.musicGain;
     switch (n.part) {
@@ -541,7 +608,10 @@ const Music = (() => {
         break;
       }
       case 'bass':                                       // a square bass, filtered, short
-        A.note(n.hz, STEP * 0.9, { wave: 'square', vol: VOL.bass, delay: d, dest, lp: 1200, q: 4, hold: 0.3 });
+        A.note(n.hz, STEP * 0.9, { wave: 'square', vol: VOL.bass * (n.dim ? 0.6 : 1), delay: d, dest, lp: 1200, q: 4, hold: 0.3 });
+        break;
+      case 'bass8':                                      // L2: the same, an octave up
+        A.note(n.hz, STEP * 0.9, { wave: 'square', vol: VOL.bass8, delay: d, dest, lp: 2400, q: 4, hold: 0.3 });
         break;
       case 'arp':                                        // the old music-box tine, quick
         A.tone(n.hz, n.hz, VOL.arpDur, 'sine', VOL.arp, d, dest);
@@ -562,6 +632,10 @@ const Music = (() => {
       case 'tin':
         A.tin(A.vary(1050), 0.06, VOL.tin, d, dest);
         break;
+      case 'crash':                                      // L2: a tin lid struck, ringing out
+        A.hiss(0.5, VOL.crash, 3500, 11000, d, dest);
+        A.tin(A.vary(1600), 0.3, VOL.crash * 0.6, d, dest);
+        break;
     }
   }
   function schedule() {
@@ -571,34 +645,33 @@ const Music = (() => {
     // already past rather than book them all at once (REVIEW-L1-R5, N3).
     if (next < A.ctx.currentTime) { const behind = Math.ceil((A.ctx.currentTime - next) / STEP); step += behind; next += behind * STEP; }
     while (next < A.ctx.currentTime + 0.12) {
-      if (step % BAR === 0) { lay = nextLayer(lay, near); near = false; }
+      if (step % BAR === 0) { lay = nextLayer(lay, near); near = 0; }
       for (const n of notes(step, lay.layer)) play(n, next);
       next += STEP; step++;
     }
   }
   return {
-    BPM, STEP, BAR, LEN, SKETCHES, VOL, notes, nextLayer, hz,
+    BPM, STEP, BAR, BARS, LEN, LOOP, INTRO, SONG, KIT, VOL, lead, pos, notes, nextLayer, hz,
     get playing() { return on; },
-    get sketch() { return sketch; },
-    set sketch(k) { if (SKETCHES[k]) sketch = k; },
     get layer() { return lay.layer; },
-    // Called by the game each frame a toy is in reach; read on the next bar line.
-    near() { near = true; },
+    // Called by the game each frame a toy is in reach (1), or he is in the
+    // toy box's arena (2); read on the next bar line.
+    near(level = 1) { near = Math.max(near, level); },
     start() {
       const A = Audio2;
       if (on || !A.ctx) return;
-      on = true; next = A.ctx.currentTime + 0.06; step = 0; lay = { layer: 0, held: 2, quiet: 2 }; near = false;
+      on = true; next = A.ctx.currentTime + 0.06; step = 0; lay = { layer: 0, held: 2, quiet: 2 }; near = 0;
       schedule(); timer = setInterval(schedule, 25);
     },
     stop() { on = false; if (timer) clearInterval(timer); timer = null; },
-    // Book `steps` from now at once - for an offline render in the tests,
-    // where there is no timer to drive it. `only` keeps one part (a name or
-    // a list); `o.layer` (default 1) and `o.sketch` (default the chosen one).
+    // Book `steps` from `o.from` (default 0) at once - for an offline render
+    // in the tests, where there is no timer to drive it. `only` keeps one
+    // part (a name or a list); `o.layer` (default 1).
     bookAhead(steps, only = null, o = {}) {
-      const A = Audio2, keep = (o.sketch && SKETCHES[o.sketch]) ? o.sketch : sketch, layer = o.layer == null ? 1 : o.layer;
+      const A = Audio2, layer = o.layer == null ? 1 : o.layer, from = o.from || 0;
       const want = only == null ? null : [].concat(only);
       let t = A.ctx.currentTime + 0.01;
-      for (let k = 0; k < steps; k++) { for (const n of notes(k, layer, keep)) if (!want || want.includes(n.part)) play(n, t); t += STEP; }
+      for (let k = 0; k < steps; k++) { for (const n of notes(from + k, layer)) if (!want || want.includes(n.part)) play(n, t); t += STEP; }
     },
   };
 })();

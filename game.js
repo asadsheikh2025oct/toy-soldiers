@@ -468,6 +468,28 @@ const WIND = 21 / 60;
 // 21-tick telegraph above is left exactly as it was: a faster shot is fair
 // BECAUSE the warning is unchanged.
 const RUSTY_SHOT = 240;
+// THE LATER SOLDIERS' BURST (excitement round 3, REVIEW-L1-EXCITEMENT §8.4
+// P5): from the jacks on, a soldier's wind-up pays out twice - a second
+// shot BURST_GAP after the first. A hit between the two cancels the
+// second, as a hit cancels the wind. The early soldiers, met while the
+// player is still learning the tell, keep the single shot.
+//
+// A HIGH-LOW PAIR (round 4, ex-r3's review S1): round 3 fired the second
+// 0.2 s behind the first on the same bearing, so a full jump started
+// early - the dodge every soldier before col 242 teaches - cleared the
+// first and came down into the second: a jump dodged a single shot from
+// 30 to 110 px out (the first shot's distance from his centre when the
+// jump starts, 5 px steps, at 150 px), and a burst only from 30 to 70.
+// Now the second follows 0.1 s behind (24 px, two dots you see as a
+// pair) and dips BURST_DIP below the first's bearing (30 px over 150),
+// low enough to pass under the feet of a jump that is coming down. The
+// jump that dodges one shot dodges the pair: 30 to 110 px at 150 px off,
+// at cols 242 and 248, exactly as for one shot (test-challenge [burst]).
+// 0.07 s and a 24 px dip did the same, but put 58% of the person bot's
+// collapses on touch in one 20-col window (round 3's band: 50% at most);
+// 0.1 s keeps every round 3 band (EXCITEMENT-REPORT.md, round 4). Standing
+// still costs one hit either way: the grace after it swallows the second.
+const BURST_FROM = 200 * TILE, BURST_GAP = 0.1, BURST_DIP = 0.2;
 
 // How long the wind-up mouse coils before it launches: 18 ticks.
 //
@@ -628,6 +650,7 @@ function parseLevel() {
   // The toys that start within GUARD_TILES of the toy box guard it.
   if (goal) for (const e of enemies) e.guard = e.x >= goal.x - GUARD_TILES * TILE;
   const guardXs = enemies.filter(e => e.guard).map(e => e.x);
+  for (const e of enemies) if (e.kind === 't') e.burst = e.x >= BURST_FROM;
   arenaX = guardXs.length ? Math.min(...guardXs) - 2 * TILE : Infinity;
   return { start, goal, checks };
 }
@@ -926,9 +949,12 @@ function update(dt) {
   if (grace > 0) grace -= dt;
   let firing = false;
   // The music's lift (audio.js, the layers): a live toy within AIM_RANGE
-  // of him this frame. Read by the music on its next bar line; it draws no
-  // random numbers and changes nothing in play.
-  if (Music.playing) for (const e of enemies) if (e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE) { Music.near(); break; }
+  // of him this frame (L1), or him inside the toy box's arena (L2). Read by
+  // the music on its next bar line; it draws no random numbers and changes
+  // nothing in play (and is asked whether the music plays or not: it is a
+  // flag, and test-audio.js reads it).
+  if (cx(player) >= arenaX) Music.near(2);
+  else for (const e of enemies) if (e.alive && !sealed(e) && Math.hypot(cx(e) - cx(player), cy(e) - cy(player)) <= AIM_RANGE) { Music.near(1); break; }
 
   // ---- player ----
   if (player.down > 0) {
@@ -1305,7 +1331,7 @@ function update(dt) {
       // Culled, not paused. A jack frozen mid-pop would still be standing up
       // when you came back, spending the surprise it exists for.
       if (e.kind === 's' && e.state !== 'hide') { e.state = 'hide'; e.t = 0; }
-      e.hurt = 0; e.kx = 0; e.knock = 0; e.wind = 0; e.fired = 0;
+      e.hurt = 0; e.kx = 0; e.knock = 0; e.wind = 0; e.fired = 0; e.volley = 0;
       e.gather = 0; e.dash = 0; e.spent = 0;
       // Back to whatever that character calls standing about. This used to
       // say 'idle' for everyone, which threw the moment a second character
@@ -1427,7 +1453,16 @@ function update(dt) {
       // wind-up is 21 ticks of warning, and it is the key on his back doing
       // it, so the warning is the toy being a toy rather than a marker
       // bolted to one.
-      if (e.wind > 0) {
+      if (e.volley > 0) {
+        // The burst's second shot (BURST_GAP after the first), dipped
+        // below the bearing of the first; planted until it goes.
+        e.walking = false;
+        e.volley = down(e.volley, dt);
+        if (e.volley <= 0) {
+          if (onScreen(e) && e.volleyAim) { fireAt(e, e.volleyAim.dx, e.volleyAim.dy, RUSTY_SHOT); e.fired = 0.25; }
+          e.volleyAim = null;
+        }
+      } else if (e.wind > 0) {
         e.walking = false;
         // Planted, but still turning. He keeps his feet and loses the chase
         // speed - a toy that walks at you while it winds is a toy whose tell
@@ -1461,7 +1496,10 @@ function update(dt) {
           // 281-301px, on shots nobody could see leave. If the wind runs
           // out with him outside the picture, the spring pays out with no
           // shot: he wound, and you had gone.
-          if (onScreen(e)) fireAt(e, aim.dx, aim.dy, RUSTY_SHOT);
+          if (onScreen(e)) {
+            fireAt(e, aim.dx, aim.dy, RUSTY_SHOT);
+            if (e.burst) { e.volley = BURST_GAP; e.volleyAim = { dx: aim.dx, dy: aim.dy + Math.hypot(aim.dx, aim.dy) * BURST_DIP }; }
+          }
           e.aim = null;
           e.cool = 1.5 + Math.random() * 0.7;
           e.fired = 0.25;
@@ -1560,6 +1598,8 @@ function update(dt) {
         // disagree is worse than no tell" - and round 1 shipped it anyway,
         // because the check that was supposed to catch it read e.anim.name
         // and never read e.wind.
+        // ...and so does the burst's second shot (round 3).
+        if (e.volley > 0) { e.volley = 0; e.volleyAim = null; }
         if (e.wind > 0) {
           e.wind = 0;
           // And he has to pay for it in TIME, not just in the shot.
@@ -4006,11 +4046,8 @@ function addSwitch(id, label, code, o = {}) {
   return sw;
 }
 function toggleSwitch(sw) { settings[sw.id] = !settings[sw.id]; store.set('ts-sw-' + sw.id, settings[sw.id] ? '1' : '0'); paintSwitch(sw); if (sw.change) sw.change(settings[sw.id]); }
-// THE MUSIC, A OR B (excitement round 1): two 8-bar sketches of the fast
-// track for Fahad to choose between (audio.js, the music). On is A. Switched
-// while paused, so the next bar he hears after going on is the other one.
-addSwitch('music', 'Music', 'KeyM', { words: ['A', 'B'], change: v => { Music.sketch = v ? 'A' : 'B'; } });
-Music.sketch = settings.music ? 'A' : 'B';
+// The music switch (A or B, excitement round 1) came out in round 3: Fahad
+// picked B, and audio.js now holds its full track alone.
 // For a test to take back a switch it added: the button and the entry go;
 // what the device kept is the caller's to clear.
 function dropSwitch(id) {

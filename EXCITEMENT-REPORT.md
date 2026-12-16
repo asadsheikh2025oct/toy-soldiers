@@ -90,6 +90,7 @@ layers.
 | 0 | 358 / 358, twice in one page (357 at l1-r10, plus the switch check); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24.0 MB in 14 canvases | 499 KB | — (no review) | as `FOR-FAHAD.md` at l1-r10 |
 | 1 | 371 / 371, twice in one page (`test-audio.js` 44 → 57); `node build-level.js --check` passes | 0.30 / 0.90 ms | 24 MB in 14 canvases | +12 KB (`audio.js`, `game.js`) | all fixed or deferred (round 2) | pick music A or B |
 | 2 | 374 / 375, twice in one page; the one failure is `[rank]`, the person bot's D that Fahad accepted with the desk mouse; `node build-level.js --check` passes | 0.2–0.3 / 0.5–0.7 ms | 24 MB in 14 canvases | +3 KB (`game.js`, `fx.js`) | all fixed, partly true or deferred (round 3) | music: B picked; the rank re-scale comes after all new toys |
+| 3 | 371 / 372, twice in one page; the one failure is `[rank]`, the accepted D; `node build-level.js --check` passes | 0.3 / 0.8–0.9 ms | 3.7 MB in 10 canvases at load (ex-r2 the same, measured the same way) | +6.5 KB (`audio.js`, `game.js`) | 1 blocker (fixed at Fahad's word: the turnaround rewritten), 2 should-fixes fixed, 6 nits fixed, partly fixed or recorded (round 4) | the guards in turn (a question); the new turnaround and the lower mix (his ear) |
 
 ## Rounds
 
@@ -573,7 +574,228 @@ sprayer's toys 7 / 5–6 of 16 (≥ 7: met on desktop); the person rank 40.5 C
 / 37.0 D (accepted). The desk mouse is exempt: Fahad kept it. Round 3's
 bands are written against these figures.
 
+### Round 3: the music in full, and the combat pass, step 2 (2026-12-15)
+
+- **Committed first:** round 2 with its review's fixes, as `ex-r2`
+  (2b89ba0, tagged). Round 3's work in the same files was kept out of it
+  by staging round 2's versions as blobs. Before the commit, that tree's
+  changed suites ran in a fresh page (test-teach 23/23, test-challenge
+  27/28, the one failure the accepted `[rank]`), and the scorecard ran on
+  a copy of it; the whole twelve ran on the round 3 tree below.
+
+#### The music: sketch B's full track
+
+**Written out** in `audio.js` (one token a sixteenth, a bar a line, as
+before), in D dorian with the B section in F:
+
+| Bars | Section | Chords | Lead |
+|---|---|---|---|
+| 1–2 | Intro, once | Dm, A | none: a tin ratchet in quarters, eighths, then sixteenths, into the kick |
+| 3–10 | A | Dm G Dm C, Dm G F C | the sketch Fahad heard, unchanged |
+| 11–18 | A′ | Dm G Dm C, B♭ F G C | A A D C A F G · B D G D B E D · F F D A C D F · E C G E G F E · D D B♭ F B♭ C D F · C C A F A C F E · D D B G D G F D · E G E C D E |
+| 19–26 | B (F major) | F C Dm B♭, F C B♭ C | C A F G A F · E G E C D · F A F D E F · D B♭ C D F · C A G F C A · G C E G E C · B♭ D G F D C · E G C E G |
+| 27–32 | Turnaround | Dm C B♭ C, B♭ A | A A D A F A E A · G G C G E G D G · F F B♭ F D F C F · G G C G E G G · D D F D B♭ F D B♭ · C♯ C♯ E C♯ A G E |
+
+- **The loop:** the intro plays once; bars 3–32 loop, **47.4 s** (§8.6:
+  ≥ 45 s; ex-r1's review N1: the sketch looped in 12.6 s). Once through,
+  the song is 50.5 s.
+- **L2 at the toy box:** from the arena's wall the game asks for L2, which
+  adds the bass doubled an octave up and a crash (a struck tin lid) on
+  each 4-bar downbeat of the loop.
+- **Known tune?** As first written, B section bars 19 (A C F E C D) and 25
+  (D F B♭ A F) had **the old lullaby's own shape**, up a third, up a
+  fourth, down a step, down a third (its E G C B G A): `[melody]`'s
+  five-note check against the old tune failed on them, and they were
+  rewritten. I don't recognise any of the new bars as a known tune, and I
+  have no doubt that I can name; the turnaround is a staccato figure round
+  a repeated pedal note, a device, not a tune I know. The reviewer writes
+  them out cold, and Fahad hums them.
+- **Sketch A and the music switch came out.** Fahad picked B, and a switch
+  that could only bring back the sketch he passed over had nothing left
+  to choose; it also doubled the originality burden. A is in git at
+  `ex-r2`.
+- **The L1 share (§8.6: 40–70%; ex-r2 review N4):** with the full track and
+  the 16 toys it was 74–77% on a careful run, and no rule for "a toy in
+  reach" alone brought both cameras under 70% (measured: within
+  `AIM_RANGE` 74/77%, `FIRE_RANGE` 70/73%, 200 px 63/73%, the toy's own
+  sight 74/73%, in front only 74/77%). The share is mostly the hold after
+  each toy. **Decision logged: the lift now drops one bar after the last
+  toy, not two** (the brief's AIM_RANGE trigger unchanged; the "never two
+  changes inside two bars" rule unchanged): **67–68% / 65%**.
+- **The shot's margin (ex-r1's review N3):** over 32 bars the parts meet
+  more often, and the music's loudest moment came **0.8 dB over** the shot
+  (−23.5 dB in L2 against −24.3). `[music]` now asks **3 dB or more under
+  the shot in every layer**, written before the mix was changed. Taking
+  the lead, drums, tin and bass down 4–4.5 dB from the sketch's levels
+  (the music box and hats as they were) meets it: see the suites.
+  **For Fahad:** whether the tin whistle still leads over the music box.
+
+`test-audio.js`'s music checks now read the one track over all 32 bars:
+the shape (32 bars, the 47.4 s loop, bar 33 is bar 3), the parts heard and
+the 3 dB margin in L0, L1 and L2, the footstep over the median moment, the
+RMS against the old track, the tempo, the kick on beat one of all 32
+bars, the drums' onsets, the lead's rate, the two melody checks, the
+layers (L2, and down after one bar), and a new `[game]` check that the
+game asks for L1 with a toy in reach and L2 in the arena. The tempo
+check's precondition changed from "exactly as many hats heard as booked"
+to "99% heard within 10 ms of their booking, 1% at most unbooked": over
+the 32 bars the onset rule missed one closed hat on a quiet stretch of the
+shared noise and found one in an open hat's decay, so the exact count had
+been luck.
+
+#### The combat pass, step 2
+
+**Bands written before building:** in the plan, round 3, against round 2
+final.
+
+**Built, measured, and what stayed:**
+
+| Change | Measured alone (desktop / touch) | |
+|---|---|---|
+| **Bursts:** the soldiers from col 200 on (242, 248, 290) fire a second shot 0.2 s after the first, on the same bearing; a hit between cancels it | every band met: collapses at most 45% / 50% in one 20-col window (band ≤ 50%; R2 55% / 47%); shots at the careful bot 4 / 3; the sprayer collapses 5/6, 6/6 | **kept** |
+| **The guards in turn:** the soldier at 290 asleep until the bookcase jack at 283 was stopped 1.2 s (or he came within 100 px), the mouse at 295 after him | **the sprayer collapsed on 0 of 6 seeds on desktop** (band ≥ 4/6) | **reverted**; a question in `FOR-FAHAD.md` |
+| **The squad's wave:** 248 after 242 | 66% / 57% of the person bot's collapses in one window (band ≤ 50%) | **reverted** |
+| **The runway's wave:** the mouse at 233 after the shelf jack at 228 | shots at the careful bot 2 on desktop (band ≥ 3); person fire held 2% on a seed (band ≥ 3%); with the bursts as well, the same two | **reverted** |
+| all four waves and the bursts together | the sprayer 0/6 on desktop; 72% in one window; 4 of 16 toys to the sprayer on touch | — |
+
+So the waves (A1), and with them the guards in turn, are out, and their
+code with them: a sleeping toy with no wave to sleep in was dead code.
+Round 3 is the bursts, plus the music. **The wave that misses only the
+sprayer band is the one Fahad approved by name**, so it goes to him rather
+than to a later round's bands.
+
+**New checks, and their breaks** (each in a copy; each failed its own
+check and nothing else in its suite; the copies were deleted):
+
+| Check | Break | Failed |
+|---|---|---|
+| `[hints]`, the gap (test-teach; S1) | the old done test back | `[hints]` alone (22 of 23) |
+| rusty `[readable]`, spot by spot (test-challenge; S4) | the shelf soldier back at col 106 | `[readable]`: "col 106 0.057-0.250: winding 0+, march or stand 0 FAILS" (and the accepted `[rank]`) |
+| `[burst]` (test-challenge) | no burst (`BURST_FROM` Infinity) | `[burst]`: the late soldier 1 shot, no soldier bursting (and `[rank]`). First run: the check crashed the suite, finding no soldier by `BURST_FROM`; it now picks the later soldiers by the map (col 200) |
+| `[burst]` | a hit that doesn't cancel the second shot | `[burst]`: 2 shots after the hit (and `[rank]`) |
+| `[music]` the shape (test-audio) | the loop running back into the intro | `[music]` shape: "bar 33 is bar 3 false" |
+| `[layers]` | down after two bars, as before | `[layers]` |
+| `[game]` the layers asked | the game never asks for L2 | `[game]`: "in the arena: 0" |
+| `[music]` the 3 dB margin | the sketch's levels back | `[music]` margin: 0.2 dB under the shot |
+| `[tempo]` | the hats sounded 20 ms after their booking | `[tempo]`: 0 of 492 hats heard within 10 ms of their booking |
+| `[kick]` on all 32 bars | no kick in bar 1 | `[kick]`: bar 1's beat one at −180 dB |
+
+The audio breaks ran three to a copy, each in a check of its own. The
+second copy, run after the onset fix below, failed exactly its three
+checks (51 of 54). The first ran before it, and failed its three plus
+`[tempo]`, which was then failing on the real tree too.
+
+**Found by the suites, and fixed:**
+- **test-game `[pickup]`** ("the spread gun fires three shots": 1) failed
+  on round 2's tree as committed: the shelf soldier's new start (col 110)
+  is beside the run-down toy (col 109), and the check, which puts the hero
+  on the toy at once, lost the gun to his touch. His patrol crosses that
+  spot in play either way; the check now puts the toys away first. **The
+  `ex-r2` tree carries this one failure** (it was found after the commit);
+  round 3 fixes it.
+- **test-audio's onset helper** read each 88-sample window as 2.000 ms,
+  not 1.9955: every onset time ran 0.23% late, 3.5 ms a bar. Over the
+  12.6 s sketches it hid inside the checks' slack; over the 50.5 s song the
+  hats drifted half a sixteenth off their bookings, and `[tempo]` failed.
+  Fixed in the helper (it also serves `[drums]` and `[lead]`). The real
+  lag is 3–7 ms; `[tempo]` matches each booked hat within 10 ms.
+- **`[burst]`'s first setup** put the hero behind the squad's wall (cols
+  237–238), so the soldier never saw him; it now stands on the side with a
+  clear line.
+
+**The scorecard, final tree** (bursts; the music dropping after one bar),
+against round 3's bands:
+
+| Measure | Band | Desktop | Touch | |
+|---|---|---|---|---|
+| **Where the person bot collapses** | ≥ 2 sections, no 20-col window over 50% | 2 sections; 45% | 2; 50% | **met** (R2 final 55% / 47%) |
+| **Music L1 share** | 40–70% | 67–68% | 65% | **met** (R2 74–75% / 77%) |
+| Longest kill gap, spanning the climb | ≤ 11.3 / ≤ 11.2 s | 11.3 | 11.2 | met (no worse; the ≤ 11 miss carries) |
+| ...not spanning it | ≤ 8 s | 3.2 | 3.3 | met |
+| Kills in the first 30 s | ≥ 6 | 7 | 8 | met |
+| Toy on camera | ≥ 55% | 55% | 64% | met |
+| Fire held | ≥ 11% | 11–12% | 12% | met |
+| Fire held, person | ≥ 3% | 3–4% | 3–5% | met (the ≥ 4% miss carries) |
+| Shots at the careful bot | ≥ 3 | 4 | 3 | met |
+| Toys stopped by the sprayer | ≥ 5 of 16 | 6–7 | 5–7 | met |
+| Decisions per 10 s; fewest | ≥ 5; ≥ 2 | 5.7; 2 | 5.7; 2 | met |
+| Sections the person bot is hurt in | ≥ 3 | 3–5 | 3–5 | met |
+| Careful time | 43–50 / 41–50 s | 44.1–44.2 | 42.3 | met |
+| Walker / sprayer collapses / careful / person | 0, ≥ 4, 6, 6 | 0, 5, 6, 6 | 0, 6, 6, 6 | met |
+| Person median rank | tracked | 32.9 D | 40.7 C | the accepted D, now on desktop |
+| Collapse to control | ≤ 2 s | 0.42–1.10 | 0.42–1.10 | met |
+
+Tracked, not banded: near-misses per shot that reached him, person,
+4/11 to 7/11 on desktop (round 4's dodge moves them); wind never below 50
+for the careful bot (round 5); power held 0–15% / 14–20% (round 6); no
+chain yet (round 7). The person bot's collapses: desktop 244 ×6, 249, 250,
+267 ×2, 279 ×2, 280 ×2, 282, 284, 286, 302 ×3; touch 245 ×6, 267 ×3, 277,
+278, 282 ×2, 283 ×2, 302 ×3.
+
+**The suites, twice in one page:** **371 of 372, both times** (375 at round 2: test-audio 58 → 54, its per-sketch checks now one track's, the A/B switch check gone and the shape and game-layer checks new; test-challenge 28 → 29 with `[burst]`). The one failure is test-challenge `[rank]`, the accepted D (person median 32.1 on its own runs). test-teach 23, desk 23, room 15, mouse 19, challenge 28/29, game 75, feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 54. `[music]`: 3.1 dB under the shot at the closest (L2 −27.4, L1 −27.6, L0 −29.2 against −24.3); `[tempo]`: 492 of 492 hats where booked, 152.00 bpm. `node build-level.js --check`
+passes. Draw cost: median 0.3 ms, p95 0.8–0.9 ms over two runs (band ≤ 1 ms; round 2 logged 0.5–0.7). Memory at load: 10 canvases, 3.7 MB, the same as `ex-r2` measured the same way in the same page (round 2's "24 MB in 14 canvases" was taken at another moment). Page weight +6.5 KB (`audio.js` +5.4, `game.js` +1.1). Contact sheet: `scorecard/ex-r3-contact.png`.
+
+### Round 3's review: the outcomes (2026-12-16, at the start of round 4)
+
+`REVIEW-EX-R3.md`: one blocker, two should-fixes, six nits.
+
+**Fahad's decision on B1 (2026-12-16):** he listened to the turnaround,
+bars 27–32, and said: "yes there's a mild resemblence, rewrite the part
+that resembles the bloody tears tune". It is rewritten (below).
+
+| Finding | Outcome |
+|---|---|
+| **B1:** the turnaround's pedal-note figure (bar 27: A A D A F A E A) reminded the reviewer of Castlevania's "Bloody Tears" | **Fixed, at Fahad's word.** Bars 27–32 are new; the figure (one pitch on every other note, a line above) is gone from every bar. New `[melody]` check (test-audio): no lead bar strikes one pitch on every other note three times running. **Broken on purpose:** round 3's bar 27 back fails it ("bar 27: A5 D6 A5 F6 A5"). The two older melody checks still pass. |
+| **S1:** the burst gives no warning, and an early full jump clears its first shot and lands in its second (dodged from 30–110 px for one shot, 30–70 for the burst) | **Fixed, by tuning.** The second shot now follows 0.1 s behind (24 px; round 3: 0.2 s, 48 px) and dips below the first's bearing (`BURST_DIP` 0.2, 30 px over 150): a high-low pair. **The dodge window, measured** (a full jump, held 40 frames, started when the first shot is D px from his centre, D in 5 px steps, the hero 150 px off): one shot 30–110 px (85 px of D's) at cols 242 and 248; the burst **before 30–70 (35 px), now 30–110, the same D's.** A new `[burst]` check asserts exactly that. **Broken on purpose:** round 3's burst back (0.2 s, no dip) fails it (35 px against 85). Tried first: 0.07 s with a 24 px dip, the same window, but it put 58% of the person bot's touch collapses in one 20-col window (round 3's band: 50% at most), so 0.1 s. |
+| **S2:** a sprayer run scored a B (seed 4, 75.0), hidden inside the accepted person-rank failure | **Explained, fixed by S1, and the check split.** *Why:* round 3's second shot, 0.2 s behind the first, outlived the 0.9 s grace after the first hit: a bullet at 240 px/s gains only 50 px/s on a sprayer running at 190, so on seed 4 it caught him at col 269, 25 wind he would have lost anyway, but a beat earlier; its knock-back and grace put him out of step with the guard at col 290, whose shot then missed, and he cleared with no collapse (traced: with the burst off he is hit at 281 and 286 and collapses at 302). The 0.1 s pair lands inside the grace, so it can't chase: **the sprayer is 64.4 C on all six seeds again.** `[rank]` is now two checks: the person's median (Fahad's accepted miss) and "every careful run an A, the sprayer never above a C". **Broken on purpose:** round 3's burst back fails the second on its own ("sprayer ... 75.0B"). |
+| N1: the collapse band met barely, and not toward the target | **True; recorded.** With S1's fix: 45% / 50%, still two sections. Round 4's crossfire and dodge are where the spread can come from. |
+| N2: thin music margins (shot over L2 3.1 dB; lead 4.08 notes a second) | **Partly fixed.** The new turnaround has 54 lead notes to round 3's 46: the lead is now **4.24 a second**. The shot's margin is **3.1 dB** still (L2's peak, −27.4 dB): the loudest moment is not in the turnaround. Deferred: any added voice must re-measure it. |
+| N3: the kill isn't checked against the music | **Fixed.** `[music]` now asks 3 dB or more under the kill too, in every layer: the kill is −20.1 dB through the high-pass, **7.3 dB** over the music's loudest. **Broken on purpose:** the kill at a quarter of its level fails it (below). |
+| N4: the person rank fell to 32.9 D on desktop with the bursts | **True; recorded for the re-scale.** With S1's fix: 40.6 C desktop, 37.6 D touch (the accepted miss). |
+| N5: the melody check's blind spots | **True, acknowledged.** The new pedal check closes the one figure Fahad heard; any other tune is still ears. |
+| N6: `draw()` timing noisy in a hidden pane | **True.** Measured warm, as before (round 4's scorecard). |
+| For Fahad / parking lot: the cabinet climb by the cord; the floor mouse; the push-pin after the rulers; the soldier firing from the screen's edge; blink frames; the touch pads over the floor | **Parking lot** (below). Out of round 4's scope; the soldier at the screen's edge is round 4's art-and-readability lens's to look at. |
+
+**The suites, `ex-r3` as committed** (this tree): every suite twice in one page, **370 of 371 both times**; the one failure is the first `[rank]`, the person median (35.6 D), Fahad's accepted miss. test-challenge 30/31 (`[burst]`'s dodge and the split `[rank]` new), test-audio 55/55 (the pedal check new). `node build-level.js --check` passes. The scorecard on this tree is the "R3 final" column of round 4's bands in the plan.
+
+**The new turnaround** (D dorian / F major, Dm C B♭ C | B♭ A, 152 bpm, the
+same kits: four on the floor, the galloping bass). The lead climbs while
+the bass falls: two bars of arpeggios from low in the range, a figure (a
+third down, a leap up, a step run to the top and back) twice, a step
+higher the second time, then a climb to B♭6 that falls a half step into
+the A chord:
+
+| Bar | Chord | Lead |
+|---|---|---|
+| 27 | Dm | D5 F5 A5 C6 D6 E6 C6 A5 D6 |
+| 28 | C | C5 E5 G5 C6 D6 E6 D6 G5 C6 |
+| 29 | B♭ | D6 B♭5 F6 D6 E6 F6 G6 F6 E6 |
+| 30 | C | E6 C6 G6 E6 F6 G6 A6 G6 F6 |
+| 31 | B♭ | F6 D6 B♭6 A6 G6 F6 G6 A6 B♭6 |
+| 32 | A | A6 E6 C♯6 D6 E6 G6 F6 E6 C♯6 |
+
+- **Known tune?** I don't recognise any of it. Two drafts were thrown out
+  on the way: a first bar 27 that opened A D F E D, the opening intervals
+  of the Godfather's love theme, and a bar 30 of C D E G E A G E, close to
+  "Oh! Susanna"'s opening; and a bar 31 the six-note check caught
+  (A F G A B♭ A: Greensleeves' B G A B C B). No doubt remains that I can
+  name. Fahad hums it.
+- **It starts 41.1 s into the track** (bar 27 of the first time through),
+  and every 47.4 s after.
+- **Re-measured** (test-audio, 55 checks): the loop **47.37 s** (unchanged);
+  the shot 3.1 dB over the music's loudest; the lead 4.24 notes a second;
+  the old-tune and the three-tune checks pass. **The L1 share** 67–68% /
+  65% (round 4's scorecard, unchanged: the share is set by the toys).
+
 ## Parking lot
+
+- **From ex-r3's review (cold pass, stepped frames):** the cabinet's way up
+  is the hanging cord, found by chance, and the climb hint fires at the
+  desk leg, not the cabinet; the floor mouse got the reviewer 3 times in 5,
+  and standing shots pass over it; the push-pin after the rulers costs
+  about 40% of the bar in one step; the soldier across the second gap
+  fires from the screen's edge; blink frames leave the hero invisible on
+  some frames; on touch the pads cover the bottom strip of the floor.
 
 Carried from `LEVEL1-REPORT.md`'s parking lot, which stays the record for
 level 1's findings. New items go here.

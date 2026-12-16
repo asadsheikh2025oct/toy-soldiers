@@ -346,3 +346,86 @@ the mouse"):
   originality check. Sketch A stays in the code for now; whether it and
   the music switch come out is round 3's call, once the full track exists.
 
+### Round 3: the combat pass, step 2 — bands written before building (2026-12-15)
+
+**First, round 2's review** (`REVIEW-EX-R2.md`; outcomes in the report):
+the hint fixed, the readability check judged spot by spot, and the shelf
+soldier started at col 110 of his same patrol, where the wall behind him
+is plain. One attempt was made at the new toys' purpose (the duct soldier
+on the near lip at col 44, or the far end at col 66; the shelf soldier at
+cols 104, 108, 110); none made a toy fire at the careful bot, and col 44
+trapped the person bot in the duct. Each new toy still moves a band of its
+own (without the duct soldier the toy-on-camera share falls 56% → 53%;
+without the shelf soldier the gap is 12.3 s), so none is reverted. The
+misses carry, and round 3's bands are written against **round 2 final**
+(the tree with the review's fixes), not R0.
+
+**What the round changes:**
+- **Bursts:** the later soldiers (from the jacks on, col 200: cols 242,
+  248 and 290) fire a second shot 0.2 s after the first, along the same
+  bearing; a hit between the two cancels the second, as a hit cancels the
+  wind-up.
+- **Waves, and the guards in turn (A1, §8.4 #4):** a toy can sleep until
+  the toy before it in its wave has been stopped for a beat (1.2 s), or
+  until he comes right up to it. Asleep, it stands at rest, sees nothing,
+  is no target for the gun, does not hurt to touch, and bullets glance off
+  it as off a shut jack; the music does not count it as in reach. It wakes
+  on screen, with its own tell. The waves: the squad (248 after 242); the
+  runway (the mouse at 233 after the shelf jack at 228); the guards (the
+  soldier at 290 after the bookcase jack at 283, the mouse at 295 after
+  him). No toy is added, moved or made a new type.
+
+**Why these bands:** the bursts make the late soldiers cost more for a
+player slower than the careful bot, and the waves turn the two places
+where every person-bot collapse happens (the squad at col 244, the toy
+box) from walls into fights you get further into, so **where the person
+bot collapses** is the band this round moves by design. The waves' quiet
+beats and the sleeping toys also bring **the music's L1 share** (§8.6:
+40–70%, measured now on the full track) down from 74–77%. Nothing in round
+3 lets a toy outrange the careful bot (AIM_RANGE 260 against a soldier's
+sight of 230, and a hit cancels his wind-up), so **shots at the careful
+bot are not moved** here; the bursts only add shots at slower players.
+The other measures must not get worse. A result outside its band is
+reverted, not re-banded.
+
+| Measure (careful unless named) | R2 final, desktop / touch | Round 3 band (both cameras) | Final target |
+|---|---|---|---|
+| **Where the person bot collapses** | 2 sections; 55% / 47% in one 20-col window | **≥ 2 sections, no 20-col window over 50%** | ≥ 3 sections, ≤ 40% |
+| **Music L1 share** | 74–75% / 77% | **40–70%** | 40–70% |
+| Longest kill gap, spanning the climb | 11.3 / 11.2 s | ≤ 11.3 / ≤ 11.2 s (no worse; carried miss of ≤ 11) | ≤ 10 s |
+| ...not spanning it | 3.2 / 3.3 s | ≤ 8 s (a wave's beat must not open a hole) | ≤ 8 s |
+| Kills in the first 30 s | 7 / 8 | ≥ 6 | ≥ 6 |
+| Toy on camera | 55% / 64% | ≥ 55% | ≥ 65% |
+| Fire held | 11–12% / 12% | ≥ 11% | ≥ 18% |
+| Fire held, person | 3–4% / 3–5% | ≥ 3% (no worse; carried miss of ≥ 4%) | ≥ 12% |
+| Shots the toys fire at the careful bot | 3 / 3 | ≥ 3 (not moved by design) | 12–25 |
+| Toys stopped by the sprayer | 7 / 5–6 of 16 | ≥ 5 of 16 (no worse; carried miss of ≥ 7) | ≥ half |
+| Decisions per 10 s; fewest in any 10 s | 5.4 / 5.7; 2 / 2 | ≥ 5; ≥ 2 | ≥ 4 |
+| Sections the person bot is hurt in | 3–5 / 3–5 | ≥ 3 | ≥ 5 |
+| Careful bot's time | 44.1–44.2 / 42.3 s | 43–50 / 41–50 s | 45–52 s |
+| Walker / sprayer / careful / person | 0/6, 6/6 collapse, 6/6, 6/6 | 0/6, ≥ 4/6 collapse, 6/6, 6/6 | the same |
+| Person median rank | 40.5 C / 37.0 D | tracked: the D is Fahad's accepted miss until the one re-scale | C |
+| Collapse to control, person | 0.42–1.10 s | ≤ 2 s | ≤ 2 s |
+| `draw()` p95 | 0.5–0.7 ms | ≤ 1 ms | ≤ 1 ms |
+| Readability at every toy spot | ≥ 70%; every soldier spot passes `[readable]` on its own | the same | the same |
+
+Each wave and the bursts are measured on their own (a copy with that one
+change taken back), so a change that misses a band can be reverted alone.
+
+**Round 3, as built (2026-12-15):**
+- **The music:** sketch B's full 32-bar track (the intro once, then a
+  47.4 s loop of bars 3–32; A′, the F-major B section, the turnaround, L2
+  at the toy box). Sketch A and the music switch came out (Fahad picked
+  B). **Decision logged:** the lift drops one bar after the last toy, not
+  two, which brings the L1 share to 65–68% (§8.6: 40–70%); the "never two
+  changes inside two bars" rule is unchanged. The music now sits 3 dB or
+  more under the shot in every layer (ex-r1's review N3).
+- **Kept: the bursts.** Every band met on both cameras.
+- **Reverted, by the band rule:** the guards in turn (the sprayer never
+  collapsed on desktop: 0/6 against ≥ 4/6), the squad's wave (66% of
+  collapses in one window against ≤ 50%), the runway's wave (shots at the
+  careful bot 2 against ≥ 3, person fire held 2% against ≥ 3%). With them
+  the waves (A1) are out of round 3. The guards in turn were Fahad's own
+  yes, so that one is a question in `FOR-FAHAD.md`, not re-banded.
+- Figures and breaks in `EXCITEMENT-REPORT.md`, round 3.
+

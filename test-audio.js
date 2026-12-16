@@ -268,135 +268,156 @@ async function runAudioTests() {
       Sfx.init();
       const realR = Math.random; let draws = 0;
       Math.random = function () { draws++; return realR(); };
-      try { for (const k of VOICES) Sfx[k](...(args[k] || [])); Music.bookAhead(8); } finally { Math.random = realR; }
+      try { for (const k of VOICES) Sfx[k](...(args[k] || [])); Music.bookAhead(Music.BAR, null, { from: Music.INTRO, layer: 2 }); } finally { Math.random = realR; }
       rec('random', 'with a live audio context, no voice and no bar of music draws on the game\'s random numbers',
-          Audio2.ready() && draws === 0, `context ${Audio2.ready()}; ${VOICES.length} voices and a bar of music drew ${draws} times`);
+          Audio2.ready() && draws === 0, `context ${Audio2.ready()}; ${VOICES.length} voices and a bar of music in L2 drew ${draws} times`);
     }
-    // THE MUSIC (excitement round 1): two 8-bar sketches, A and B, each
+    // THE MUSIC (excitement rounds 1 and 3): sketch B's full track, 32 bars,
     // rendered through the same bus and measured against REVIEW-L1-EXCITEMENT
-    // §8.6's bars. Every check below runs on both sketches; the layer is L1
-    // (the lead, the sixteenth hats and the tin on), the louder of the two,
-    // unless it says L0.
-    const SKETCHES = Object.keys(Music.SKETCHES);
-    const BAR8 = Music.LEN * Music.STEP, BARSEC = Music.BAR * Music.STEP;
-    const PERC = ['kick', 'snare', 'hat', 'tin'], PARTS = ['lead', 'bass', 'arp', 'kick', 'snare', 'hat', 'tin'];
-    const play = (sk, only = null, layer = 1) => render(() => Music.bookAhead(Music.LEN, only, { sketch: sk, layer }), BAR8 + 1.2);
+    // §8.6's bars. The whole song is rendered once through - the intro and
+    // the 30-bar loop - in L1 (the lead, the sixteenth hats and the tin on)
+    // unless it says L0 or L2.
+    const SONG = Music.LEN * Music.STEP, LOOPSEC = Music.LOOP * Music.STEP;
+    const PERC = ['kick', 'snare', 'hat', 'tin'], PARTS = ['lead', 'bass', 'arp', 'kick', 'snare', 'hat', 'tin'], PARTS2 = ['bass8', 'crash'];
+    const play = (only = null, layer = 1) => render(() => Music.bookAhead(Music.LEN, only, { layer }), SONG + 1.2);
     // ONSETS, counted in the sound: RMS in 2 ms windows through the phone's
     // high-pass; an onset is a window above -60 dB and more than twice the
     // window 6 ms before it, at least 30 ms after the last. The bookings
-    // start 10 ms in.
+    // start 10 ms in. A window is 88 samples, 1.9955 ms: its time is read as
+    // that, not as 2 ms (round 3: counted at 2 ms, every onset ran 0.23%
+    // late, 3.5 ms a bar - hidden over the 12.6 s sketches, half a sixteenth
+    // by the end of the 50 s song).
     const onsetsOf = x => {
       const W2 = Math.round(SR * 0.002), env = [];
       for (let i = 0; i + W2 <= x.length; i += W2) env.push(rmsOf(x, i, i + W2));
       const at = []; let last = -1e9;
       for (let w = 3; w < env.length; w++)
-        if (env[w] > 1e-3 && env[w] > 2 * env[w - 3] && w - last >= 15) { at.push(w * 0.002); last = w; }
+        if (env[w] > 1e-3 && env[w] > 2 * env[w - 3] && w - last >= 15) { at.push(w * W2 / SR); last = w; }
       return at;
     };
-    const inBars = ts => ts.filter(t => t < BAR8 + 0.005);
+    const inSong = ts => ts.filter(t => t < SONG + 0.005);
     // What the data books, step by step, for comparison with what is heard.
-    const booked = (sk, parts, layer = 1) => { let n = 0; for (let i = 0; i < Music.LEN; i++) if (Music.notes(i, layer, sk).some(q => parts.includes(q.part))) n++; return n; };
-    const M8 = {};
-    for (const sk of SKETCHES) {
-      const mus = await play(sk), musHP = highpass(mus);
-      M8[sk] = { mus, musHP, peak: peakOf(musHP), rms: rmsOf(musHP), rms8: rmsOf(musHP, 0, Math.round(SR * BAR8)) };
-    }
+    const booked = (parts, layer = 1) => { let n = 0; for (let i = 0; i < Music.LEN; i++) if (Music.notes(i, layer).some(q => parts.includes(q.part))) n++; return n; };
+    const mus = await play(), musHP = highpass(mus);
+    const M8 = { mus, musHP, peak: peakOf(musHP), rms: rmsOf(musHP), rms8: rmsOf(musHP, 0, Math.round(SR * SONG)) };
     const floorFx = Math.min(...VOICES.map(k => HP[k]));
+    // THE SHAPE: 32 bars, the intro once and the other 30 looped, the loop
+    // 45 s or more (§8.6; ex-r1's review N1: the sketch looped in 12.6 s);
+    // the step after the last bar is bar 3's first, for ever; and no 2-bar
+    // block of the lead repeated more than 4 times in a row.
+    {
+      const same = (a, b) => JSON.stringify(Music.notes(a, 2)) === JSON.stringify(Music.notes(b, 2));
+      let loops = true; for (let k = 0; k < Music.LOOP * 2; k += 7) loops = loops && same(Music.LEN + k, Music.INTRO + (k % Music.LOOP));
+      const two = []; for (let b = 2; b + 1 < Music.BARS; b += 2) two.push(Music.lead.slice(b * Music.BAR, (b + 2) * Music.BAR).join(' '));
+      let run = 1, most = 1; for (let i = 1; i < two.length; i++) { run = two[i] === two[i - 1] ? run + 1 : 1; most = Math.max(most, run); }
+      rec('music', 'the track is 32 bars: the intro once, then a loop of bars 3-32 of 45 s or more, no 2-bar block repeated more than 4 times in a row',
+          Music.BARS === 32 && Music.INTRO === 2 * Music.BAR && LOOPSEC >= 45 && loops && most <= 4,
+          `${Music.BARS} bars, ${SONG.toFixed(2)} s once through; the loop ${Music.LOOP / Music.BAR} bars, ${LOOPSEC.toFixed(2)} s; bar 33 is bar 3 ${loops}; most 2-bar blocks in a row ${most}`);
+    }
     // It must be heard and sit under the effects through the phone's
-    // high-pass: its loudest moment under the shot, the sound heard most in
-    // play, and its average under the quietest voice's peak; each of its
-    // parts heard, not only their sum (REVIEW-L1-R5, S2); and no gap.
-    for (const sk of SKETCHES) {
-      const { mus, peak, rms } = M8[sk];
+    // high-pass: its loudest moment under the shot BY 3 dB OR MORE in every
+    // layer (ex-r1's review N3: the sketches' margin was 1.2-2.0 dB, and L2
+    // adds a crash and a doubled bass), its average under the quietest
+    // voice's peak; each of its parts heard, not only their sum
+    // (REVIEW-L1-R5, S2); and no gap.
+    {
       let silentStretch = 0, run = 0;
       const win = Math.round(SR * 0.05);
-      for (let i = 0; i + win < Math.round(SR * BAR8); i += win) { run = rmsOf(mus, i, i + win) < 1e-4 ? run + 1 : 0; silentStretch = Math.max(silentStretch, run); }
+      for (let i = 0; i + win < Math.round(SR * SONG); i += win) { run = rmsOf(mus, i, i + win) < 1e-4 ? run + 1 : 0; silentStretch = Math.max(silentStretch, run); }
       const parts = {};
-      for (const p of PARTS) parts[p] = peakOf(highpass(await play(sk, p)));
-      const l0 = peakOf(highpass(await play(sk, null, 0)));
-      rec('music', `sketch ${sk}: the music and each of its seven parts are heard, it sits under the effects through a phone speaker in both layers, and never drops out for half a second`,
-          peak > 0.01 && Object.values(parts).every(v => v > 0.01) && peak < HP.shoot && l0 < HP.shoot && rms < floorFx && silentStretch * 0.05 < 0.5,
-          `parts: ${Object.entries(parts).map(([p, v]) => p + ' ' + db(v)).join(', ')}; eight bars (${BAR8.toFixed(2)}s): peak ${db(peak)} (L0 ${db(l0)}), RMS ${db(rms)} through the high-pass; the shot peaks at ${db(HP.shoot)}, the quietest voice at ${db(floorFx)}; longest silence ${(silentStretch * 0.05).toFixed(2)}s`);
+      for (const p of PARTS) parts[p] = peakOf(highpass(await play(p)));
+      for (const p of PARTS2) parts[p] = peakOf(highpass(await play(p, 2)));
+      const l0 = peakOf(highpass(await play(null, 0))), l2 = peakOf(highpass(await play(null, 2)));
+      const margin = x => 20 * Math.log10(HP.shoot / x);
+      const worst = Math.min(margin(M8.peak), margin(l0), margin(l2));
+      // The kill on its own too (ex-r3's review N3: the brief asks for the
+      // shot AND the kill on top, and only the shot was checked).
+      const killBy = Math.min(...[M8.peak, l0, l2].map(x => 20 * Math.log10(HP.killToy / x)));
+      rec('music', 'the music and each of its nine parts are heard, it sits 3 dB or more under the shot and the kill through a phone speaker in all three layers, and never drops out for half a second',
+          M8.peak > 0.01 && Object.values(parts).every(v => v > 0.01) && worst >= 3 && killBy >= 3 && M8.rms < floorFx && silentStretch * 0.05 < 0.5,
+          `parts: ${Object.entries(parts).map(([p, v]) => p + ' ' + db(v)).join(', ')}; the song (${SONG.toFixed(2)}s): peak L0 ${db(l0)}, L1 ${db(M8.peak)}, L2 ${db(l2)}; the shot ${db(HP.shoot)}, so ${worst.toFixed(1)} dB under at the closest; the kill ${db(HP.killToy)}, ${killBy.toFixed(1)} dB; RMS ${db(M8.rms)} against the quietest voice's ${db(floorFx)}; longest silence ${(silentStretch * 0.05).toFixed(2)}s`);
     }
     // THE FOOTSTEP OVER THE MUSIC, short-term (REVIEW-L1-R5, S3): the
     // step's level over its 35 ms, worst of its 24 renders, against the
-    // music's level over every 35 ms window of the eight bars: the step must
-    // be above the music's median window, so on most steps it is heard.
+    // music's level over every 35 ms window of the song: the step must be
+    // above the music's median window, so on most steps it is heard.
     {
       const W35 = Math.round(SR * 0.035);
       let stepRms = Infinity;
       for (let sd = 1; sd <= 12; sd++) for (const w of [0, 1]) { const x = highpass(await render(() => Sfx.step(w), 0.5, { seed: sd })); let best = 0; for (let i = 0; i + W35 < x.length; i += 64) best = Math.max(best, rmsOf(x, i, i + W35)); stepRms = Math.min(stepRms, best); }
-      const meds = SKETCHES.map(sk => {
-        const wins = []; const x = M8[sk].musHP;
-        for (let i = 0; i + W35 < Math.round(SR * BAR8); i += W35) wins.push(rmsOf(x, i, i + W35));
-        wins.sort((a, b) => a - b);
-        return { sk, med: wins[Math.floor(wins.length / 2)], p90: wins[Math.floor(wins.length * 0.9)] };
-      });
-      rec('music', 'through a phone speaker the quietest footstep is louder than either sketch\'s median moment',
-          meds.every(m => stepRms > m.med), `the quietest of 24 footsteps over its 35 ms: ${db(stepRms)}; the music's 35 ms windows: ` +
-          meds.map(m => `${m.sk} median ${db(m.med)}, 90th percentile ${db(m.p90)}`).join('; '));
+      const wins = [];
+      for (let i = 0; i + W35 < Math.round(SR * SONG); i += W35) wins.push(rmsOf(musHP, i, i + W35));
+      wins.sort((a, b) => a - b);
+      const med = wins[Math.floor(wins.length / 2)], p90 = wins[Math.floor(wins.length * 0.9)];
+      rec('music', 'through a phone speaker the quietest footstep is louder than the music\'s median moment',
+          stepRms > med, `the quietest of 24 footsteps over its 35 ms: ${db(stepRms)}; the music's 35 ms windows: median ${db(med)}, 90th percentile ${db(p90)}`);
     }
     // THE LEVEL AGAINST THE OLD TRACK (§8.6: "no more than 3 dB above
     // it"). OLD_RMS is the ex-r0 track's eight bars (19.2 s, the 1.2 s tail
     // left out) through this same high-pass, measured in this suite's render
     // on 2026-12-15 before the track was replaced: -45.4 dB.
     {
-      const OLD_RMS = -45.4;
-      const got = SKETCHES.map(sk => ({ sk, d: 20 * Math.log10(M8[sk].rms8) }));
-      rec('music', 'neither sketch\'s RMS through the phone high-pass is more than 3 dB above the old track\'s',
-          got.every(g => g.d <= OLD_RMS + 3), got.map(g => `${g.sk} ${g.d.toFixed(1)}dB`).join(', ') + ` against the old ${OLD_RMS}dB, bar ${(OLD_RMS + 3).toFixed(1)}dB`);
+      const OLD_RMS = -45.4, d = 20 * Math.log10(M8.rms8);
+      rec('music', 'the track\'s RMS through the phone high-pass is not more than 3 dB above the old track\'s',
+          d <= OLD_RMS + 3, `${d.toFixed(1)}dB against the old ${OLD_RMS}dB, bar ${(OLD_RMS + 3).toFixed(1)}dB`);
     }
-    // THE TEMPO, heard: 152 bpm in sixteenths. The L1 hats strike every
-    // sixteenth; their onsets in the render are counted and their mean
-    // spacing, first to last, turned back into beats a minute (each onset
-    // is placed to a 2 ms window, so one gap is only good to a window, and
-    // a median of them read 153.1 bpm; over 127 gaps it is good to a
-    // fiftieth). Precondition: as many heard as booked.
-    for (const sk of SKETCHES) {
-      const on = inBars(onsetsOf(highpass(await play(sk, 'hat'))));
-      const gap = on.length > 1 ? (on[on.length - 1] - on[0]) / (on.length - 1) : 0, bpm = 60 / (4 * gap);
-      const want = booked(sk, ['hat']);
-      rec('tempo', `sketch ${sk}: 152 bpm in sixteenths, measured from the hats`,
-          on.length === want && Math.abs(bpm - 152) < 0.5 && Math.abs(Music.BPM - 152) < 1e-9,
-          `${on.length} hat onsets heard of ${want} booked; mean gap ${(gap * 1000).toFixed(2)} ms = ${bpm.toFixed(1)} bpm in sixteenths`);
+    // THE TEMPO, heard: 152 bpm in sixteenths. Each booked hat is matched
+    // to an onset heard within 10 ms of its booking (the onset rule finds a
+    // hat 3-7 ms after it is booked), and the first and last matched turned
+    // back into beats a minute over the sixteenths between them.
+    // Preconditions: 99% of the booked hats heard where booked, and no more
+    // than 1% of what is heard unbooked.
+    {
+      const on = inSong(onsetsOf(highpass(await play('hat'))));
+      const steps = []; for (let i = 0; i < Music.LEN; i++) if (Music.notes(i, 1).some(q => q.part === 'hat')) steps.push(i);
+      const at = st => 0.01 + st * Music.STEP;
+      const pairs = steps.map(st => { const o = on.find(x => Math.abs(x - at(st)) < 0.01); return o == null ? null : [st, o]; }).filter(Boolean);
+      const extra = on.filter(x => !steps.some(st => Math.abs(x - at(st)) < 0.01)).length;
+      const [s0, o0] = pairs[0] || [0, 0], [s1, o1] = pairs[pairs.length - 1] || [0, 0];
+      const bpm = s1 > s0 ? 60 / (4 * (o1 - o0) / (s1 - s0)) : 0;
+      rec('tempo', '152 bpm in sixteenths, measured from the hats',
+          pairs.length >= steps.length * 0.99 && extra <= steps.length * 0.01 && Math.abs(bpm - 152) < 0.5 && Math.abs(Music.BPM - 152) < 1e-9,
+          `${pairs.length} of ${steps.length} booked hats heard within 10 ms of their booking, ${extra} onsets unbooked; first to last matched over ${s1 - s0} sixteenths = ${bpm.toFixed(2)} bpm`);
     }
     // THE KICK: on beat one of every bar, and a phone hears it - through
     // the high-pass it peaks within 6 dB of the snare (the click doing its
     // job). Each bar's first 30 ms of the kick alone must clear -40 dB.
-    for (const sk of SKETCHES) {
-      const kick = highpass(await play(sk, 'kick')), snare = peakOf(highpass(await play(sk, 'snare')));
+    {
+      const BARSEC = Music.BAR * Music.STEP;
+      const kick = highpass(await play('kick')), snare = peakOf(highpass(await play('snare')));
       const firsts = [];
-      for (let b = 0; b < 8; b++) { const s = Math.round(SR * (0.01 + b * BARSEC)); let p = 0; for (let i = s; i < s + Math.round(SR * 0.03); i++) p = Math.max(p, Math.abs(kick[i])); firsts.push(p); }
+      for (let b = 0; b < Music.BARS; b++) { const s = Math.round(SR * (0.01 + b * BARSEC)); let p = 0; for (let i = s; i < s + Math.round(SR * 0.03); i++) p = Math.max(p, Math.abs(kick[i])); firsts.push(p); }
       const kp = peakOf(kick), gapDb = 20 * Math.log10(kp / snare);
-      rec('kick', `sketch ${sk}: a kick on beat one of every bar, heard through the phone high-pass within 6 dB of the snare`,
-          firsts.every(p => p > 0.01) && Math.abs(gapDb) <= 6,
-          `beat one of bars 1-8: ${firsts.map(p => db(p)).join(' ')}; kick peak ${db(kp)}, snare ${db(snare)} (${gapDb >= 0 ? '+' : ''}${gapDb.toFixed(1)} dB)`);
+      rec('kick', 'a kick on beat one of every bar of the 32, heard through the phone high-pass within 6 dB of the snare',
+          firsts.length === 32 && firsts.every(p => p > 0.01) && Math.abs(gapDb) <= 6,
+          `beat one, quietest of the 32 bars ${db(Math.min(...firsts))}; kick peak ${db(kp)}, snare ${db(snare)} (${gapDb >= 0 ? '+' : ''}${gapDb.toFixed(1)} dB)`);
     }
     // THE PERCUSSION'S ONSETS A SECOND, heard (§8.6: at least 6 in L0, 9 in
     // L1), with what the data books as the precondition that the counter
     // counts (within 10%).
-    for (const sk of SKETCHES) {
+    {
       const got = [];
       for (const layer of [0, 1]) {
-        const heard = inBars(onsetsOf(highpass(await play(sk, PERC, layer)))).length, want = booked(sk, PERC, layer);
-        got.push({ layer, heard, want, rate: heard / BAR8 });
+        const heard = inSong(onsetsOf(highpass(await play(PERC, layer)))).length, want = booked(PERC, layer);
+        got.push({ layer, heard, want, rate: heard / SONG });
       }
-      rec('drums', `sketch ${sk}: at least 6 percussion onsets a second in L0 and 9 in L1, heard`,
+      rec('drums', 'at least 6 percussion onsets a second in L0 and 9 in L1, heard, over the whole song',
           got[0].rate >= 6 && got[1].rate >= 9 && got.every(g => Math.abs(g.heard - g.want) <= g.want * 0.1),
           got.map(g => `L${g.layer} ${g.rate.toFixed(2)}/s (${g.heard} heard, ${g.want} booked)`).join('; '));
     }
     // THE LEAD: 4 to 6 notes a second (§8.6), heard, against the booked count.
-    for (const sk of SKETCHES) {
-      const heard = inBars(onsetsOf(highpass(await play(sk, 'lead')))).length, want = booked(sk, ['lead']);
-      rec('lead', `sketch ${sk}: the lead plays 4 to 6 notes a second, heard`,
-          heard / BAR8 >= 4 && heard / BAR8 <= 6 && Math.abs(heard - want) <= 1,
-          `${heard} lead onsets heard, ${want} booked, over ${BAR8.toFixed(2)} s: ${(heard / BAR8).toFixed(2)} a second`);
+    {
+      const heard = inSong(onsetsOf(highpass(await play('lead')))).length, want = booked(['lead']);
+      rec('lead', 'the lead plays 4 to 6 notes a second over the whole song, heard',
+          heard / SONG >= 4 && heard / SONG <= 6 && Math.abs(heard - want) <= 1,
+          `${heard} lead onsets heard, ${want} booked, over ${SONG.toFixed(2)} s: ${(heard / SONG).toFixed(2)} a second`);
     }
     // NOT SELF-BORROWED (§8.6, the mechanical half of the originality
     // check): no run of five lead notes - four intervals in semitones - is
     // shared with the old tune or the jingle. The old tune is the ex-r0
     // track's melody, as written in its audio.js; the jingle's notes are
-    // read from Sfx.jingle's source. Both melodies are taken as loops. The
+    // read from Sfx.jingle's source. Both melodies are taken as loops (the
+    // intro has no lead, so the song's lead as a loop is the loop's). The
     // rest is Fahad's ears: this proves only that it is not our own.
     {
       const midi = f => Math.round(12 * Math.log2(f / 440) + 69);
@@ -406,16 +427,11 @@ async function runAudioTests() {
       const JING = arr && top ? [...arr[1].split(',').map(Number), +top[1]].map(midi) : [];
       const runs = (m, loop) => { const s = new Set(); for (let i = 0; i < (loop ? m.length : m.length - 4); i++) { const r = []; for (let j = 0; j < 4; j++) r.push(m[(i + j + 1) % m.length] - m[(i + j) % m.length]); s.add(r.join(',')); } return s; };
       const old = runs(OLD, true), jing = runs(JING, false);
-      const lines = [];
-      let ok = OLD.length === 34 && JING.length === 5;
-      for (const sk of SKETCHES) {
-        const lead = Music.SKETCHES[sk].lead.filter(n => n !== '.' && n !== '-').map(n => midi(Music.hz(n)));
-        const mine = runs(lead, true), hit = [...mine].filter(r => old.has(r) || jing.has(r));
-        ok = ok && lead.length > 20 && hit.length === 0;
-        lines.push(`${sk}: ${mine.size} runs, ${hit.length ? 'SHARED ' + hit.join(' | ') : 'none shared'}`);
-      }
-      rec('melody', 'neither sketch shares a five-note interval run with the old tune or the jingle',
-          ok, `old tune ${OLD.length} notes, jingle ${JING.map(String).join(' ')} (MIDI); ` + lines.join('; '));
+      const lead = Music.lead.filter(n => n !== '.' && n !== '-').map(n => midi(Music.hz(n)));
+      const mine = runs(lead, true), hit = [...mine].filter(r => old.has(r) || jing.has(r));
+      rec('melody', 'the lead shares no five-note interval run with the old tune or the jingle',
+          OLD.length === 34 && JING.length === 5 && lead.length > 150 && hit.length === 0,
+          `old tune ${OLD.length} notes, jingle ${JING.map(String).join(' ')} (MIDI); the lead ${lead.length} notes, ${mine.size} runs, ${hit.length ? 'SHARED ' + hit.join(' | ') : 'none shared'}`);
 
       // NOT A KNOWN TUNE WE HAVE BEEN CAUGHT NEAR (ex-r1's review, B-1 and
       // B-2): no run of six lead notes - five intervals - is shared with
@@ -432,57 +448,49 @@ async function runAudioTests() {
       };
       const runs6 = (m, loop) => { const s = new Set(); for (let i = 0; i < (loop ? m.length : m.length - 5); i++) { const r = []; for (let j = 0; j < 5; j++) r.push(m[(i + j + 1) % m.length] - m[(i + j) % m.length]); s.add(r.join(',')); } return s; };
       const known = Object.entries(KNOWN).map(([k, v]) => [k, runs6(v.split(' ').map(n => midi(Music.hz(n))), false)]);
-      const klines = [];
-      let kok = known.every(([, r]) => r.size >= 15);   // each tune long enough to mean something
-      for (const sk of SKETCHES) {
-        const lead = Music.SKETCHES[sk].lead.filter(n => n !== '.' && n !== '-').map(n => midi(Music.hz(n)));
-        const mine = runs6(lead, true), hit = [];
-        for (const [k, r] of known) for (const x of mine) if (r.has(x)) hit.push(k + ' ' + x);
-        kok = kok && lead.length > 20 && hit.length === 0;
-        klines.push(`${sk}: ${mine.size} six-note runs, ${hit.length ? 'SHARED ' + hit.join(' | ') : 'none shared'}`);
-      }
-      rec('melody', 'neither sketch shares a six-note interval run with Bella Ciao, Greensleeves or Korobeiniki',
-          kok, known.map(([k, r]) => `${k} ${r.size} runs`).join(', ') + '; ' + klines.join('; '));
+      const mine6 = runs6(lead, true), hit6 = [];
+      for (const [k, r] of known) for (const x of mine6) if (r.has(x)) hit6.push(k + ' ' + x);
+      rec('melody', 'the lead shares no six-note interval run with Bella Ciao, Greensleeves or Korobeiniki',
+          known.every(([, r]) => r.size >= 15) && lead.length > 150 && hit6.length === 0,
+          known.map(([k, r]) => `${k} ${r.size} runs`).join(', ') + `; the lead ${mine6.size} six-note runs, ${hit6.length ? 'SHARED ' + hit6.join(' | ') : 'none shared'}`);
+
+      // NO PEDAL-NOTE FIGURE (ex-r3's review B1; Fahad, 2026-12-16: "yes
+      // there's a mild resemblence, rewrite the part that resembles the
+      // bloody tears tune"): round 3's turnaround struck one pitch on
+      // every other note with a line moving above it (bar 27, A A D A F A
+      // E A). No lead bar may hold one pitch on every other note three
+      // times running (X ? X ? X): five notes, most of any bar of 7-9.
+      // A repeated note (A5 A5, the hook's own) is not the figure.
+      const pedal = [];
+      Music.SONG.forEach(([, , , l], b) => {
+        const ns = l.split(/\s+/).filter(n => n !== '.' && n !== '-');
+        for (let i = 0; i + 4 < ns.length; i++) if (ns[i] === ns[i + 2] && ns[i] === ns[i + 4]) { pedal.push(`bar ${b + 1}: ${ns.slice(i, i + 5).join(' ')}`); break; }
+      });
+      const self = ['A5', 'A5', 'D6', 'A5', 'F6', 'A5'].some((n, i, a) => i + 4 < a.length && n === a[i + 2] && n === a[i + 4]);   // the rule finds the old figure
+      rec('melody', 'no lead bar strikes one pitch on every other note three times running (the pedal figure of round 3\'s turnaround)',
+          Music.SONG.length === 32 && self && pedal.length === 0,
+          `${Music.SONG.length} bars read; ${pedal.length ? 'PEDAL ' + pedal.join(' | ') : 'none'}`);
     }
     // THE LAYERS (§8.6: "switches at most once every 2 bars"): fed a toy in
     // reach on patterns of bars - one bar on and two off, one on and three
     // off, and 64 bars of a fixed scramble - the layer never changes twice
     // inside two bars, and the patterns do make it change (at least four
     // times in each); held in reach it goes up on the first bar line, and
-    // comes down after two bars without.
+    // comes down on the first bar without (round 3; it was two). In the toy
+    // box (2) it goes to L2, and from L1 only after L1 has stood two bars.
     {
-      const walk = pattern => { let st = { layer: 0, held: 2, quiet: 2 }; const seen = []; for (const n of pattern) { st = Music.nextLayer(st, n); seen.push(st.layer); } return seen; };
+      const walk = (pattern, st = { layer: 0, held: 2, quiet: 2 }) => { const seen = []; for (const n of pattern) { st = Music.nextLayer(st, n); seen.push(st.layer); } return seen; };
       const changes = seen => { const at = []; for (let i = 1; i < seen.length; i++) if (seen[i] !== seen[i - 1]) at.push(i); return at; };
       let q = 7; const scramble = Array.from({ length: 64 }, () => { q = (q * 75 + 74) % 65537; return q % 3 === 0; });
-      const pats = { '1 on 2 off': Array.from({ length: 30 }, (_, i) => i % 3 === 0), '1 on 3 off': Array.from({ length: 32 }, (_, i) => i % 4 === 0), scramble };
+      const pats = { '1 on 2 off': Array.from({ length: 30 }, (_, i) => i % 3 === 0), '1 on 3 off': Array.from({ length: 32 }, (_, i) => i % 4 === 0), scramble,
+                     'near then the box': Array.from({ length: 24 }, (_, i) => i < 1 ? 1 : i < 12 ? (i % 4 === 0 ? 1 : 0) : 2) };
       const got = Object.entries(pats).map(([k, p]) => { const seen = walk(p), ch = changes([0, ...seen]); return { k, seen: seen.join(''), n: ch.length, gap: ch.length > 1 ? Math.min(...ch.slice(1).map((c, i) => c - ch[i])) : Infinity }; });
       const steady = walk(Array(8).fill(true).concat(Array(8).fill(false)));
-      rec('layers', 'the layer goes up on the first bar with a toy in reach, down after two bars without, and never changes twice inside two bars',
-          steady[0] === 1 && steady.indexOf(0, 8) === 9 && got.every(g => g.n >= 4 && g.gap >= 2),
-          got.map(g => `${g.k}: ${g.seen} (${g.n} changes, closest ${g.gap} bars apart)`).join('; ') + `; in reach 8 bars then not: ${steady.join('')}`);
-    }
-    // THE PICK, A OR B, on the pause screen: on is A; switching it changes
-    // the sketch the music plays and what the button says, and is kept.
-    {
-      const sw = switches.find(s => s.id === 'music');
-      const keep = settings.music, KEY = 'ts-sw-music', kept = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
-      let r = {};
-      try {
-        r.exists = !!sw && sw.code === 'KeyM';
-        if (sw) {
-          if (!settings.music) toggleSwitch(sw);
-          r.a = Music.sketch === 'A' && (!sw.btn || /Music: A/.test(sw.btn.textContent));
-          toggleSwitch(sw);
-          r.b = Music.sketch === 'B' && (!sw.btn || /Music: B/.test(sw.btn.textContent)) && (() => { try { return localStorage.getItem(KEY) === '0'; } catch (e) { return true; } })();
-          toggleSwitch(sw);
-          r.back = Music.sketch === 'A';
-        }
-      } finally {
-        if (sw && settings.music !== keep) toggleSwitch(sw);
-        try { if (kept == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); } catch (e) { /* blocked */ }
-      }
-      rec('game', 'the music switch picks sketch A (on) or B (off), says which, and is kept on the device',
-          Object.values(r).length === 4 && Object.values(r).every(Boolean), Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
+      const box = walk([1, 2, 2, 2]), boxCold = walk([2, 2]);
+      rec('layers', 'the layer goes up on the first bar with a toy in reach, down on the first bar without, to L2 in the toy box, and never changes twice inside two bars',
+          steady[0] === 1 && steady.indexOf(0, 8) === 8 && got.every(g => g.n >= (g.k === 'near then the box' ? 2 : 4) && g.gap >= 2) &&
+          box.join('') === '1122' && boxCold[0] === 2,
+          got.map(g => `${g.k}: ${g.seen} (${g.n} changes, closest ${g.gap} bars apart)`).join('; ') + `; in reach 8 bars then not: ${steady.join('')}; a toy, then the box: ${box.join('')}; the box from cold: ${boxCold.join('')}`);
     }
     // The two switches each silence their own half and nothing else.
     // In the same order as the render they are compared with: the shot and
@@ -500,8 +508,8 @@ async function runAudioTests() {
     // against the 0.15s before; with drums in the track that compares one
     // beat with another, and with the tempo moved it failed with the duck
     // untouched (excitement round 1).
-    const ducked = await render(() => Music.bookAhead(Music.LEN), 3, { sfxOn: false, at: [{ t: 1.2, f: () => Sfx.killToy() }] });
-    const plain = await render(() => Music.bookAhead(Music.LEN), 3, { sfxOn: false });
+    const ducked = await render(() => Music.bookAhead(32, null, { from: Music.INTRO }), 3, { sfxOn: false, at: [{ t: 1.2, f: () => Sfx.killToy() }] });
+    const plain = await render(() => Music.bookAhead(32, null, { from: Music.INTRO }), 3, { sfxOn: false });
     const before = rmsOf(plain, Math.round(SR * 1.2), Math.round(SR * 1.35)), after = rmsOf(ducked, Math.round(SR * 1.2), Math.round(SR * 1.35));
     rec('duck', 'the music ducks under a kill\'s hit-stop', before > 1e-3 && after < before * 0.75,
         `music RMS ${db(after)} in the 0.15s after the kill, ${db(before)} in the same 0.15s with no kill`);
@@ -780,6 +788,25 @@ async function runAudioTests() {
   const calm = () => { reset(); clear(); enemies.forEach(e => e.alive = false); grace = 0; Fx.clear(); };
 
   try {
+    // THE GAME ASKS FOR THE LAYERS: a toy in reach asks for L1, and inside
+    // the toy box's arena it asks for L2 whatever is in reach; nothing in
+    // reach and outside it, nothing. Read off Music.near as the game calls it.
+    {
+      const realNear = Music.near, asked = [];
+      const frame = () => { asked.length = 0; step(1); return asked.length ? Math.max(...asked) : 0; };
+      const r = {}, keepState = state;
+      try {
+        Music.near = (lv = 1) => { asked.push(lv); };
+        calm(); state = 'play'; grace = 99; enemies.forEach(e => { e.alive = true; });
+        const t = enemies.find(e => e.kind === 't' && !e.guard);
+        player.x = t.x - 200; player.y = t.y + t.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+        r.toy = frame();
+        enemies.forEach(e => { e.alive = false; }); r.none = frame();
+        player.x = arenaX + 2 * TILE; player.y = GROUND_ROW * TILE - player.h; r.box = frame();
+      } finally { Music.near = realNear; reset(); state = keepState; }
+      rec('game', 'the game asks the music for L1 with a toy in reach, L2 in the toy box\'s arena, and nothing otherwise',
+          r.toy === 1 && r.none === 0 && r.box === 2, `a toy 200 px off: ${r.toy}; nothing near: ${r.none}; in the arena: ${r.box}`);
+    }
     // LAND: a real fall from 120px, and a step down that must stay silent.
     {
       calm(); player.y = floorY - player.h - 120; player.vy = 0;

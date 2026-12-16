@@ -42,31 +42,51 @@ game's page, so the first "NEW BEST" you see is real.
 
 ### 2. Listening (4 minutes; the laptop is fine, a phone speaker is better)
 
-- **The splash jingle**, then **the new music** (excitement round 1). **You
-  picked B (2026-12-15); no need to pick again.** Its full 32-bar track is
-  written next (round 3); until then you hear the 8-bar sketch. The lullaby is gone. In its place are two 8-bar sketches of a
-  fast track, at 152 bpm, built from a kick, a snare, hats, a struck tin,
-  a square bass, the old music box running as a quick arpeggio, and a new
-  "tin whistle" lead. Pause (P), press **M** (or tap "Music: A") to switch
-  between them, then go on. Each loops every 12.6 s for now. The whole
-  32-bar track is B's, being written now.
-  - **A, E minor:** a dotted hook that pushes against the beat.
-  - **B, D dorian:** staccato, repeated notes, more of a march.
-  - **The lead comes in when a toy is near you** and drops out two bars
-    after the last one. Do you notice the lift, without it sounding like a
-    switch?
+- **The splash jingle**, then **the new music: B, written out in full**
+  (excitement round 3). You picked B (2026-12-15). It is 32 bars at 152
+  bpm: two bars of a tin ratchet winding up into the kick, played once;
+  then a loop of 47 s:
+  - **A (bars 3–10):** the sketch you heard;
+  - **A′ (11–18):** the hook answered higher, the music box an octave up;
+  - **B (19–26):** in F major, the lead in longer notes, a lift rather
+    than a breakdown;
+  - **the turnaround (27–32), rewritten in round 4 at your word:** four
+    on the floor and a galloping bass under a lead that climbs while the
+    bass falls: two bars of arpeggios from low in the range, a figure
+    twice, a step higher the second time, a climb to the top B♭, and the
+    A chord back into bar 3. **It starts 41.1 s into the track** (bar 27),
+    and again every 47.4 s after (88.4 s, 135.8 s, ...).
+
+  Sketch A and the M switch are gone: there was nothing left to choose.
+  - **The lead comes in when a toy is near you** and now drops out one
+    bar after the last one (it was two). **In the toy box** a third layer
+    comes in: the bass doubled an octave up, and a crash every four bars.
+    Do you notice each lift, without it sounding like a switch?
+  - **The mix is about 4 dB lower** in the lead, the drums and the bass
+    than the sketch you heard: over 32 bars the parts meet more often, and
+    the music's loudest moment had come over the shot. The music box and
+    the hats are as they were. Is the tin whistle still the tune you
+    follow, or has the music box taken over?
   - Does a foot start tapping in the first two bars? Is it still the same
-    bedroom, the music box and the tin, only wound tight?
+    bedroom, the music box and the tin, only wound tight? On the third
+    time round, is it still welcome?
   - Are the shot and the kill still on top?
-- **Is either tune a known one?** Hum the first four bars of each once:
-  - **A:** B E A, B G E | A B D B A F♯ E F♯ A | E G C, D E G | F♯ E D A B A F♯ D.
-  - **B:** A A D C A F G | B G D G B A G | A A F E C D A | C G E G C B A.
-  - The reviewer heard Bella Ciao in B's bar 3 and Greensleeves in its
-    bars 7–8, and six notes of Korobeiniki (the Tetris theme) in A's bar
-    7. You said rewrite them, and they were (2026-12-15). A check now
-    fails if either sketch shares six notes' intervals with any of those
-    three, and still five with the old tune or the jingle. It catches only
-    those; doubt is still your call.
+- **Is any of it a known tune?** Hum the new bars once:
+  - **A′:** A A D C A F G | B D G D B E D | F F D A C D F | E C G E G F E |
+    D D B♭ F B♭ C D F | C C A F A C F E | D D B G D G F D | E G E C D E.
+  - **B:** C A F G A F | E G E C D | F A F D E F | D B♭ C D F |
+    C A G F C A | G C E G E C | B♭ D G F D C | E G C E G.
+  - **The turnaround (new in round 4):** D F A C D E C A D |
+    C E G C D E D G C | D B♭ F D E F G F E | E C G E F G A G F |
+    F D B♭ A G F G A B♭ | A E C♯ D E G F E C♯. Round 3's (A A D A F A E A
+    ...) is gone, and a check now fails if any bar strikes one note on
+    every other note three times running.
+  - Two bars of the B section, as first written, had the old lullaby's
+    shape (up a third, up a fourth, down a step, down a third); the check
+    against the old tune caught it, and they were rewritten. A check also
+    fails if the lead shares six notes' intervals with Bella Ciao,
+    Greensleeves or Korobeiniki, and five with the old tune or the jingle.
+    It catches only those; doubt is still your call.
 - **The music stops at the level clear,** so the sting is the full stop,
   and comes back with the next run. Right, or should it play on under the
   stats?
@@ -88,6 +108,28 @@ game's page, so the first "NEW BEST" you see is real.
 - **On an iPhone,** try the ring/silent switch both ways. Web Audio is
   often silenced by it.
 - **Pause, and try "Screen shake: off".**
+
+## A question from round 3: the toy box's guards in turn
+
+You said yes to **the guards waking one after another**. Round 3 built it:
+the bookcase jack first; the soldier asleep until the jack had been stopped
+for 1.2 s (or you walked up to him); then the mouse after him. Asleep, a
+toy stood still, saw nothing, and bullets glanced off it as off a shut jack.
+
+Measured on the bots, it did what it was for at the box, but **the sprayer,
+the bot that holds fire and runs, stopped collapsing on a desktop: 0 of 6
+seeds, against at least 4 of 6**. That band is the reason the 12-shot
+spring is fair: holding the trigger down must still cost you. A change that
+misses a band is reverted, so it is out. The squad (the second soldier at
+col 248 waking after the first) and the runway mouse waking after the shelf
+jack were tried too, and each missed a band.
+
+**What would you like?**
+- try the guards again in a later round in another shape (a shorter beat,
+  or only the soldier waiting for the jack), measured the same way; or
+- keep it as built, and accept the sprayer surviving the box on a desktop
+  (the band moves, by your word); or
+- leave the guards all awake, as now.
 
 ## Taste calls
 
@@ -155,6 +197,18 @@ Decisions the rounds left to you, with what was measured.
 13. **"spread" in the HUD.** After the rescue the HUD reads "rescued 1/1
     spread", and the three pellets are the only explanation. Should it say
     "spread shot"?
+
+## Answered (2026-12-16, after the round 3 review)
+
+- **The turnaround's repeated-note figure** (REVIEW-EX-R3, B1: the
+  reviewer was reminded of Castlevania's "Bloody Tears"): **"yes there's
+  a mild resemblence, rewrite the part that resembles the bloody tears
+  tune"**. Done in round 4: bars 27–32 are new (the hum line above), the
+  pedal-note figure is gone from every bar, and `test-audio.js` fails if
+  it comes back. The new bars start 41.1 s into the track.
+- **The desk mouse and the rank:** you kept the mouse, accepting a lower
+  rank until the one re-scale. The rank check is now two checks, so your
+  accepted miss can't hide anything else.
 
 ## Answered (2026-12-15, during round 2)
 

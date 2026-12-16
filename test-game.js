@@ -377,7 +377,10 @@ function runTests() {
   rec('physics', 'overlapping a tile does not teleport you sideways', near(player.x, beforeX, 2),
       `x ${beforeX} -> ${Math.round(player.x)}`);
 
-  reset(); clear();
+  // The toys put away: since round 3 the shelf soldier starts at col 110,
+  // beside the run-down toy at 109 (his patrol, cols 106-110, crosses it in
+  // play either way), and his touch on the first frame took the gun back.
+  reset(); clear(); enemies.forEach(e => { e.alive = false; });
   player.x = rescues[0].x - 2; player.y = rescues[0].y + 4; step(3);
   rec('pickup', 'winding up the wound-down toy gives the spread gun',
       rescues[0].freed && player.spread > 0 && stats.rescued === 1, `spread=${player.spread.toFixed(1)}s`);
