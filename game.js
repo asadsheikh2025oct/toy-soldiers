@@ -451,6 +451,10 @@ const LOOK = 60, LOOK_EASE = 2.4, LOOK_BACK = 6;
 // which was meant. Phase 4 scores these frames, so the number is written
 // down once, here.
 const HOLD = 0.05;
+// The one longer hold: the carousel's seventh hit (excitement round 11b), the
+// end of the level's last fight. 15 frames, where every kill and every hurt is
+// 3: a big hit stops time longer.
+const HOLD_FINISH = 0.25;
 
 // How long a rusty soldier winds himself before he fires: 21 ticks.
 //
@@ -876,7 +880,7 @@ function stepBoss(e, dt) {
   e.inv = down(e.inv, dt); e.hop = down(e.hop, dt);
   const was = Math.floor(e.spin * 4);
   e.spin += dt / bossTurn(e.hits);
-  if (Math.floor(e.spin * 4) !== was) Sfx.bossNote(Math.floor(e.spin * 4));
+  if (Math.floor(e.spin * 4) !== was) Sfx.bossNote(Math.floor(e.spin * 4), e.hits);   // its tune, a step higher a hit (round 11b)
   e.cyc += dt;
   if (e.up) {
     e.th += 2 * Math.PI * dt / bossLap(e.hits);
@@ -908,7 +912,10 @@ function bossHit(e) {
     if (stats.chain === 3) stats.chains3++;
     stats.chainBest = Math.max(stats.chainBest, stats.chain);
     ebullets = ebullets.filter(b => !b.web);
-    Sfx.bossGrind(); Fx.hold(HOLD);
+    // THE BIG FINISH (round 11b): a long hit-stop, the level music cut, and
+    // the tune winding down while it grinds (Sfx.bossGrind), then a beat of
+    // silence before the clear jingle may play.
+    Sfx.bossGrind(); Music.hush(); Fx.hold(HOLD_FINISH);
   } else Sfx.hitToy();
 }
 
@@ -958,6 +965,7 @@ function mkEnemy(kind, x, yTop) {
 }
 
 function reset() {
+  Music.unhush();                                   // the carousel's cut-out lasts until the level begins again (round 11b)
   const L = parseLevel();
   spawn = { start: L.start, goal: L.goal, checks: L.checks, at: -1, wind: 100 };
   // The art owns the character's size: soldier.js is where he is drawn and
@@ -1181,6 +1189,11 @@ function ledgeAfter(x) {
 // The world keeps whatever state it had - toys you stopped stay stopped, and
 // the spread gun you earned stays yours. Dying undoes nothing either way.
 function respawn() {
+  // A collapse after the carousel's last hit brings the level music back
+  // (review 11b N2, the coordinator's ruling): a silent walk back from the
+  // flag read as a bug. Only the cut-out is lifted; music the player turned
+  // off stays off (resumeMusic checks).
+  if (Music.hushed) { Music.unhush(); resumeMusic(); }
   const c = spawn.at >= 0 ? spawn.checks[spawn.at] : null;
   const s = c ? { x: c.flagX + 2, y: c.standY - player.h } : spawn.start;
   // At the wind you had when you touched that checkpoint, not at 100. A

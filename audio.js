@@ -219,9 +219,32 @@ const Audio2 = (() => {
     // become a machine.
     vary(v, amt = 0.06) { return v * (1 + (this.rng() * 2 - 1) * amt); },
 
+    // THE MUSIC CUT OUT (excitement round 11b): the carousel's seventh hit.
+    // The sequencer is stopped by the caller; this silences what it had
+    // already booked (up to 0.12 s ahead, and its tails), then gives the gain
+    // back once all of that is over, so the next start is at full level.
+    cut() {
+      if (!this.musicGain) return;
+      const t = this.ctx.currentTime, g = this.musicGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0, t + 0.03);
+      g.setValueAtTime(1, t + 0.8);
+      this.cutTill = { ctx: this.ctx, until: t + 0.8 };
+    },
+    // A STRETCH KEPT QUIET for the clear jingle to wait out: `quiet(s)` from
+    // now; `quietLeft()` is what remains of it on this context. Tied to its
+    // context, so a stretch booked on the live one never delays a render.
+    quiet(s) { if (this.ctx) this.hush = { ctx: this.ctx, until: this.ctx.currentTime + s }; },
+    quietLeft() { return this.hush && this.hush.ctx === this.ctx ? Math.max(0, this.hush.until - this.ctx.currentTime) : 0; },
+
     // Dip the music under a big moment and let it swell back.
+    // Not over a cut (round 11b): the clear jingle's duck, him at the box
+    // 0.3 s after the carousel's last hit, brought the cut music's booked
+    // tail back.
     duck(level, seconds) {
       if (!this.musicGain) return;
+      if (this.cutTill && this.cutTill.ctx === this.ctx && this.ctx.currentTime < this.cutTill.until) return;
       const t = this.ctx.currentTime;
       this.musicGain.gain.cancelScheduledValues(t);
       this.musicGain.gain.setValueAtTime(level, t);
@@ -236,6 +259,18 @@ const Audio2 = (() => {
 // The effects set phase 4 asks for. Each one is a sentence about what the
 // object is made of, and the comment says which, because "shoot" is not a
 // design decision and "a spring-loaded tin pop gun" is.
+
+// THE CAROUSEL'S TUNE, as pitches (round 11b): the cell's note n at `hits`,
+// in Hz. The cell is A5 D6 B5 E6, D dorian degrees 4 7 5 8 counted from D5;
+// each hit moves every note up one step of D dorian, held at 6 hits (G6 C7
+// A6 D7). It replaced round 11's A5 C6 E6 D6 on Fahad's word ("Yes, replace
+// it", 2026-12-17): those four notes open the second line of Korobeiniki.
+function bossPitch(n = 0, hits = 0) {
+  const DOR = [0, 2, 3, 5, 7, 9, 10], semi = d => 12 * Math.floor(d / 7) + DOR[d % 7];
+  const d = [4, 7, 5, 8][((n % 4) + 4) % 4] + Math.max(0, Math.min(6, hits | 0));
+  return 587.33 * Math.pow(2, semi(d) / 12);
+}
+
 const Sfx = {
   get muted() { return Audio2.muted; },
   set muted(m) { Audio2.setMuted(m); },
@@ -346,22 +381,47 @@ const Sfx = {
     Audio2.tin(660, 0.12, 0.045);
     [990, 1320, 1760].forEach((f, i) => Audio2.tin(f, 0.32, 0.024, 0.05 + i * 0.06));
   },
-  // One music-box note a quarter turn: as the spin quickens, so do they.
-  bossNote(n = 0) {
-    const f = [880, 1047, 1319, 1175][((n % 4) + 4) % 4];
+  // THE CAROUSEL'S TUNE: one music-box note a quarter turn, so as the spin
+  // quickens, so do they. The cell is four notes, A5 D6 B5 E6, looped: two
+  // rising fourths, the second a step above the first, like a chime. With
+  // each hit it climbs one step of D dorian, the track's key and mode
+  // (round 11b): at 1 hit B5 E6 C6 F6 ... at 6, G6 C7 A6 D7, the cap.
+  // WHY IT IS CLEAR: test-audio's [boss-cell] holds every four-note run of
+  // the loop, at every hit, against 33 known tunes (Korobeiniki in full,
+  // nursery tunes, waltzes, music-box standards, chimes, game themes): none
+  // shares one at the same intervals. Round 11's A C E D did (Korobeiniki).
+  bossNote(n = 0, hits = 0) {
+    const f = bossPitch(n, hits);
     Audio2.tone(f, f, 0.16, 'sine', 0.028);
     Audio2.tin(f * 2, 0.05, 0.008);
   },
   // A shot glancing off the carousel: a small, bright tink.
   bossTink() { Audio2.tin(Audio2.vary(2200, 0.03), 0.05, 0.03); },
-  // The seventh hit: the spring grinding down, slowing, then silence. Under
-  // the rescue toy's wind-up, which stays the longest sound in play.
+  // THE SEVENTH HIT, the big finish (round 11b): how a real overwound music
+  // box dies. A tin clank on the hit, in the 0.25 s hit-stop. Then, as the
+  // carousel grinds for 1.0 s, the tune winds down: a falling glissando of
+  // its tines, every step of D dorian from the top of the ramp (D7) down two
+  // octaves to D5, coming slower and slower, over a sliding tone and the
+  // spring's slowing ratchet. It is done by 1.3 s; then 0.4 s of nothing
+  // before the clear jingle may play (`quiet`). The level music is cut on
+  // the hit (`cut`; the game also stops the sequencer).
   bossGrind() {
-    Audio2.ratchet(12, 0.6, 700, 0.06, 2.2);
-    Audio2.tone(330, 110, 0.6, 'triangle', 0.045);
-    Audio2.tin(440, 0.12, 0.04, 0.6);
-    Audio2.duck(0.5, 0.9);
+    const T0 = 0.25, GL = 1.0, DOR = [0, 2, 3, 5, 7, 9, 10], N = 15;
+    Audio2.cut();
+    Audio2.tin(392, 0.22, 0.06);                               // the hit: a struck tin drum
+    Audio2.hiss(0.06, 0.05, 300, 2600);
+    for (let k = 0; k < N; k++) {                              // D7 C7 B6 A6 ... D5, slowing
+      const d = 14 - k, f = 587.33 * Math.pow(2, (12 * Math.floor(d / 7) + DOR[d % 7]) / 12);
+      const u = Math.pow(k / N, 1.3);
+      Audio2.tone(f, f * 0.97, 0.16, 'sine', 0.03 * (1 - 0.4 * u), T0 + 0.97 * GL * u);
+    }
+    Audio2.tone(2349, 587, 0.9 * GL, 'sine', 0.012, T0);       // the slide under it
+    Audio2.ratchet(12, 0.85 * GL, 700, 0.05, 2.2, T0);         // the spring, slowing
+    Audio2.quiet(Sfx.FINISH);
   },
+  // From the seventh hit to the earliest the clear jingle may start: the
+  // hold, the wind-down, and a beat of silence.
+  FINISH: 1.7,
   // A web thrown: a soft dry flick, the throw itself and nothing before it.
   web() { Audio2.hiss(0.05, 0.04, 900, 5000); Audio2.tin(1500, 0.03, 0.012); },
 
@@ -393,13 +453,15 @@ const Sfx = {
 
   // The level ending. A music-box flourish over a last marching snare -
   // the two instruments of the bedroom track, used once together.
+  // After the carousel's finish it waits out the finish's silence (round 11b).
   levelClear() {
+    const w = Audio2.quietLeft();
     [523, 659, 784, 1047, 1319].forEach((f, i) =>
-      Audio2.tone(f, f, 0.34, 'sine', 0.055, i * 0.1));
+      Audio2.tone(f, f, 0.34, 'sine', 0.055, w + i * 0.1));
     [523, 659, 784, 1047].forEach(f =>
-      Audio2.tone(f, f * 1.004, 1.5, 'sine', 0.03, 0.52));    // the chord blooming
-    Audio2.hiss(0.1, 0.05, 1400, 5000, 0.5);
-    Audio2.tin(2093, 0.5, 0.02, 0.6);
+      Audio2.tone(f, f * 1.004, 1.5, 'sine', 0.03, w + 0.52));    // the chord blooming
+    Audio2.hiss(0.1, 0.05, 1400, 5000, w + 0.5);
+    Audio2.tin(2093, 0.5, 0.02, w + 0.6);
     Audio2.duck(0.3, 1.8);
   },
 
@@ -641,6 +703,7 @@ const Music = (() => {
   // (ex-r1's review N3). The arpeggio and the hats are as they were.
   const VOL = { lead: 0.0118, bass: 0.0082, bass8: 0.006, arp: 0.01, arpDur: 0.07, kick: 0.045, click: 0.0295, snare: 0.0152, body: 0.0148, hat: 0.014, open: 0.01, tin: 0.0082, crash: 0.0055 };
 
+  let hushed = false;                    // round 11b: the carousel's finish, until a clear or a restart
   let on = false, timer = null, next = 0, step = 0, lay = { layer: 0, held: 2, quiet: 2 }, near = 0;
   function play(n, t) {
     const A = Audio2, d = Math.max(0, t - A.ctx.currentTime), dest = A.musicGain;
@@ -705,11 +768,18 @@ const Music = (() => {
     near(level = 1) { near = Math.max(near, level); },
     start() {
       const A = Audio2;
-      if (on || !A.ctx) return;
+      if (on || hushed || !A.ctx) return;
       on = true; next = A.ctx.currentTime + 0.06; step = 0; lay = { layer: 0, held: 2, quiet: 2 }; near = 0;
       schedule(); timer = setInterval(schedule, 25);
     },
     stop() { on = false; if (timer) clearInterval(timer); timer = null; },
+    // THE CUT-OUT (round 11b): the carousel's seventh hit stops the music,
+    // and nothing starts it again - not a pause and back, not the music
+    // button - until the level is cleared or begun again (`unhush`, from
+    // reset()). Audio2.cut() silences what was already booked.
+    hush() { hushed = true; this.stop(); Audio2.cut(); },
+    unhush() { hushed = false; },
+    get hushed() { return hushed; },
     // Book `steps` from `o.from` (default 0) at once - for an offline render
     // in the tests, where there is no timer to drive it. `only` keeps one
     // part (a name or a list); `o.layer` (default 1).

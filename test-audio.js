@@ -711,13 +711,177 @@ async function runAudioTestsAsWas() {
     // to it against everything heard DURING play; the level end and the
     // splash are outside play.
     {
-      const inPlay = VOICES.filter(k => !['wind', 'rescue', 'levelClear', 'jingle'].includes(k));
+      // bossGrind is the carousel's finish (round 11b), after the last toy has
+      // stopped: the level's end, like levelClear. [level]'s 2.5 s still holds it.
+      const inPlay = VOICES.filter(k => !['wind', 'rescue', 'levelClear', 'jingle', 'bossGrind'].includes(k));
       const longer = inPlay.filter(k => M[k].end >= M.wind.end);
       rec('slot', 'winding the rescue toy is the longest sound in play', longer.length === 0,
           `wind ${M.wind.end.toFixed(2)}s; next longest ` +
           inPlay.map(k => [k, M[k].end]).sort((a, b) => b[1] - a[1]).slice(0, 2)
                 .map(([k, e]) => `${k} ${e.toFixed(2)}s`).join(', ') +
           (longer.length ? ` — AS LONG OR LONGER: ${longer.join(', ')}` : ''));
+    }
+
+    // -------------------------------------------- the carousel's finish --
+    // EXCITEMENT ROUND 11b (the plan's round 11b bands). The figures are
+    // written here as numbers, not read from audio.js.
+    //
+    // THE TUNE'S RAMP (R1-R3): the cell A5 C6 E6 D6 climbs one step of D
+    // dorian a hit, held at 6 hits. The first note at 0-6 hits, and the top
+    // cell (6 hits; 9 hits must be the same, the cap), measured from the
+    // render with a zero-padded FFT and a parabolic peak.
+    {
+      const pitchNear = (x, hz) => {
+        let on = 0; while (on < x.length && Math.abs(x[on]) < 1e-3) on++;
+        const Mz = 65536, L = Math.round(SR * 0.08), re = new Float64Array(Mz), im = new Float64Array(Mz);
+        for (let k = 0; k < L && on + k < x.length; k++) re[k] = x[on + k] * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / (L - 1)));
+        fft(re, im);
+        const mag = k => Math.hypot(re[k], im[k]);
+        let best = 0, bk = 0;
+        for (let k = Math.floor(hz * Math.pow(2, -1.5 / 12) * Mz / SR); k <= Math.ceil(hz * Math.pow(2, 1.5 / 12) * Mz / SR); k++) if (mag(k) > best) { best = mag(k); bk = k; }
+        const a = mag(bk - 1), b = mag(bk), c = mag(bk + 1), d = 0.5 * (a - c) / (a - 2 * b + c || 1);
+        return (bk + d) * SR / Mz;
+      };
+      const st = (a, b) => 12 * Math.log2(a / b);
+      const FIRST = [880, 987.77, 1046.5, 1174.66, 1318.51, 1396.91, 1567.98];   // A5 B5 C6 D6 E6 F6 G6
+      const TOP = [1567.98, 2093.0, 1760.0, 2349.32];                           // G6 C7 A6 D7
+      const OLD = [880, 1174.66, 987.77, 1318.51];                              // the cell at 0 hits: A5 D6 B5 E6
+      const W35 = Math.round(SR * 0.035);
+      const best35 = x => { let b = 0; for (let i = 0; i + W35 < x.length; i += 64) b = Math.max(b, rmsOf(x, i, i + W35)); return b; };
+      // The arena's music, L2, eight bars of the loop, through the phone.
+      const arena = highpass(await render(() => Music.bookAhead(8 * Music.BAR, null, { from: Music.INTRO, layer: 2 }), 8 * Music.BAR * Music.STEP + 0.5));
+      const wins = []; for (let i = 0; i + W35 < Math.round(SR * 8 * Music.BAR * Music.STEP); i += W35) wins.push(rmsOf(arena, i, i + W35));
+      wins.sort((a, b) => a - b);
+      const med = wins[Math.floor(wins.length / 2)];
+      const rows = [];
+      for (let h = 0; h <= 6; h++) {
+        const x = await render(() => Sfx.bossNote(0, h), 0.6), hp = highpass(x);
+        rows.push({ h, hz: pitchNear(x, FIRST[h]), peak: peakOf(hp), rms: best35(hp) });
+      }
+      const tuned = rows.every(r => Math.abs(st(r.hz, FIRST[r.h])) <= 0.3);
+      const rises = rows.every((r, i) => i === 0 || r.hz > rows[i - 1].hz);
+      const heard = rows.every(r => r.peak > 0.01 && r.rms > med);
+      const top = [], over = [];
+      for (let n = 0; n < 4; n++) {
+        top.push(pitchNear(await render(() => Sfx.bossNote(n, 6), 0.6), TOP[n]));
+        over.push(pitchNear(await render(() => Sfx.bossNote(n, 9), 0.6), TOP[n]));
+      }
+      const capped = top.every((f, n) => Math.abs(st(f, TOP[n])) <= 0.3 && f <= 2349.32 * Math.pow(2, 0.3 / 12)) &&
+                     over.every((f, n) => Math.abs(st(f, top[n])) <= 0.05);
+      const old = [];
+      let diff = 0;
+      for (let n = 0; n < 4; n++) {
+        const a = await render(() => Sfx.bossNote(n), 0.6), b = await render(() => Sfx.bossNote(n, 0), 0.6);
+        for (let i = 0; i < a.length; i++) diff = Math.max(diff, Math.abs(a[i] - b[i]));
+        old.push(pitchNear(a, OLD[n]));
+      }
+      const asWas = diff <= 1e-6 && old.every((f, n) => Math.abs(st(f, OLD[n])) <= 0.05);
+      rec('boss-ramp', 'the carousel\'s tune climbs a step of D dorian at every hit (its first note A5 B5 C6 D6 E6 F6 G6 at 0-6 hits, ±0.3 semitone, each higher), heard at every hit over the arena\'s music through a phone; capped at G6 C7 A6 D7 (nothing over D7 2349 Hz, 9 hits the same as 6); with no hits given it is the cell at 0 hits, A5 D6 B5 E6',
+          tuned && rises && heard && capped && asWas,
+          `first note by hits: ${rows.map(r => r.hz.toFixed(1)).join(' ')} Hz (tuned ${tuned}, rises ${rises}); ` +
+          `through the phone ${rows.map(r => db(r.peak)).join(' ')}, best 35 ms ${rows.map(r => db(r.rms)).join(' ')} against the arena music's median 35 ms ${db(med)} (heard ${heard}); ` +
+          `top cell ${top.map(f => f.toFixed(1)).join(' ')}, at 9 hits ${over.map(f => f.toFixed(1)).join(' ')} (capped ${capped}); ` +
+          `bossNote(n) = bossNote(n, 0) within ${diff.toExponential(1)}, at ${old.map(f => f.toFixed(1)).join(' ')} Hz (the cell at 0 hits ${asWas})`);
+    }
+    // THE CELL IS NO KNOWN TUNE (round 11b; Fahad, 2026-12-17: "Yes, replace
+    // it", after review 11b found round 11's A C E D in Korobeiniki). Every
+    // four-note run of the looped cell - three intervals, each rotation - at
+    // every number of hits 0-6, as bossPitch plays it, is held against every
+    // four-note run of these tunes, at the same intervals in any key. Typed
+    // from memory as note names (only the intervals count); four notes, not
+    // the lead's six, because the cell is only four. This catches only what
+    // is here; the rest is the reviewer's and Fahad's ears.
+    {
+      const KNOWN = {
+        "Korobeiniki (Tetris)": 'E5 B4 C5 D5 C5 B4 A4 A4 C5 E5 D5 C5 B4 C5 D5 E5 C5 A4 A4 D5 F5 A5 G5 F5 E5 C5 E5 D5 C5 B4 B4 C5 D5 E5 C5 A4 A4 E5 C5 D5 B4 C5 A4 G#4 B4 E5 C5 D5 B4 C5 E5 A5 G#5',
+        "Twinkle Twinkle / Baa Baa / ABC": 'C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4',
+        "Frere Jacques": 'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4 E4 F4 G4 G4 A4 G4 F4 E4 C4 G4 A4 G4 F4 E4 C4 C4 G3 C4 C4 G3 C4',
+        "Mary Had a Little Lamb": 'E4 D4 C4 D4 E4 E4 E4 D4 D4 D4 E4 G4 G4 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4',
+        "Happy Birthday": 'C4 C4 D4 C4 F4 E4 C4 C4 D4 C4 G4 F4 C4 C4 C5 A4 F4 E4 D4 Bb4 Bb4 A4 F4 G4 F4',
+        "Ode to Joy": 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4 D4 D4 E4 C4 D4 E4 F4 E4 C4 D4 E4 F4 E4 D4 C4 D4 G3',
+        "Jingle Bells": 'E4 E4 E4 E4 E4 E4 E4 G4 C4 D4 E4 F4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 D4 G4 E4 E4 E4 E4 E4 E4 E4 G4 C4 D4 E4 F4 F4 F4 F4 F4 E4 E4 E4 G4 G4 F4 D4 C4',
+        "London Bridge": 'G4 A4 G4 F4 E4 F4 G4 D4 E4 F4 E4 F4 G4 G4 A4 G4 F4 E4 F4 G4 D4 G4 E4 C4',
+        "Row Row Row Your Boat": 'C4 C4 C4 D4 E4 E4 D4 E4 F4 G4 C5 C5 C5 G4 G4 G4 E4 E4 E4 C4 C4 C4 G4 F4 E4 D4 C4',
+        "Hot Cross Buns": 'E4 D4 C4 E4 D4 C4 C4 C4 C4 C4 D4 D4 D4 D4 E4 D4 C4',
+        "Old MacDonald": 'G4 G4 G4 D4 E4 E4 D4 B4 B4 A4 A4 G4 D4 G4 G4 G4 D4 E4 E4 D4 B4 B4 A4 A4 G4',
+        "Pop Goes the Weasel": 'C4 C4 D4 D4 E4 G4 E4 C4 G3 C4 C4 D4 D4 E4 C4 G3 C4 C4 D4 D4 E4 G4 E4 C4 A4 D4 F4 E4 C4',
+        "Brahms Lullaby": 'E4 E4 G4 E4 E4 G4 E4 G4 C5 B4 A4 A4 G4 D4 E4 F4 D4 D4 E4 F4 D4 F4 B4 A4 G4 B4 C5',
+        "Rock-a-bye Baby": 'E4 G4 E4 D4 C4 D4 E4 C4 G3 E4 F4 E4 D4 B3 C4 D4 G3 E4 G4 E4 D4 C4 D4 E4 C4',
+        "Hickory Dickory Dock": 'C4 D4 E4 F4 G4 G4 A4 G4 F4 E4 D4 C4',
+        "Itsy Bitsy Spider": 'G3 C4 C4 C4 D4 E4 E4 E4 D4 C4 D4 E4 C4 E4 E4 F4 G4 G4 F4 E4 F4 G4 E4',
+        "Fur Elise": 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 G#4 B4 C5 E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 C5 B4 A4',
+        "Greensleeves": 'A4 C5 D5 E5 F5 E5 D5 B4 G4 A4 B4 C5 A4 A4 G#4 A4 B4 G#4 E4 A4 C5 D5 E5 F5 E5 D5 B4 G4 A4 B4 C5 B4 A4 G#4 F#4 G#4 A4',
+        "Bella Ciao": 'E4 A4 B4 C5 A4 E4 A4 B4 C5 A4 E4 A4 B4 C5 B4 A4 C5 B4 A4 C5 B4 A4 E5 E5 D5 E5 F5 F5',
+        "Minuet in G": 'D5 G4 A4 B4 C5 D5 G4 G4 E5 C5 D5 E5 F#5 G5 G4 G4 C5 D5 C5 B4 A4 B4 C5 B4 A4 G4 F#4 G4 A4 B4 G4 A4',
+        "Blue Danube": 'D4 D4 F#4 A4 A4 A5 A5 F#5 F#5 D4 D4 F#4 A4 A4 A5 A5 G5 G5 C#4 C#4 E4 B4 B4 B5 B5 G5 G5',
+        "Over the Waves (Sobre las Olas)": 'E4 D#4 E4 G4 F#4 E4 D#4 E4 B4 A4 G#4 A4 C5 B4 A4 G#4 A4 F#4 E4 D#4 E4 G4 F#4',
+        "The Entertainer": 'D4 D#4 E4 C5 E4 C5 E4 C5 C5 D5 D#5 E5 C5 D5 E5 B4 D5 C5 D4 D#4 E4 C5 E4 C5 E4 C5 A4 G4 F#4 A4 C5 E5 D5 C5 A4 D5',
+        "Westminster Chimes": 'E4 C4 D4 G3 G3 D4 E4 C4 E4 D4 C4 G3 G3 D4 E4 C4 C4 E4 D4 G3',
+        "Swan Lake": 'F#4 B3 C#4 D4 E4 F#4 D4 F#4 D4 F#4 B3 D4 B3 G3 D4 B3',
+        "Skaters Waltz": 'D4 F#4 A4 A4 B4 A4 G4 F#4 E4 E4 A3 C#4 E4 E4 F#4 E4 D4 C#4 D4',
+        "Super Mario Bros overworld": 'E5 E5 E5 C5 E5 G5 G4 C5 G4 E4 A4 B4 Bb4 A4 G4 E5 G5 A5 F5 G5 E5 C5 D5 B4',
+        "Zelda overworld": 'Bb4 F4 Bb4 Ab4 Gb4 Ab4 Bb4 F4 Bb4 C5 D5 Eb5 F5 F5 F5 Gb5 Ab5 Bb5',
+        "Zeldas Lullaby": 'B4 D5 A4 G4 A4 B4 D5 A4 B4 D5 A5 G5 D5 C5 B4 A4',
+        "Song of Storms": 'D4 F4 D5 D4 F4 D5 E5 F5 E5 F5 E5 C5 A4',
+        "Final Fantasy prelude": 'C4 D4 E4 G4 C5 D5 E5 G5 C6 G5 E5 D5 C5 G4 E4 D4 A3 B3 C4 E4 A4 B4 C5 E5 A5 E5 C5 B4 A4 E4 C4 B3',
+        "Pac-Man intro": 'B4 B5 F#5 D#5 B5 F#5 D#5 C5 C6 G5 E5 C6 G5 E5 B4 B5 F#5 D#5 B5 F#5 D#5 D#5 E5 F5 F5 F#5 G5 G5 G#5 A5 B5',
+        "Close Encounters": 'D5 E5 C5 C4 G4',
+      };
+      const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const midiOf = n => { const m = /^([A-G])(#|b)?(\d)$/.exec(n); return SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1); };
+      const known = new Map();
+      for (const [k, v] of Object.entries(KNOWN)) { const m = v.split(' ').map(midiOf); for (let i = 0; i + 3 < m.length; i++) { const r = [1, 2, 3].map(j => m[i + j] - m[i + j - 1]).join(','); if (!known.has(r)) known.set(r, k); } }
+      const shared = [], cells = [];
+      for (let h = 0; h <= 6; h++) {
+        const p = [0, 1, 2, 3].map(n => Math.round(12 * Math.log2(bossPitch(n, h) / 440) + 69));
+        cells.push(p.join(' '));
+        for (let i = 0; i < 4; i++) { const r = [1, 2, 3].map(j => p[(i + j) % 4] - p[(i + j - 1) % 4]).join(','); if (known.has(r)) shared.push(`${h} hits: ${r} (${known.get(r)})`); }
+      }
+      // The instrument: round 11's cell must be caught (Korobeiniki).
+      const kor = [3, 4, -2].join(','), caught = known.get(kor);
+      rec('boss-cell', 'the carousel\'s four-note cell, looped, at every number of hits, shares no four-note interval run with any of the known tunes (Korobeiniki, nursery tunes, waltzes, music-box standards, chimes, game themes); round 11\'s A C E D is caught',
+          Object.keys(KNOWN).length >= 30 && known.size > 300 && /Korobeiniki/.test(caught || '') && shared.length === 0,
+          `${Object.keys(KNOWN).length} tunes, ${known.size} runs; the cell by hits (MIDI) ${cells.join(' | ')}; ${shared.length ? 'SHARED ' + shared.join('; ') : 'none shared'}; A C E D's 3,4,-2 found in ${caught || 'NOTHING'}`);
+    }
+    // THE WIND-DOWN AND THE SILENCE (R5, T2). bossGrind's sound: the dominant
+    // pitch in each 100 ms window from 0.3 s to 1.2 s falls at every window,
+    // 1.5-2.5 octaves in all; through the phone it is under -60 dBFS (10 ms
+    // RMS) from 1.3 s; 1.3-1.7 s is silent. The clear jingle called 0.3 s
+    // after the hit (him at the box at once) waits: its first onset at 1.7 s
+    // or later, nothing of it before. Called at 3.0 s it starts within 10 ms;
+    // with no finish before it, at once.
+    {
+      const dominant = (x, a, b) => {
+        const Mz = 16384, re = new Float64Array(Mz), im = new Float64Array(Mz), L = b - a;
+        for (let k = 0; k < L; k++) re[k] = x[a + k] * (0.5 - 0.5 * Math.cos(2 * Math.PI * k / (L - 1)));
+        fft(re, im);
+        let best = 0, bk = 0;
+        for (let k = Math.ceil(200 * Mz / SR); k < Mz / 2; k++) { const m = Math.hypot(re[k], im[k]); if (m > best) { best = m; bk = k; } }
+        return bk * SR / Mz;
+      };
+      const g = await render(() => Sfx.bossGrind(), 3), gh = highpass(g);
+      const pitches = []; for (let w = 0; w < 9; w++) pitches.push(dominant(g, Math.round((0.3 + w * 0.1) * SR), Math.round((0.4 + w * 0.1) * SR)));
+      const falls = pitches.every((p, i) => i === 0 || p < pitches[i - 1]);
+      const oct = Math.log2(pitches[0] / pitches[8]);
+      const W10 = Math.round(SR * 0.01);
+      let lastLoud = 0; for (let i = 0; i + W10 <= gh.length; i += W10) if (rmsOf(gh, i, i + W10) > 1e-3) lastLoud = (i + W10) / SR;
+      let gap = 0; for (let i = Math.round(1.3 * SR); i < Math.round(1.7 * SR); i++) gap = Math.max(gap, Math.abs(gh[i]));
+      // The jingle's own part: the finish with it, less the finish alone (the
+      // same seed, so the same noise), then its first onset.
+      // The first sample over -60 dBFS: the two renders differ by ~1e-8
+      // elsewhere. (A 10 ms window here read 8 ms early: a window that starts
+      // before a sound already holds it.)
+      const firstOnset = x => { for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > 1e-3) return i / SR; return Infinity; };
+      const minus = (a, b) => a.map((v, i) => v - b[i]);
+      const early = minus(await render(() => Sfx.bossGrind(), 4, { at: [{ t: 0.3, f: () => Sfx.levelClear() }] }), await render(() => Sfx.bossGrind(), 4));
+      const late = minus(await render(() => Sfx.bossGrind(), 5, { at: [{ t: 3.0, f: () => Sfx.levelClear() }] }), await render(() => Sfx.bossGrind(), 5));
+      const alone = await render(() => Sfx.levelClear(), 3);
+      const tEarly = firstOnset(early), tLate = firstOnset(late) - 3.0, tAlone = firstOnset(alone);
+      const waits = tEarly >= 1.7 - 1e-3, prompt = tLate >= -1e-3 && tLate <= 0.01 && tAlone <= 0.01;
+      rec('boss-finish', 'the seventh hit\'s sound winds the tune down: its pitch falls in every 100 ms from 0.3 s to 1.2 s, 1.5-2.5 octaves in all; it is done by 1.3 s and 1.3-1.7 s is silent; the clear jingle waits for 1.7 s if he reaches the box sooner, and plays at once otherwise',
+          falls && oct >= 1.5 && oct <= 2.5 && lastLoud <= 1.3 && gap < 1e-3 && waits && prompt,
+          `pitch by window ${pitches.map(p => p.toFixed(0)).join(' ')} Hz (falls ${falls}), ${oct.toFixed(2)} octaves; last 10 ms over -60 dB ends ${lastLoud.toFixed(2)} s; 1.3-1.7 s peak ${db(gap)}; ` +
+          `the jingle called at 0.3 s starts ${tEarly.toFixed(3)} s, at 3.0 s starts +${(tLate * 1000).toFixed(1)} ms, alone ${(tAlone * 1000).toFixed(1)} ms`);
     }
 
     // -------------------------------------------------------- distinctness --
@@ -1054,6 +1218,119 @@ async function runAudioTestsAsWas() {
           `freed ${t.freed}, spread ${player.spread > 0 ? 'on' : 'off'}; rescue ×${n}, ×${n2} five frames later`);
     }
 
+    // THE CAROUSEL'S TUNE IN THE LOOP (round 11b, R2-R3): the boss on, the
+    // fight on, 2 s at each number of hits. Each quarter turn plays one
+    // note, told how many hits it has taken; the notes a second rise at
+    // every hit and stay at 7 or under.
+    {
+      const keepSw = { boss: settings.boss, drain: settings.drain };
+      const rates = [], wrongArg = [];
+      try {
+        settings.boss = true; settings.drain = false; calm();
+        enemies.forEach(e => { e.alive = e.kind === 'b'; });
+        const b = enemies.find(e => e.kind === 'b');
+        player.x = 312 * TILE + 2; player.y = GROUND_ROW * TILE - player.h; player.vx = player.vy = 0; player.invuln = 9999;
+        for (let i = 0; i < 400 && b.phase !== 'fight'; i++) step(1);
+        for (let h = 0; h <= 6; h++) {
+          b.hits = h; player.invuln = 9999;
+          // The rate from the notes' own spacing over 4 s (a count in 2 s is
+          // whole notes, and 3.6 and 4.4 a second both counted 8).
+          const at = [], s = spy(['bossNote']);
+          for (let f = 0; f < 240; f++) { const n0 = s.log.length; step(1); if (s.log.length > n0) at.push(f / 60); }
+          s.done();
+          rates.push(at.length > 1 ? +((at.length - 1) / (at[at.length - 1] - at[0])).toFixed(2) : 0);
+          if (s.log.some(l => l.a[1] !== h)) wrongArg.push(h);
+        }
+      } finally { Object.assign(settings, keepSw); reset(); }
+      const rises = rates.every((r, i) => i === 0 || r > rates[i - 1]);
+      rec('boss-ramp', 'in the loop the tune\'s notes come faster at every hit, 7 a second or fewer at the top, each told the hits taken',
+          rates.length === 7 && rates[0] > 0 && rises && Math.max(...rates) <= 7 && wrongArg.length === 0,
+          `notes a second by hits: ${rates.join(', ')}; rises ${rises}; ${wrongArg.length ? 'WRONG HITS PASSED at ' + wrongArg.join(', ') : 'each note told its hits'}`);
+    }
+    // THE SEVENTH HIT (round 11b, T1 and R4): the boss on, six hits in. The
+    // first six ask no hold (as at ex-r11); the seventh asks 0.25 s, which the
+    // real frame (tick) holds for 13-17 frames at 60 a second. The music is
+    // stopped and hushed: Music.start(), which every cue goes through (the
+    // pause and back, the music button, the first tap), can't restart it;
+    // the cut silences what was booked (Audio2.cut, from both Music.hush and
+    // bossGrind; an offline render with the music booked: under -60 dBFS
+    // 50 ms after the cut). A restart (reset) lets it play again.
+    {
+      const keepSw = { boss: settings.boss, drain: settings.drain };
+      const r = {};
+      const wasPlaying = Music.playing;
+      const realCut = Audio2.cut; let cuts = 0;
+      try {
+        settings.boss = true; settings.drain = false; calm();
+        enemies.forEach(e => { e.alive = e.kind === 'b'; });
+        const b = enemies.find(e => e.kind === 'b');
+        player.x = 312 * TILE + 2; player.y = GROUND_ROW * TILE - player.h; player.vx = player.vy = 0; player.invuln = 9999;
+        for (let i = 0; i < 400 && b.phase !== 'fight'; i++) step(1);
+        const asked = [];
+        for (let h = 0; h < 6; h++) { Fx.clear(); bossHit(b); asked.push(Fx.holding); }
+        r.six = asked;
+        Sfx.init(); Music.start(); r.before = Music.playing;
+        Audio2.cut = function () { cuts++; return realCut.apply(this, arguments); };
+        const s = spy(['bossGrind']);
+        Fx.clear(); bossHit(b); s.done();
+        r.grind = s.count('bossGrind'); r.hits = b.hits; r.asked = Fx.holding;
+        r.after = Music.playing; r.hushed = Music.hushed; r.cuts = cuts;
+        Music.start(); r.cue = Music.playing;
+        let n = 0; while (n < 60 && tick(1 / 60)) n++;
+        r.frames = n;
+        reset(); r.unhushed = !Music.hushed; Music.start(); r.again = Music.playing;
+      } finally { Audio2.cut = realCut; Music.stop(); Object.assign(settings, keepSw); reset(); if (wasPlaying) Music.start(); }
+      // bossGrind cuts too, in its own right (a render of it alone is all the
+      // offline check below needs).
+      let grindCuts = 0;
+      Audio2.cut = function () { grindCuts++; return realCut.apply(this, arguments); };
+      try { await render(() => Sfx.bossGrind(), 0.1); } finally { Audio2.cut = realCut; }
+      const W10 = Math.round(SR * 0.01);
+      const rmsOf = (x, a, z) => { let e = 0; for (let i = a; i < z; i++) e += x[i] * x[i]; return Math.sqrt(e / Math.max(1, z - a)); };
+      const book = () => Music.bookAhead(4 * Music.BAR, null, { from: Music.INTRO, layer: 2 });
+      const open = await render(book, 3), shut = await render(book, 3, { at: [{ t: 1.0, f: () => Audio2.cut() }, { t: 1.1, f: () => Audio2.duck(0.3, 1.8) }] });   // a duck (the clear jingle's) can't undo the cut
+      // Uncut, the music over the stretch (its quietest 10 ms fall between
+      // notes, so the whole stretch); cut, its loudest 10 ms.
+      const openMin = rmsOf(open, Math.round(1.05 * SR), Math.round(1.75 * SR));
+      let shutMax = 0;
+      for (let i = Math.round(1.05 * SR); i + W10 <= Math.round(1.75 * SR); i += W10) shutMax = Math.max(shutMax, rmsOf(shut, i, i + W10));
+      const holdOk = r.six.every(v => v === 0) && Math.abs(r.asked - 0.25) < 1e-9 && r.frames >= 13 && r.frames <= 17;
+      const cutOk = r.before && !r.after && r.hushed && !r.cue && r.cuts >= 1 && grindCuts === 1 && openMin > 1e-3 && shutMax < 1e-3;
+      rec('boss-finish', 'the seventh hit holds 0.25 s (13-17 real frames) where hits 1-6 hold nothing; it plays bossGrind once, the music stops and no cue restarts it until the level begins again; the cut silences what was booked within 50 ms, and a duck does not undo it',
+          r.grind === 1 && r.hits === 7 && holdOk && cutOk && r.unhushed && r.again,
+          `hits 1-6 asked ${r.six.join(', ')} s; the 7th asked ${r.asked} s, held ${r.frames} frames; bossGrind ×${r.grind}; ` +
+          `music playing ${r.before} → ${r.after}, hushed ${r.hushed}, a cue restarts it ${r.cue}; cut ×${r.cuts} in the hit, ×${grindCuts} in bossGrind; ` +
+          `booked music 1.05-1.75 s: ${db(openMin)} uncut, loudest ${db(shutMax)} cut at 1.0 s and ducked at 1.1 s; after a restart hushed ${!r.unhushed}, plays ${r.again}`);
+    }
+
+    // A COLLAPSE AFTER THE SEVENTH HIT (review 11b N2, the coordinator's
+    // ruling): the respawn lifts the cut-out and the music plays again, with
+    // the game started and the music on; with the music turned off it stays
+    // off, and a respawn with nothing cut starts nothing.
+    {
+      const keepSw = { boss: settings.boss, drain: settings.drain }, keepStarted = started, wasPlaying = Music.playing;
+      const r = {};
+      try {
+        settings.boss = true; settings.drain = false; calm();
+        enemies.forEach(e => { e.alive = e.kind === 'b'; });
+        const b = enemies.find(e => e.kind === 'b');
+        player.x = 312 * TILE + 2; player.y = GROUND_ROW * TILE - player.h; player.vx = player.vy = 0; player.invuln = 9999;
+        for (let i = 0; i < 400 && b.phase !== 'fight'; i++) step(1);
+        b.hits = 6; b.inv = 0;
+        Sfx.init(); started = true; Music.stop();
+        Music.start(); bossHit(b); r.cut = Music.hushed && !Music.playing;
+        respawn(); r.back = !Music.hushed && Music.playing;
+        // The music turned off by the player: the cut is lifted, nothing plays.
+        Music.stop(); Music.hush(); Audio2.musicOn = false;
+        respawn(); r.offStays = !Music.hushed && !Music.playing;
+        Audio2.musicOn = true;
+        // Nothing cut: a respawn starts nothing.
+        Music.stop(); respawn(); r.plain = !Music.playing;
+      } finally { Audio2.musicOn = true; Music.stop(); started = keepStarted; Object.assign(settings, keepSw); reset(); if (wasPlaying) Music.start(); }
+      rec('boss-finish', 'a collapse after the seventh hit brings the level music back at the respawn (music on); with the music turned off it stays off, and a respawn with nothing cut starts nothing',
+          r.cut && r.back && r.offStays && r.plain,
+          `cut on the hit ${r.cut}; playing after the respawn ${r.back}; music off stays off ${r.offStays}; plain respawn starts nothing ${r.plain}`);
+    }
     // LEVEL END: levelClear, not rescue. This line called rescue() until
     // phase 4, so the level ended on the sound of winding a toy up.
     {

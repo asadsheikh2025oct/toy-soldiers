@@ -1526,6 +1526,99 @@ is reverted (it is Fahad's direction).
 
 ---
 
+## Round 11b: the boss's big finish (written before building, 2026-12-17)
+
+*Fahad approved idea #1 of `RESEARCH-PLATFORMER-ENGAGEMENT.md` §3 ("Yes,
+after review", then "Start round 11b"). Audio and hit-stop only, behind the
+existing `boss` switch. The bands are written here before any code and don't
+change after measuring. A miss is reverted, never re-banded, and there are no
+waivers.*
+
+**Baselines** (`ex-r11`, 8802925): boss on, drain on **25bac5e7**; boss on,
+drain off **454f389a**; boss off **18b11d7f** / **9262c5ef** (48 runs each).
+
+**Scope** (`audio.js`, `game.js`, `test-audio.js`; nothing in `carousel.js`,
+the map or `draw()`):
+1. **The tune ramp.** The carousel already plays a music-box cell, one note a
+   quarter turn: A5 C6 E6 D6 (round 11's; replaced on Fahad's word by A5 D6 B5 E6, below). It is kept
+   as the tune, and it climbs **one step of D dorian** (the track's key and
+   mode) with each hit: at 1 hit B5 D6 F6 E6, at 6 hits G6 B6 D7 C7. Its tempo
+   is the quarter-turn rate, which already rises ×1/0.82 a hit with the spin.
+   **Caps:** the top note is D7 (2349 Hz) and the top rate 7 notes a second
+   (6 hits: 4 / 0.608 s = 6.6).
+2. **The 7th hit:**
+   - a hit-stop of **0.25 s** (15 frames), where it was `HOLD` (0.05 s); hits
+     1–6 keep no hold, as at `ex-r11`;
+   - **the level music cuts out** (its gain to 0 in 30 ms, the sequencer
+     stopped) and **stays out** until the level is cleared or restarted;
+   - `bossGrind` becomes the finish: a tin clank on the hit, then from 0.25 s
+     (when the hold lets go and the carousel starts its 1.0 s grind) **the tune
+     winds down**: its notes slowing and falling in a glissando, about two
+     octaves over 1.0 s, over the slowing ratchet. *(Made concrete before any
+     measuring: the glissando is the tune's tines running down every step of
+     D dorian from D7, the top of the ramp, to D5, each later than the last,
+     over a quiet sliding tone. Cycling the cell while it fell would rise
+     note to note, and R5 asks it to fall.)*
+   - **a beat of silence**, 0.4 s;
+   - **then the clear jingle,** when he reaches the box: `levelClear` waits for
+     the end of that silence (1.7 s after the hit) if he gets there sooner, and
+     plays at once if later.
+3. **The switch:** all of it happens only on the boss's 7th hit, so with the
+   switch off nothing is reached.
+
+**The tune: a new cell, A5 D6 B5 E6** *(Fahad, 2026-12-17: "Yes, replace
+it")*. Review 11b found that round 11's cell, A C E D, is exactly the first
+four notes of the second line of "Korobeiniki" (the Tetris theme), and 11b's
+speeding-up added to the likeness. It is replaced for the whole fight (round
+11's tune and 11b's ramp). The new cell is two rising fourths, the second a
+step above the first (A up to D, B up to E), played evenly and looped, like a
+chime. Same key and mode (D dorian), same register, same rhythm; the ramp is
+the same mechanism (one step of D dorian a hit, capped at 6 hits: G6 C7 A6
+D7, the top still D7).
+
+**Why it is clear.** test-audio's `[boss-cell]` takes every four-note run of
+the looped cell (each rotation, three intervals) at every number of hits 0–6,
+as the game plays it, and holds it against every four-note run of 33 tunes,
+at the same intervals in any key: Korobeiniki (both lines), Twinkle, Frère
+Jacques, Mary Had a Little Lamb, Happy Birthday, Ode to Joy, Jingle Bells,
+London Bridge, Row Your Boat, Hot Cross Buns, Old MacDonald, Pop Goes the
+Weasel, Brahms' Lullaby, Rock-a-bye Baby, Hickory Dickory Dock, Itsy Bitsy
+Spider, Für Elise, Greensleeves, Bella Ciao, Minuet in G, the Blue Danube,
+Over the Waves (Sobre las Olas), The Entertainer, the Westminster chimes,
+Swan Lake, the Skaters' Waltz, Super Mario Bros, Zelda's overworld, Zelda's
+Lullaby, the Song of Storms, the Final Fantasy prelude, Pac-Man and Close
+Encounters. **None shares a run.** The old cell is caught (Korobeiniki and
+The Entertainer). The tunes are typed from memory as note names, so this
+catches only what is listed and as well as it was remembered; "The Carousel
+Waltz" is not in it (not remembered well enough to type), and the reviewer's
+and Fahad's ears stay the last check. The cell was found by trying every
+four-note D dorian cell of different notes in A5–E6 against the list: a
+handful pass, and this one was picked for sounding like a music box. The
+wind-down is a plain falling D dorian scale, which is not a tune.
+
+**Bands:**
+
+| # | Band |
+|---|---|
+| **P1** | **Play unchanged.** Boss on: **25bac5e7** (drain on) and **454f389a** (drain off), all 48 runs. (The bots step `update()` and never `tick()`, so the hold cannot reach them; any change at all is a miss.) Boss off: **18b11d7f** / **9262c5ef**. B1–B4 and B7 then hold as round 11 measured them. |
+| **P2** | **The map** byte-equal; `node build-level.js --check` ok. |
+| **T1** | **The 7th hit's hold is 0.2–0.3 s, measured in the running loop** (the real `requestAnimationFrame` loop, frames held counted against `performance.now()`), and 13–17 frames of `tick(1/60)`. Hits 1–6 ask no hold, as at `ex-r11`. *(Corrected before any measuring, 2026-12-17: this said "ask `HOLD` (0.05 s), as before". At `ex-r11` only the 7th hit held, for `HOLD`; hits 1–6 had none, and keep none.)* |
+| **T2** | **The wind-down and the silence fit before the clear jingle, with no overlap.** Rendered: the finish's sound has ended (below −60 dBFS through the phone's high-pass) by 1.3 s; 1.3–1.7 s is silent; `levelClear` called at 0.3 s (him at the box at once) has its first onset at 1.7 s or later and none before; called at 3.0 s, it starts within 10 ms (no wait when there is nothing to wait for); with no finish it starts at once, as now. |
+| **R1** | **The ramp is heard at every hit:** `bossNote` at 0–6 hits each clears −40 dBFS through the phone's high-pass, and each is louder than the arena music's (L2) median 35 ms moment. |
+| **R2** | **Its steps are monotone:** the first note's measured pitch rises at every hit, 0 to 6 (each within ±0.3 semitone of its D dorian note), and in the loop the notes a second rise at every hit. |
+| **R3** | **The caps:** no note above 2349 Hz (+0.3 semitone); no more than 7 notes a second at 6 hits; `bossNote(n)` with no hits given is round 11's note, within 1e-6. |
+| **R4** | **The cut-out:** in the loop, on the 7th hit the music stops and its gain falls under 0.01 within 50 ms; a music cue (pause and back, the music button) can't restart it before the clear; after a restart (R / Play again) it plays again. |
+| **R5** | **The wind-down falls:** the dominant pitch in successive 100 ms windows from 0.3 s to 1.2 s falls at every window, by about two octaves in all (1.5–2.5). |
+| **S1** | **test-audio** passes, with R1–R5 and T2 as new checks (`[boss-ramp]`, `[boss-finish]`), each broken once on purpose. The voice set is unchanged (`bossGrind` *is* the finish). `[distinct]` still passes with the new `bossGrind`: no pair alike in both spectrum and envelope, and none with the hero's sounds. **One reading written now:** `[slot]`'s "the rescue toy's wind is the longest sound in play" leaves out `bossGrind`, as it leaves out `levelClear` and `jingle`: it is the level's finish, after the last toy has stopped. `[level]`'s 2.5 s still holds it. |
+| **S2** | **Suites:** 395/398 or better twice in one fresh page, with only `[sprayer]`, `[rank]` and `[toggle]` missing; test-boss 12/12. |
+| **S3** | **`draw()` is unchanged:** no line of `draw()` or `carousel.js` changes (read from the diff); p95 measured at the fight if a shown pane allows, else said so. |
+
+**When to revert:** a P or T miss reverts the hold and the cut-out to
+`ex-r11`; an R miss reverts the ramp (the cell stays as round 11's). A doubt
+on the tune goes to the coordinator, and on to Fahad.
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -3852,6 +3945,11 @@ The set B scorecard is re-run once to confirm the figures.
 **Two sounds changed for test-audio:**
 - `bossGrind` is now 0.75 s, under the wind-up's 0.90 s; [slot] keeps the
   rescue toy's wind-up the longest sound in play.
+  *(Round 11b, review 11b F2, the coordinator's ruling (a), 2026-12-17: 11b
+  made `bossGrind` the finish, 1.24 s, and narrowed [slot] to the sounds of
+  play before the finish: `bossGrind` is left out, like `levelClear`. The
+  7th hit already clears every web in flight, so nothing is in play during
+  it.)*
 - `bossLand` is a deep clunk and its bells. The first draft was too like
   the hero's landing ([distinct], spectrum 0.926 and envelope 0.955).
 
@@ -3935,3 +4033,110 @@ is measured against its floors as written before building):
 **Review 11 re-check:** the reviewer re-measured the final tree on a fresh copy and gave its OK, with no further fixes (addendum in `REVIEW-EX-R11.md`). The commit waits on the coordinator (bf8cb1f).
 
 **Fahad on the fights length (2026-12-17, relayed by the coordinator):** "22 seconds is fine". The ~22 s fight stands as measured. Committed as `ex-r11`.
+
+### Round 11b: the boss's big finish — built and measured (2026-12-17)
+
+**Read first:** this plan's round 11b section (the bands, written before any
+code), `ROUND-11-DESIGN.md`, `REVIEW-EX-R11.md`, idea #1 of
+`RESEARCH-PLATFORMER-ENGAGEMENT.md`.
+
+**What was built** (`audio.js`, `game.js`, `test-audio.js`; `carousel.js`, the
+map and `draw()` untouched):
+- `bossNote(n, hits)`: round 11's cell, one step of D dorian higher a hit,
+  held at 6 (`bossPitch`, outside `Sfx` so the voice set stays 22). The game
+  passes the hits.
+- The 7th hit: `Fx.hold(HOLD_FINISH)`, 0.25 s, where it was `HOLD`; then
+  `Music.hush()` (the sequencer stopped, `Audio2.cut()` takes the gain to 0
+  in 30 ms and back to 1 at 0.8 s; `Music.start` refuses until `reset()`
+  calls `unhush`).
+- `bossGrind` is the finish: a tin clank, then from 0.25 s a falling
+  glissando of tines, D7 down every step of D dorian to D5, slowing, over a
+  sliding tone and the slowing ratchet; done by 1.22 s. `Audio2.quiet(1.7)`;
+  `levelClear` waits out what is left of it.
+- **Found in my own review, fixed before measuring S2:** the clear jingle's
+  `duck()`, called within 0.8 s of the cut (him already at the box), cancelled
+  the cut and brought the music's booked tail back (−38.8 dB in an offline
+  render). `duck()` now leaves a cut alone for its 0.8 s, and `[boss-finish]`
+  ducks inside the cut (−180 dB fixed; the old `duck` brings it back).
+
+**Two corrections to the section, both before any measuring:** T1 said hits
+1–6 "ask `HOLD`, as before"; at `ex-r11` they ask no hold, and keep none. The
+wind-down was made concrete as a falling scale of the tines (cycling the cell
+while it fell would rise note to note, and R5 asks it to fall).
+
+**Measured:**
+
+| Band | Measured | |
+|---|---|---|
+| P1 | boss on: **25bac5e7** drain on, **454f389a** drain off; boss off **18b11d7f** / **9262c5ef**; all 48 runs; equal to `ex-r11` | met |
+| P2 | `node build-level.js --check` ok, the map matches | met |
+| T1 | the 7th hit asks 0.25 s; `tick(1/60)` holds 15 frames; hits 1–6 ask 0. In the running rAF loop the frames held add up to 0.250 s of game time (twice). **Wall-clock not measured:** the pane can't be shown from this session (the session isn't open in a window), and a hidden tab runs about 1 frame a second, each clamped to 0.05 s (5 frames, 5 s). The reviewer or the coordinator should time it in a shown pane. | met in game time; **wall-clock 0.223–0.247 s over five runs** (review 11b, the game's own `frame()` driven at ~59/s with `performance.now()` timestamps) |
+| T2 | finish under −60 dB from 1.22 s; 1.3–1.7 s peak −80.3 dB; the jingle called at 0.3 s starts at 1.700 s; at 3.0 s, +1.4 ms; alone, 0.2 ms | met |
+| R1 | `bossNote` at 0–6 hits: −28.3 to −28.8 dB through the phone; best 35 ms −37.7 dB against the arena music's (L2) median 35 ms −51.1 dB | met |
+| R2 | first note 880.0 987.8 1046.5 1174.7 1318.5 1396.9 1568.0 Hz (each on its D dorian note, each higher); in the loop 2, 2.44, 2.97, 3.62, 4.42, 5.38, 6.58 notes a second | met |
+| R3 | top cell 1568.0 1976.5 2350.2 2093.6 Hz (D7 +0.01 semitone); 9 hits = 6 hits; top rate 6.58/s; `bossNote(n)` = `bossNote(n, 0)` within 3.7e-9, at 880 / 1047 / 1319 / 1175 | met |
+| R4 | music playing → stopped and hushed on the 7th hit; `Music.start()` refuses; booked music cut to −180 dB from 1.05 s (uncut −42.9 dB), a duck inside the cut included; after `reset()` it plays | met |
+| R5 | pitch by 100 ms window 1962 1561 1314 1165 985 875 778 657 584 Hz: falls at every window, 1.75 octaves | met |
+| S1 | test-audio **60/60** (56 + 4 new); voice set unchanged (22); `[distinct]` closest pairs rewind/web and pop/bossNote as before, bossGrind/levelClear spec 0.722 env 0.703; `[slot]` leaves out bossGrind as written | met |
+| S2 | the twelve suites twice in one fresh page, on the final tree: **399/402 both passes** (395/398 as before, plus test-audio's 4 new), missing only `[sprayer]`, `[rank]`, `[toggle]`; test-boss **12/12**; the four hashes re-measured on the final tree in a fresh page, all equal | met |
+| S3 | no line of `draw()` or `carousel.js` changed (diff); p95 not measured: no shown pane | met by the diff |
+
+**Each new check broken once, in one run** (each break touches only what its
+own check guards): the game passing no hits (`[boss-ramp]` in the loop: wrong
+hits at 0–6); `bossPitch` ignoring hits (`[boss-ramp]` render: tuned false);
+`levelClear` not waiting (`[boss-finish]` render: the jingle at 0.302 s); the
+7th hit back to `HOLD` (`[boss-finish]` in the loop: 0.05 s, 3 frames).
+56/60, exactly those four. The duck clause added after: its break measured in
+the page (old `duck`: −38.8 dB against the −60 dB bar).
+
+**Three instrument fixes in my new checks after their first run** (the bands'
+figures unchanged): the jingle's onset was read from the start of a 10 ms
+window that already held it (1.692 s for a jingle at 1.700 s); now the first
+sample over −60 dB. The loop's rate was a 2 s count in whole notes (3.6 and
+4.4 a second both 8); now from the notes' spacing over 4 s. The uncut music's
+baseline was its quietest 10 ms, which falls between notes; now its level
+over the stretch.
+
+**Review 11b** (`REVIEW-EX-R11B.md`): every band met on the reviewer's own
+measures (hashes, suites 399/402 twice, test-boss 12/12, test-audio 60/60, eight
+breaks all caught; the hold 0.223–0.247 s wall-clock). **F1, applied:** the
+cell A C E D is the start of Korobeiniki's (Tetris's) second line; the plan,
+the comment above `Sfx.bossNote` and `FOR-FAHAD.md` now say so and ask Fahad
+(Q1), where they had said it matched nothing. **The commit waits for Fahad's
+answer**, as "When I stop and ask" says for a melody in question. Not taken:
+N1 (the detail line's "rises" figure), left for the coordinator.
+
+**N2, fixed on the coordinator's ruling (2026-12-17: "a silent walk back reads
+as a bug"; a behaviour fix, not a band change):** `respawn()` lifts the
+cut-out and `resumeMusic()` starts the level music again, only when it was
+cut; music the player turned off stays off. Pinned by a new `[boss-finish]`
+check in test-audio's in-game part (cut on the hit; playing after the
+respawn; off stays off; a plain respawn starts nothing): **61/61**. Broken
+once (the line removed): **60/61**, that check alone ("playing after the
+respawn false"). The four hashes re-measured on the fixed tree in a fresh
+page: 25bac5e7 / 454f389a / 18b11d7f / 9262c5ef, all equal to `ex-r11`. The
+other suites were not re-run: the line acts only after a cut, which no
+existing suite makes. A RE-GO for N2 alone went to the reviewer.
+
+**F2, the coordinator's ruling (a), 2026-12-17:** the longer grind stands;
+`[slot]` guards the sounds of play before the finish. Noted in round 11's log
+line. No web change: the 7th hit already clears every web in flight
+(`bossHit`, `ebullets.filter(b => !b.web)`), as the reviewer showed.
+
+**The new cell (Fahad, 2026-12-17, on review 11b's Q1: "Yes, replace it"):**
+A5 D6 B5 E6, D dorian degrees 4 7 5 8, for the whole fight (round 11's tune
+and 11b's ramp); at 6 hits G6 C7 A6 D7. Found by trying every four-note D
+dorian cell of four different notes in A5–E6 (spanning at least a fourth)
+against the 33-tune list: a handful pass at every hit level; this one was
+picked as the most chime-like. The coordinator's bands for it:
+
+| Band | Measured | |
+|---|---|---|
+| The four play hashes equal `ex-r11` | 25bac5e7 / 454f389a / 18b11d7f / 9262c5ef, fresh page | met |
+| test-audio and test-boss pass | test-audio **62/62** (60 + N2's check + `[boss-cell]`); test-boss **12/12** | met |
+| The new-cell check broken once with the old cell | `bossPitch` back to A C E D in the page: **60/62**, `[boss-cell]` (Korobeiniki's 3,4,−2 at 0, 3 and 4 hits) and `[boss-ramp]` (it pins the cell's pitches) | met |
+| Suites 399/402 or better | **401/404 both passes** in one fresh page (395/398 + 6 new in test-audio), missing only `[sprayer]`, `[rank]`, `[toggle]` | met |
+
+`[boss-ramp]`'s "with no hits given" clause now pins the new cell at 0 hits
+(880 / 1174.7 / 987.8 / 1318.5 Hz) where it pinned round 11's, as Fahad's
+decision requires; its first notes (A5 … G6) and cap (D7) are unchanged.

@@ -9,6 +9,55 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Round 11b: the boss's big finish (2026-12-17)
+
+Built from idea #1 you approved and reviewed, with the new carousel tune you
+asked for; committed once the review re-checks it. It is all sound
+and one freeze: nothing about how the fight plays has changed.
+- **The carousel's tune climbs with every hit.** Its little music-box tune
+  (four new notes, below) goes one step higher with each hit, and
+  faster, in step with the spin: from 2 notes a second at the start to about
+  6½ before the last hit. It stops climbing there, so it never gets shrill.
+- **The 7th hit:**
+  - the game freezes for a quarter of a second (other hits don't freeze);
+  - the level music cuts out at once;
+  - as the carousel grinds to a stop, the tune winds down like an overwound
+    music box: its notes run down two octaves, slower and slower;
+  - a short beat of silence;
+  - then the clear jingle, when you step into the toy box. If you get there
+    before the silence is over, the jingle waits for it.
+- **The music stays off** after the last hit until you clear the level or
+  start again. If you collapse before reaching the box, it comes back when
+  you get up at the flag.
+- **The switch:** the same one, "Carousel at the toy box" (C). Off, the level
+  is exactly as before.
+
+**The carousel's tune is new** (you said "Yes, replace it"). The old four
+notes were the start of the second line of the Tetris song. The new ones go
+"ding-DONG, ding-DONG": A up to D, then B up to E, round and round, a bit like
+a chime. It climbs a step with each hit, as before, and the freeze, the music
+cutting out and the wind-down are unchanged.
+- **Why it's clear:** a test holds every four notes in a row of it, at every
+  hit, against 33 tunes we know (Tetris, nursery songs like Twinkle and Frère
+  Jacques, waltzes like Over the Waves and the Blue Danube, Für Elise, The
+  Entertainer, Big Ben's chimes, and Mario, Zelda, Final Fantasy and
+  Pac-Man). None of them has those four notes in that shape. The old tune
+  fails that test, as it should.
+- The test only knows the tunes in it. If the new one reminds you of
+  anything, say so.
+
+**And: is the tune too shrill or too busy by the end?** By the last hit it
+plays about 6½ quick high notes a second, quietly. Exciting, or does it get on
+your nerves after a few tries?
+
+**To hear it:**
+1. In the game's folder run `npx serve -l 8082 .`, then open
+   **http://localhost:8082** and turn the sound and music on.
+2. Pause (P) and check the line "Carousel at the toy box: on (C)". If it
+   says off, press C and reload the page (it is on unless you turned it off).
+3. Play to the toy box and stop the three guards; the carousel wakes. Listen
+   to its tune climb as you hit the spider, and to the finish on the 7th hit.
+
 ## Round 11: the carousel and its tin spider (2026-12-17)
 
 Built from the design you approved, and waiting for its review.
@@ -159,6 +208,10 @@ designer is redrawing it on paper; nothing is built.
     webs, which meets the floors as first written, so the lowering no
     longer applies. The flinch is now 0.8 s, inside its range; every
     figure measures the same. Fahad: "22 seconds is fine".
+- **The carousel's four notes** (A C E D) are the start of the Tetris
+  theme's second line (round 11b review, Q1). Fahad, 2026-12-17: "Yes,
+  replace it". Round 11b wrote the new cell, A5 D6 B5 E6 (A up to D, B up to E); the freeze, cut-out,
+  wind-down and jingle stay.
 
 ## Round 10b: your six answers, built (2026-12-17)
 
