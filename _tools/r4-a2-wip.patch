@@ -1,0 +1,94 @@
+diff --git a/game.js b/game.js
+index 9eecf6b..a900371 100644
+--- a/game.js
++++ b/game.js
+@@ -565,6 +565,8 @@ const down = (v, dt) => (v - dt <= 1e-9 ? 0 : v - dt);
+ // 21-tick drawing for three rounds and four reviews without anyone noticing,
+ // because the check compared the declared number against itself.
+ const JUDDER = 21 / 60;
++// The jack's fan (round 4, A2): its shots' speed, and the angle between them.
++const JACK_SHOT = 130, JACK_FAN = 15 * Math.PI / 180;
+ const RISE   = 21 / 60;
+ const DROP   = 18 / 60;
+ 
+@@ -1386,8 +1388,16 @@ function update(dt) {
+         // same tail as `over()` on the way up and the same tail that made
+         // the soldier's wind-up 22 ticks behind a 21-tick drawing.
+         e.cool = down(e.cool, dt);
+-        if (e.cool <= 0 && sees && onScreen(e)) { fireAt(e, dx, dy, 170); e.cool = 0.75; }
+-        if (e.t > 2.4) { e.state = 'drop'; e.t = 0; }
++        // THE FAN (excitement round 4, A2): once a pop, three slower shots
++        // (JACK_SHOT), one on its bearing to you and one JACK_FAN either
++        // side, where it used to fire aimed 170 px/s shots every 0.75 s.
++        // Slower and spread, so it can be read and jumped.
++        if (!e.fanned && e.cool <= 0 && sees && onScreen(e)) {
++          const a = Math.atan2(dy, dx);
++          for (const k of [-1, 0, 1]) fireAt(e, Math.cos(a + k * JACK_FAN), Math.sin(a + k * JACK_FAN), JACK_SHOT);
++          e.fanned = true;
++        }
++        if (e.t > 2.4) { e.state = 'drop'; e.t = 0; e.fanned = false; }
+       } else if (e.state === 'drop') {
+         if (over(e.t, DROP)) { e.state = 'hide'; e.t = 0; }
+       }
+diff --git a/test-challenge.js b/test-challenge.js
+index 1160fe8..63a69c5 100644
+--- a/test-challenge.js
++++ b/test-challenge.js
+@@ -92,7 +92,13 @@ function runChallengeTests() {
+       fireAt = function (e, ...rest) {
+         firedAt.n++;
+         if (e.x + e.w < cam.x || e.x > cam.x + W) firedAt.offScreen++;
+-        return realFire.call(this, e, ...rest);
++        const n0 = ebullets.length, r = realFire.call(this, e, ...rest);
++        // THE DODGE (round 4, A2; the rule written at round 0): each shot
++        // noted as it leaves, with the moment the bot may act on it - at
++        // once for the careful bot, 0.2-0.4 s after for the person bot,
++        // drawn from a generator of the dodge's own.
++        for (let i = n0; i < ebullets.length; i++) ebullets[i].seeAt = t + (reacts ? 0.2 + 0.2 * dodgeRnd() : 0);
++        return r;
+       };
+       let t = 0, far = 0, lastProgress = 0, deathsSeen = 0, wait = 0, firstDeathX = null;
+       // THE SPRING (stage B). Both firing bots let go when the gun clicks
+@@ -109,7 +115,18 @@ function runChallengeTests() {
+       // - running and jumping on meanwhile, as a person still reacting would.
+       // It is the FAIR bar: it must clear every seed. The instant bot alone
+       // made all six seeds one run, identical to the tenth of a second.
+-      const botRnd = seeded(seed * 7919 + 13);
++      const botRnd = seeded(seed * 7919 + 13), dodgeRnd = seeded(seed * 104729 + 7);
++      // A shot whose straight path meets his box, as it stands this frame,
++      // within 0.5 s (round 0's rule for round 4).
++      const coming = () => ebullets.some(b => {
++        if (b.life <= 0 || b.seeAt == null || t < b.seeAt) return false;
++        for (let k = 0; k <= 30; k++) {
++          const x = b.x + b.vx * k / 60, y = b.y + b.vy * k / 60;
++          if (x < player.x + player.w && x + b.w > player.x && y < player.y + player.h && y + b.h > player.y) return true;
++        }
++        return false;
++      });
++      let dodge = 0, dodges = 0;
+       let lastSeen = null, sawAt = 0, react = 0;
+       // Wind lost to hits, read at the one place it is taken: unwind().
+       // Split by source: a tack calls unwind with no fromX, a toy (its
+@@ -148,6 +165,13 @@ function runChallengeTests() {
+           keys.jump = wantsJump();
+           if (!tg && !jack) wait = 0;
+         }
++        // THE DODGE (round 4, A2): careful and person, on the ground, jump
++        // a shot that is coming, and hold it 0.3 s - a full jump. In the
++        // air, nothing. Walker and sprayer never dodge.
++        if (kind === 'careful') {
++          if (dodge <= 0 && (player.onGround || player.coyote > 0) && !player.climb && coming()) { dodge = 0.3; dodges++; }
++          if (dodge > 0) { keys.jump = true; dodge -= 1 / 60; }
++        }
+         // THE CLIMBING HABIT (stage R3a), every bot alike: standing on something
+         // climbable that goes up, press jump - a fresh press, so it lets go a
+         // frame between tries - and once climbing, hold it to the top.
+@@ -183,7 +207,7 @@ function runChallengeTests() {
+       return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),
+                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
+                firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
+-               keys: pickups.map(p => p.taken) };
++               keys: pickups.map(p => p.taken), dodges };
+     } finally {
+       Math.random = rnd;
+       // eslint-disable-next-line no-global-assign
