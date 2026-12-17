@@ -1266,6 +1266,65 @@ finding:
 - **For Fahad:** green splits only with at least as many toys stopped (the
   reviewer's idea), 2.5 s splits, and listening to the rising kill sound.
 
+### Round 10b: Fahad's six answers (2026-12-17)
+
+Fahad answered the pause after round 10 and said "Yes, build them". The
+plan's section "Round 10b" (scope and bands, written before building) and
+its log.
+- **Built:**
+  - a quicker split is green only with at least the best's toys stopped
+    by that flag, otherwise signed in plain white. The best keeps the toys
+    by each flag. A best from before has no counts, so it shows white
+    until a new best time;
+  - splits stay up 2.0 s;
+  - the first flag moved from col 55 (in the duct soldier's patrol) to 44,
+    before the duct;
+  - the slipper redrawn as a flip-flop, lying flat at 22 px;
+  - the school bag redrawn as a child's backpack (flap, buckled straps,
+    zipped pocket, shoulder straps);
+  - the wind bar turns slate blue while the drain holds him at a quarter.
+- **Play untouched:** all 48 runs equal `ex-r10`'s, run for run, with
+  the drain on and off (9fb3f0d5 / 4a45bd61). No bot ever respawns at the
+  first flag, so moving it changed no run.
+- **The flag:**
+  - respawned there with the toys behind it up: 0 hits in 5 s, wind 100
+    (at 55: 2 hits, wind 50);
+  - with every toy up, no contact. The duct soldier can still take one
+    shot across the gap at about 3.5 s. No column the map's rules allow
+    avoids that;
+  - the start and the other four flags take no shot. Round 10's reviewer
+    agreed this probe and col 44.
+- **Three new or amended checks**, broken nine ways, each failing only its
+  own check.
+- **The bar's blue:** 8.4 : 1 against the median and 7.6 against the
+  brightest 5% where it shows (740×360). It never comes on with a hit.
+- **The art:** no toy reads worse at any spot; coverage unchanged. The
+  flip-flop's top is 22 px, nothing on it lighter than luma 0.444, and its
+  strap 2 px thin.
+- **The seeded contact sheet** differs from `ex-r10` only in the flag's
+  cell and the bag's cell.
+- **Stills for Fahad:** in `scorecard/`, `ex-r10b-*` (before and after).
+- **Committed** as `ex-r10b`, after its review (below).
+
+### Round 10b's review: the outcomes (2026-12-17, before `ex-r10b`)
+
+`REVIEW-EX-R10B.md` (lenses art and readability, plus systems): no
+blockers. Play is untouched, and the flag move is fair: the duct soldier's
+first shot comes 3.2 s or more after the respawn, and you can stop him
+first. The coordinator ruled on each finding:
+- **M1:** two real split-rule bugs passed `[splits]`. It now uses a best
+  with rising toy counts and checks the best is unchanged after a slower
+  run. Both bugs now fail, proved by re-breaking.
+- **M2:** the green split is a clear green (`#7fe39a`), not a mint that
+  read as white. Worst case 5.42 : 1 on its backing.
+- **m3, m5:** `[drain-held]` checks the bar's actual colour and a key
+  clearing it.
+- **To Fahad as questions:**
+  - a fixed notch at a quarter of the bar (M3: the blue shows on about 4
+    runs in 24);
+  - whether to push the bag toward a child's school bag (m2);
+  - whether to make the flip-flop's strap clearer at play size (m1).
+
 ## Parking lot
 
 - **Power tiers with the 3 s shield (round 9, M2's probe):** parked for
@@ -1280,7 +1339,7 @@ finding:
   fires from the screen's edge; blink frames leave the hero invisible on
   some frames; on touch the pads cover the bottom strip of the floor.
 
-- **From round 6:** the duct soldier patrols through flag 55: a point-blank shot and a contact hit in 5 s standing (wind 100 to 50). A note for the pause; a fix would be to his patrol or the flag. The waves' code, as built and reverted, is described in the plan's round 6 log (the patch was `_tools/wave-r6.js`, local only: `_tools/` is kept out of git by design, `.git/info/exclude`).
+- **From round 6:** the duct soldier patrols through flag 55: a point-blank shot and a contact hit in 5 s standing (wind 100 to 50). A note for the pause; a fix would be to his patrol or the flag. **Done in round 10b** (Fahad: "move the flag"): the flag is at col 44, before the duct. The waves' code, as built and reverted, is described in the plan's round 6 log (the patch was `_tools/wave-r6.js`, local only: `_tools/` is kept out of git by design, `.git/info/exclude`).
 
 Carried from `LEVEL1-REPORT.md`'s parking lot, which stays the record for
 level 1's findings. New items go here.

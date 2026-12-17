@@ -22,6 +22,10 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 .wind { width: 92px; height: 10px; border: 2px solid rgba(255,255,255,0.5); border-radius: 5px;
   background: rgba(0,0,0,0.45); overflow: hidden; }
 .wind i { display: block; height: 100%; background: linear-gradient(90deg, #e3c04a, #4cd38a); transition: width .12s; }
+/* Round 10b (taste call 15): the drain has run him down to a quarter and is
+   holding him there. A steady slate blue, no pulse and nothing red, so it
+   never reads as a hit (game.js, drainHeld). */
+.wind i.held { background: #a8bde0; }
 .hud .hot { color: #ffd36e; }
 /* Round 10: the chain under the spring, and a flag's split in the name's place.
    Each on a dark backing, so it reads on a bright patch of wall (REVIEW-EX-R10
@@ -32,8 +36,13 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
   padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,0.7); }
 .hud .chain:empty { display: none; }
 .hud .name.split { font-weight: bold; white-space: pre; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,0.7); }
-.hud .name.faster { color: #bfe3c8; }
+/* A clear green since round 10b's review (M2): with plain white now the
+   other answer, the old pale mint (#bfe3c8) read as white at 12 px. */
+.hud .name.faster { color: #7fe39a; }
 .hud .name.slower { color: #d8a08a; }
+/* Round 10b: a quicker split with fewer toys stopped than the best had by
+   that flag is plain white, signed, on the same backing: no praise. */
+.hud .name.level { color: #e8e8ea; }
 /* THE BRASS KEY at the wind bar's end (stage D): the key on his back, the
    thing a key pickup winds. Drawn in whole pixels with box-shadows: a bow,
    a shaft and a bit. Each click of the ratchet flips it, so it turns. */

@@ -276,9 +276,8 @@ function runTestsAsWas() {
   // m1). Toys keep their state across a collapse, so a respawn there can
   // find the shelf soldier (col 110) still up. At col 118 or 119 he took a
   // shot at you in 5 s standing (wind 100 to 75, measured in round 6); at
-  // 121, none. Pinned to this flag alone: flag 55 has its own fault (the
-  // duct soldier patrols through it), which the coordinator left for Fahad,
-  // so this is no rule over every flag. Respawn there with only the toys
+  // 121, none. Pinned to this flag alone, not a rule over every flag (the
+  // first flag has its own check, below). Respawn there with only the toys
   // behind it alive, stand 5 s, and lose no wind.
   {
     reset(); clear();
@@ -293,6 +292,40 @@ function runTestsAsWas() {
     rec('check', 'a respawn at the flag past the shelves (col 121) takes no fire in 5 s standing, with the toys behind it up',
         !!f && behind >= 1 && hits === 0 && player.wind === 100,
         f ? `flag at col ${f.flagX / TILE}, ${behind} toys behind it up, ${hits} hits, wind ${player.wind}` : 'no flag between cols 111 and 123');
+  }
+
+  // THE FIRST FLAG, OUT OF THE DUCT SOLDIER'S WALK (excitement round 10b;
+  // Fahad: "move the flag"). At col 55 it stood in his patrol (cols 49-69):
+  // respawned there with the toys behind it up, he shot you point-blank and
+  // walked into you, 100 to 50 in 5 s. Now it stands short of the duct, left
+  // of his whole patrol. Round 6's probe, as for flag 121: the toys behind it
+  // up, stand 5 s, lose nothing. And with EVERY toy up, nothing walks into
+  // you: he may still shoot across the gap (about 3.5 s from his start; not
+  // pinned, it is the fight ahead), but no toy touches you there.
+  {
+    const probe = all => {
+      reset(); clear();
+      const fi = spawn.checks.findIndex(c => c.flagX < 70 * TILE);
+      const f = spawn.checks[fi];
+      const duct = enemies.find(e => e.kind === 't' && e.x > 45 * TILE && e.x < 55 * TILE);
+      let behind = 0;
+      if (f) for (const e of enemies) { if (!all && e.x >= f.flagX) e.alive = false; else if (e.alive && e.x < f.flagX) behind++; }
+      if (f) { spawn.at = fi; spawn.wind = 100; respawn(); }
+      let hits = 0, contact = 0, w = player.wind;
+      for (let i = 0; i < 300 && f; i++) {
+        update(1 / 60);
+        if (player.wind < w) { hits++; if (enemies.some(e => e.alive && e.kind !== 's' && hit(player, e))) contact++; }
+        w = player.wind;
+      }
+      const r = { f, duct, behind, hits, contact, wind: player.wind };
+      clear(); return r;
+    };
+    const p = probe(false), a = probe(true);
+    const left = p.f && p.duct && p.f.flagX + TILE <= p.duct.min;
+    rec('check', 'the first flag stands short of the duct soldier\'s patrol: a respawn there takes no fire in 5 s standing with the toys behind it up, and with every toy up nothing walks into you',
+        !!p.f && !!left && p.behind >= 1 && p.hits === 0 && p.wind === 100 && a.contact === 0,
+        p.f ? `flag at col ${p.f.flagX / TILE}, his patrol from col ${p.duct ? p.duct.min / TILE : '?'}; toys behind up: ${p.behind} behind, ${p.hits} hits, wind ${p.wind}; ` +
+              `every toy up: ${a.hits} hits (${a.contact} by contact), wind ${a.wind}` : 'no flag before col 70');
   }
 
   // ---------------------------------------------------------------- assist --
@@ -1038,6 +1071,55 @@ function runTestsAsWas() {
       step(1);
       rec('drain', 'a key still gives 50 with wind running down',
           p.taken && near(player.wind, 90, 0.05), `taken ${p.taken}; 40 -> ${player.wind.toFixed(3)}`);
+
+      // THE DRAIN HELD ON THE BAR (round 10b, taste call 15): the fill turns
+      // its held colour only when the drain's own slide brings him to 25, and
+      // goes the moment the wind moves; never for a hit that lands on 25,
+      // never with the switch off. Read from the HUD itself after a paint.
+      {
+        const held = () => { paintHud(); const b = hudEl && hudEl.querySelector('.wind i'); return b ? b.classList.contains('held') : 'NO HUD'; };
+        const up = () => player.down <= 0 && !player.climb;
+        // What it LOOKS like, not just its class (REVIEW-EX-R10B m3): the
+        // plan's slate blue, flat, no gradient left over.
+        const looks = () => { paintHud(); const b = hudEl && hudEl.querySelector('.wind i'); if (!b) return 'NO HUD'; const cs = getComputedStyle(b); return cs.backgroundColor + ' / ' + cs.backgroundImage; };
+        // 30 to 25 takes 5 s of drain: held within a frame of arriving.
+        settings.drain = true; asleep(); atStart(); player.wind = 30; player.invuln = 0;
+        let n = 0, before = false;
+        while (player.wind > 25 + 1e-6 && n < 400) { if (held() === true) before = true; step(1); n++; }
+        const slid = { at: n, held: held(), wind: player.wind, up: up(), before };
+        step(60); const stays = held(), look = looks();
+        // A kill (+8) clears it on the next paint.
+        const e = enemies.find(o => o.kind === 't'); e.alive = true; e.x = cx(player) + 200; e.y = player.y + player.h - e.h;
+        kill(e, player.x); const afterKill = held();
+        // ...and the drain brings it back; then a hit from 25 clears it.
+        n = 0; while (player.wind > 25 + 1e-6 && n < 600) { step(1); n++; }
+        const again = held();
+        player.invuln = 0; unwind(25); const afterHit = held();
+        // A hit from 50 to 25 does not turn it on.
+        asleep(); atStart(); player.wind = 50; player.invuln = 0; step(1); unwind(player.wind - 25); step(1);
+        const hitTo25 = { held: held(), wind: player.wind };
+        // Switched off: from 30, 6 s, never on; and held at 25, switching it
+        // off takes the colour away on the next paint.
+        settings.drain = false; asleep(); atStart(); player.wind = 30; let offEver = false;
+        for (let i = 0; i < 360; i++) { step(1); if (held() === true) offEver = true; }
+        settings.drain = true; asleep(); atStart(); player.wind = 26; player.invuln = 0;
+        n = 0; while (player.wind > 25 + 1e-6 && n < 200) { step(1); n++; }
+        const heldThen = held(); settings.drain = false; if (held() === true) offEver = true; step(1); if (held() === true) offEver = true;
+        if (heldThen !== true) offEver = 'never held at 25';
+        // A key (+50) clears it too (m5).
+        settings.drain = true; asleep(); atStart(); player.wind = 26; player.invuln = 0;
+        n = 0; while (player.wind > 25 + 1e-6 && n < 200) { step(1); n++; }
+        const beforeKey = held(), p = pickups[0];
+        if (!p) throw new Error('test setup: no key');
+        p.taken = false; player.x = p.x + p.w / 2 - player.w / 2; player.y = p.y + p.h - player.h; player.vx = player.vy = 0; grace = 0; step(1);
+        const afterKey = { held: held(), taken: p.taken };
+        rec('drain-held', 'the bar turns its held colour when the drain brings him to 25, keeps it there, in slate blue, and loses it to a kill, a key, a hit or the switch going off; a hit onto 25 never shows it, nor does the switch off',
+            slid.held === true && !slid.before && slid.up && near(slid.wind, 25, 1e-6) && slid.at >= 290 && slid.at <= 310 && stays === true && look === 'rgb(168, 189, 224) / none' &&
+            beforeKey === true && afterKey.taken && afterKey.held === false &&
+            afterKill === false && again === true && afterHit === false && hitTo25.held === false && near(hitTo25.wind, 25, 1e-6) && offEver === false,
+            `slid to ${slid.wind.toFixed(3)} in ${slid.at} frames, held ${slid.held} (before ${slid.before}), a second on ${stays}, looks ${look}; after a kill ${afterKill}, back ${again}, ` +
+            `after a hit ${afterHit}; a hit 50 to ${hitTo25.wind.toFixed(2)}: ${hitTo25.held}; switch off ever ${offEver}; a key: ${beforeKey} -> ${afterKey.held} (taken ${afterKey.taken})`);
+      }
     } finally { settings.drain = keepDrain; clear(); reset(); }
   }
 

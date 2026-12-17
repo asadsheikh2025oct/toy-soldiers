@@ -1194,6 +1194,206 @@ moves a band: the window is fixed above, and R1 forbids any change to play.
 
 ---
 
+## Round 10b: Fahad's six answers (written before building, 2026-12-16)
+
+*At the pause after round 10, Fahad answered the open questions
+(`FOR-FAHAD.md`, "Answered … at the pause after round 10") and said "Yes,
+build them". This round builds six of those answers and nothing else. Out
+of scope: keys-only wind-up (undecided), the turnaround (he is listening),
+the 568-wide HUD overlap (round 12), the boss (round 11). No switch. The
+bands are written before building and don't change after measuring. A
+change that misses its band is reverted, not re-banded.*
+
+**Measured before writing** (`ex-r10`, c6dee50, a fresh page each):
+- `EX.start()`: 48 runs hash **9fb3f0d5** on all 42 fields, and
+  **4534a658** on `ex-r8`'s 41 fields with `chains3` as `null` (= round
+  10's R1).
+- **No bot collapses before col 282** on either camera, so no bot run ever
+  respawns at the first flag. The flag's move should therefore leave every
+  run as it is.
+- **Flag 55 probed:** respawn at the flag, wind 100, drain off, stand 300
+  frames, counting hits:
+  - **in place:** with only the toys behind it up (round 6's probe), 2 hits
+    and wind 50. With every toy up and the duct soldier anywhere on his lip
+    (cols 49–69), 1–4 hits, down to wind 0.
+  - **The map's own rules allow only cols 42–46 and 49–59.** The shelves'
+    pair reach (≤ 60) puts the flag at col ≥ 42. Section 65's
+    flag-in-range puts it at col ≤ 59. At col ≤ 40, section 38 takes the
+    flag as its own and fails flag-in-range (`--check`, in a copy).
+  - **Every column on his lip (49–59) is worse than col 55, or no
+    better.**
+  - **Cols 41–46 (before the duct), with the toys behind up:** 0 hits,
+    wind 100. The wall at 36–37 hides soldier 30.
+  - **Cols 41–46, with every toy up:** in reset state, 1 shot at
+    3.3–3.8 s, across the gap. None when he is at his lip's far end
+    (59–69), where he is after you have passed him.
+
+**Scope** (`game.js`, `style.css`, `room.js`, `build-level.js` with the
+map synced, new checks, and `scorecard-ex.js` only if a new field is
+needed):
+1. **Splits reward rushing.**
+   - The best keeps the toys stopped by each flag (`best.toys`, beside
+     `best.splits`, from the same run).
+   - A split at or under the best's (signed "−" or "±") shows green only
+     when this run has stopped at least as many toys by that flag as the
+     best run had. Otherwise it shows the signed figure in the HUD's plain
+     white, on the same dark backing.
+   - A slower split stays pale red. Fahad's rule speaks only of the
+     faster one.
+   - **A best saved before this change has no toy counts.** Its faster
+     splits show in plain white, never green, until a run sets a new best
+     time and stores counts. Green means better, not just quicker, and an
+     old best's toys are unknown. The figure itself still shows.
+2. **A split stays up 2.0 s** (`SPLIT_SHOW` 1.5 → 2.0). The flags are at
+   least 4.25 s apart for the careful bot, so a split never runs into the
+   next.
+3. **Flag 55 moves out of the duct soldier's patrol, before the duct:
+   col 44** (pending the reviewer's answer, logged).
+   - It stands 3 columns short of the gap and 5 short of his patrol, so a
+     respawn faces him across the gap. It is no longer in his walk.
+   - Every `--check` rule must pass, including the flag spacing: 3 → 44 →
+     121 is 41 and 77, both ≤ 90.
+   - **The comments that name 55, and the key's ("a run from the flag
+     takes it"), are rewritten to the measured facts.**
+   - `test-game` gets a check pinned to this flag (below).
+4. **The slipper, as a flip-flop** (taste call 12). It lies flat as before,
+   at about 22 px, with no lit white top:
+   - a flat sole seen side-on, thicker at the heel;
+   - a thong strap rising in a low V from the toe post;
+   - its colours as quiet as today's. Nothing near white on top.
+5. **The school bag, redrawn** (taste call 14) as a child's backpack
+   standing against the wall, front to us. Shoulder straps over its
+   shoulders, a front pocket with its seam, a top flap with a buckle or
+   clasp, a carry loop. Square-ish, with rounded corners stepped in whole
+   pixels. No dome, nothing that reads as a cage, a bell or a cover. No
+   writing and no badge. It stays on the furniture layer at col 146, in a
+   colour no toy or bullet shares.
+6. **The wind drain, visible** (taste call 15): **the bar turns a steady,
+   cool slate blue while the drain is holding him at a quarter.**
+   - It comes on only when the drain's own decrement brings him to the
+     floor (25). It goes off the moment the wind rises (a key or a kill),
+     falls (a hit or a tack), he collapses, or the drain is switched off.
+   - **Never a pulse, a flash or red,** so it can't read as a hit. A hit
+     that lands him on 25 doesn't turn it on: only the drain's slide does.
+   - Only the fill's colour changes, nothing else. It is the answer to the
+     question Fahad answered ("change colour … when the drain is holding
+     him at a quarter").
+   - DOM only, touched when the state changes; nothing drawn on the canvas.
+
+**The bands.**
+
+*Play untouched* (for everything but the flag; any difference is a bug,
+fixed, never accepted):
+- **P1.** On the tree with changes 1, 2 and 4–6 and the flag still at 55,
+  `EX.start()` hashes **9fb3f0d5** on all 42 fields and 4534a658 on round
+  8's 41. `EX.start({ drain: false })` matches `ex-r10`'s drain-off hash
+  (**4a45bd61**, measured before building) on all 42 fields, and 999c5170 on
+  `ex-r7`'s 38 with `chains3` as `null`.
+
+*The flag* (both cameras, drain on and off):
+- **F1. The scorecard may change only through respawns at the first
+  flag.**
+  - Since `ex-r10` has none, all 48 runs must hash equal to `ex-r10`, run
+    for run, on all 42 fields, both drain settings.
+  - If any run differs, only these fields may move, and only on runs that
+    respawn at flag 1 or collapse between cols 44 and 55: `deaths`,
+    `deathCols`, `secs`, `score`, `rank`, `hurtSections`, `hurtWhere`,
+    `lowWind`, `dips`, `recoveries`, `wmean`, `drained`, `wound`,
+    `toControl`.
+  - Bounded even then: person clears 6/6 per camera, the median rank C or
+    better, and collapses no more than `ex-r10`'s (6 / 4). Careful clears
+    6/6 with no collapse. Walker 0/6.
+  - A change to any other field, or a changed run that never respawns at
+    flag 1, is a miss.
+- **F2. The respawn probe** (`test-game`, new, pinned to the first flag):
+  - respawn there with the toys behind it up and wind 100, drain off;
+  - stand 5 s: **0 hits, wind 100**;
+  - the flag is left of the duct soldier's patrol (`flagX + TILE ≤ his
+    min`), and at least one toy is behind it.
+  - Broken on purpose with the flag back at 55: it fails, alone.
+- **F3.** `node build-level.js --check` is ok (every map rule and
+  `CHECK_SPACING`). The map differs from `ex-r10`'s only by the flag's
+  column.
+- **Tracked, not a band:** the every-toy-up probe at the new flag (in reset
+  state, and with the duct soldier at 49, 55, 62 and 69).
+
+*The splits* (new and amended checks, each broken on purpose):
+- **S1.** `test-teach` `[splits]`, amended:
+  - shown for 2.0 s and gone by 2.1 s;
+  - a faster split with fewer toys than the best by that flag shows
+    "−1.0" in plain white (not `faster`);
+  - the same with as many toys shows `faster`;
+  - slower is still `slower`;
+  - the best stores `toys`, one per flag, from the run that set the time;
+  - a best with splits but no `toys` shows "−1.0" white and "+1.0"
+    `slower`.
+- **S2.** D3 again, on the scorecard's bots: a split shows at every flag
+  touched, **120 frames (2.0 s) each**, signed after the first clear.
+- **S3, tracked:** with the careful run as the best, the person bot's
+  faster splits now read white, not green. Counted per camera.
+
+*The drain on the bar:*
+- **W1.** `test-game` `[drain-held]` (new), five checks:
+  - from 30, the drain brings him to 25 and the bar's fill takes the held
+    state within one frame of arriving;
+  - a hit from 50 to 25 does not;
+  - a kill (+8) or a key clears it on the next paint;
+  - a hit from 25 clears it;
+  - with the switch off, it is never on.
+- **W2. Contrast (the HUD rule, as for text).** The held colour is
+  measured against the bar's empty part: 0.45 black over the canvas pixels
+  behind the bar, at the moments it shows on the scorecard's careful and
+  person runs, phone camera. It must be **≥ 4.5 : 1 against the median
+  and ≥ 3 : 1 against the brightest 5%**. The bar's existing gradient is
+  measured the same way, for the record.
+- **W3. Not a hit.** It never comes on in a frame in which wind fell by a
+  hit or a tack, across all 48 runs. Its hue is not red (between 180° and
+  250°).
+- **Tracked:** how often it shows and for how long, per bot.
+
+*The art* (taste calls 12 and 14; `room.js` only):
+- **A1. No toy hidden behind the new art.**
+  - `test-room` `[readable]` passes.
+  - Measured with its method, every toy at its start and at both ends of
+    its patrol within 30 columns of the bag (146) or the slipper (243)
+    parts from the room by **≥ 70%** of its pixels.
+  - None loses more than 5 points against `ex-r10` at the same spot.
+- **A2. Background coverage:** `test-room` `[coverage]` passes, with bare
+  wall no higher than `ex-r10`'s figure.
+- **A3. The flip-flop is not a step:**
+  - its topmost pixel is at most **22 px** above the floor line;
+  - none of its pixels in the top 6 px of it is lighter than luma 0.45;
+  - its strap is no wider than 2 px, so it can't read as a ledge.
+- **A4. Room rules:**
+  - baked once (`[baked]`), whole pixels, no writing (`[writing]`);
+  - no colour a bullet uses;
+  - nothing in the play band that looks climbable and isn't;
+  - the bag and the slipper keep their columns and layers.
+- **A5. By eye:** before and after stills of each, and of the bar with the
+  drain held, saved in `scorecard/` for Fahad.
+
+*Everything:*
+- **E1.** The suites twice in one page: 391/394 plus the new and amended
+  checks. The three known misses only, word for word at their figures.
+- **E2.** The seeded contact sheet (seeds 7 and 3) is equal to `ex-r10`'s
+  in every cell but those the change is seen in. Those are the col-45 cell
+  (the flag) and the col-121 cell if the bag is in it. Each differing cell
+  is named and looked at.
+- **E3.** The person bot stays at C or better on both cameras, with 6/6
+  clears (F1 holds this).
+
+**Tuning, and when to revert:** none to tune.
+- A miss in S1–S2 reverts the split change that missed. P1 then has to
+  hold without it.
+- A miss in W1–W3 reverts the bar's state.
+- A miss in A1–A4 reverts that drawing to `ex-r10`'s, and the coordinator
+  is told.
+- A miss in F1–F3 puts the flag back at 55. Fahad is told why, with the
+  probe's figures.
+- P1 and E1 are never tuned.
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -3034,3 +3234,245 @@ the pause for Fahad.
   measures ≥ 4.5 : 1 against the median and ≥ 3 : 1 against the brightest
   5% of what is behind it, where it shows.
 
+
+### Round 10b: Fahad's six answers — its section written before building (2026-12-16/17)
+
+**Read first:** `FAHAD-NOTES.md` (no stop, no direction); `ROUND-STATE.md`;
+`FOR-FAHAD.md` (the answers at the pause, the round 10 item, flag 55,
+taste calls 12, 14 and 15); this plan's top sections, round 6's flag-121
+fix, rounds 8 and 10; `REVIEW-EX-R10.md`; the session prompt's hard rules.
+`ex-r10` was already committed and tagged (c6dee50).
+
+**The section:** "Round 10b" above, written before any code, with the
+`ex-r10` baselines measured first. They are 9fb3f0d5 / 4534a658 with the
+drain on and 4a45bd61 / 999c5170 with it off. Four groups of bands: play
+untouched (P1), the flag (F1–F3), the splits (S1–S3), the bar (W1–W3) and
+the art (A1–A5), then E1–E3.
+
+**What was built:**
+- **`game.js`:**
+  - `SPLIT_SHOW` 2.0;
+  - `stats.splitToys`, the toys stopped at each flag touch;
+  - `flagSplit()` reads `best.toys`. A quicker split is `faster` (green)
+    only with at least that many, otherwise `level` (plain white), and a
+    best without toy counts gives `level`;
+  - `keepBest()` keeps `best.toys` beside `best.splits`, from the same
+    run;
+  - `drainHeld`, set only by the drain's own decrement reaching
+    `DRAIN_FLOOR`, and cleared at the top of `update()` and in `paintHud()`
+    once `drainHeldNow()` fails (wind off 25, down, not in play, or the
+    switch off). The bar's fill takes the class `held`. Play reads nothing
+    of it.
+- **`style.css`:** `.name.level` (the HUD's white) and `.wind i.held`
+  (`#a8bde0`, a steady slate blue).
+- **`room.js`:**
+  - **the school bag**, redrawn front-on: a rounded body; a top flap with
+    two buckled straps; a zipped front pocket; a carry loop; the shoulder
+    straps looping out at its sides, one loose end on the floor. Same
+    colour family; its mark is now 4 px wider (bx − 10 to bx + bw + 44);
+  - **the slipper as a flip-flop:** a teal sole, 6 px at the toe to 9 at
+    the heel, its footbed mid-tone; a thong post; a two-strap V in rose,
+    2 px thin. The top is at 22 px.
+- **`build-level.js`:** the first flag from `[55, 14]` to `[44, 14]`,
+  with its measured reasons in the comment. `CHECK_SPACING`'s comment now
+  reads 77 and 71, and the key's comment no longer says "a run from the
+  flag". The map was synced; it differs from `ex-r10`'s in the flag's two
+  cells only.
+- **Checks:**
+  - `test-teach` `[splits]`, amended: 2.0 s; fewer toys → white; as many →
+    green; toys stored; an old best → white ahead and red behind;
+  - `test-game` `[drain-held]`, new;
+  - `test-game` "the first flag stands short of the duct soldier's
+    patrol", new, beside flag 121's.
+- **Amended while building** (the bands didn't change):
+  - `[drain-held]`'s switch-off case first started at 30 and never reached
+    25, so a break that ignored the switch couldn't fail it. It now also
+    switches the drain off while he is held at 25.
+  - The flag check also pins "with every toy up, 0 hits by contact", at
+    the reviewer's word (below).
+
+**Questions:** one, to round 10's reviewer
+(`local_6554e383-f10a-4a82-91ed-67714c7fecf0`). No legal column gives 0
+shots with every toy up, so which probe?
+
+**Its answer** (read from its transcript; it had not arrived here):
+- use round 6's probe, toys behind the flag up, as flag 121 was accepted
+  on;
+- col 44 answers Fahad's "move the flag";
+- pin: the probe at 0 hits, wind 100; left of the patrol; and 0 contact
+  hits with every toy up;
+- track the every-toy shot, and the same probe at the other flags and the
+  start.
+
+Accepted as given. Its expectation that the bots' hash would change didn't
+hold: no bot respawns at the first flag (below).
+
+**The proof** (the dev server on port 8084 this session; every bot run in
+a freshly loaded page):
+- **P1, met:**
+  - On the flag-55 tree (a synced copy), `EX.start()` hashes **9fb3f0d5**
+    on all 42 fields and **4534a658** on round 8's 41. Both equal
+    `ex-r10`.
+  - On the final tree: drain on, **9fb3f0d5** / 4534a658, every one of the
+    48 runs equal to `ex-r10`'s run hash. Drain off, **4a45bd61** /
+    **999c5170**.
+- **F1, met: no run changed.** In `ex-r10`, no bot collapses before col
+  282, so no run respawns at flag 1, and moving it moves nothing in play.
+  Person 6/6 clears, the median and collapses all as `ex-r10`.
+- **F2, met:**
+  - "flag at col 44, his patrol from col 49; toys behind up: 1 behind, 0
+    hits, wind 100; every toy up: 1 hits (0 by contact), wind 75";
+  - broken with the flag back at 55: fails alone, "2 hits, wind 50; every
+    toy up: 2 hits (1 by contact)";
+  - broken at 49 (on his lip): fails alone, "every toy up: 4 hits (3 by
+    contact)", and not left of his patrol.
+- **F3, met:** `node build-level.js --check` is ok (5 checkpoints, every
+  rule). The spacing is 41, 77, 71, 46, 30, 47.
+- **Tracked: the every-toy-up probe, three draws each:**
+
+  | Respawn at | Hits in 5 s |
+  |---|---|
+  | start | 0, 0, 0 |
+  | flag 44 | 1 at 3.6, 1 at 4.0, 1 at 3.6 |
+  | 121, 192, 238, 268 | 0 at each |
+
+  With the duct soldier placed on his lip, the shot comes from 49–55
+  (2 hits), and nothing comes from 59–69. Flag 55 was 2–4 hits, with
+  contact.
+- **S1, met:** `[splits]` 27/27. Four breaks, each failing only
+  `[splits]`:
+  - `SPLIT_SHOW` 1.5;
+  - green regardless of toys ("fewer: … faster");
+  - toys not kept ("toys stored undefined", all white);
+  - an old best treated as 0 toys ("old best ahead: faster").
+- **S2, met:**
+  - careful, careful and person per seed, six seeds, both cameras: 36
+    runs, 5 splits each, **every split 120 frames**;
+  - signed after the first clear (0 unsigned);
+  - the careful replay reads "±0.0" green at all 60.
+- **S3, tracked:** against the careful best, the person bot's quicker
+  splits read **white at 30 / 30 per camera** (were green). It stops 0, 1,
+  2, 2, 2 toys by the flags where the careful bot stopped 1, 5, 8, 9, 11
+  (seed 1).
+- **W1, met:**
+  - `[drain-held]`: "slid to 25.000 in 300 frames, held true (before
+    false), a second on true; after a kill false, back true, after a hit
+    false; a hit 50 to 25.00: false; switch off ever false".
+  - Three breaks, each failing only `[drain-held]`:
+    - held at any 25: "a hit 50 to 25.00: true";
+    - never cleared: "after a kill true …";
+    - the switch ignored: "switch off ever true".
+- **W2, met.** Measured at each moment it comes on, on the bar's empty
+  part (0.45 black over the canvas behind it), median / brightest 5%:
+  - at 740×360 touch: **8.36 / 7.59**, and at 1024×768 touch, 8.41 /
+    7.64. The bar's own gradient, the same way: yellow 9.03 / 8.20, green
+    8.34 / 7.57.
+- **W3, met:** all 48 runs, both cameras.
+  - It came on 4 times (person: seed 2 on the laptop; seeds 2, 3, 6 on the
+    phone; about 1.7 s each). Never in a frame where a hit or tack took
+    wind. Never shown off the floor.
+  - Hue 218°.
+  - (A first measurement found the raw flag still set for 66 frames while
+    he was down, because bots never paint. The bar was right, but the flag
+    now clears at the top of `update()` too.)
+- **A1, met.** `test-room` `[readable]` passes. Every toy within 30 cols
+  of the bag or the slipper, at its start and both patrol ends, measures
+  **the same as `ex-r10` at every spot**:
+  - jacks 147 and 158: 100;
+  - the mouse 163 at 163, 153 and 166: 77.8, 77.8 and 78.9;
+  - soldiers 257 and 263: 99.6 at each end.
+- **A2, met:** `[coverage]` 0.0% bare, longest bare run 0 px.
+- **A3, met:** the flip-flop's top is at **22 px**. Its brightest pixel in
+  the top 6 px is luma **0.444**. Nothing above 12 px is thicker than
+  2 px: no 3×3 solid block, where the old slipper had 568.
+- **A4, met:**
+  - `[baked]`, `[writing]` and `[pixels]` pass;
+  - no bullet colour: the toys' `#ff7a5e`, the gun's creams and golds;
+  - the bag and the slipper keep their columns and layers.
+- **A5:** stills in `scorecard/`, top before and bottom after:
+  - `ex-r10b-bag.png` (2×) and `ex-r10b-bag-ingame.png`;
+  - `ex-r10b-slipper.png` (4×) and `ex-r10b-slipper-ingame.png`;
+  - `ex-r10b-hud-drain-before.jpg` and `-after.jpg`, with `-zoom.png`
+    crops (740×360 touch).
+- **E2, met:** the seeded contact sheet, seeds 7 and 3, against `ex-r10`
+  (`git archive`, served beside it):
+  - only cell 2 (col 45: the flag, 184 px) and cell 7 (col 121: the bag,
+    1175 px) differ;
+  - every other cell is 0 px;
+  - the same tree against itself, 0 px. `scorecard/ex-r10b-contact-seeded.png`.
+- **E1, met:** the suites twice in one fresh page, on the final tree,
+  **393/396 on both passes**: 391, plus `[drain-held]` and the first-flag
+  check. The three known misses only, word for word at their figures:
+  - `[sprayer]` 2/6;
+  - `[rank]` careful 100.0 A ×6, sprayer 77.5 B ×4, 30.0 D, 38.5 D;
+  - `[toggle]` planted 0, 375, 129.9 s; free 13, 1450, 290.0 s.
+
+  By suite: teach 27, desk 23, room 15, mouse 19, challenge 33/36, game 86,
+  feel 39, soldier 38, rusty 21, rescue 13, jack 23, audio 56. About 16
+  minutes in a hidden pane. (A first run was restarted midway, because the
+  flip-flop's strap was lifted from `#8a5a6a` to `#a8566e` after it
+  began. It read faint at play size. A3 was re-measured after: 0.444.)
+- **E3, met:** the person bot clears 6/6 on both cameras with its median
+  as `ex-r10`'s (F1: no run changed).
+- **Not done:** `draw()` cost and memory, as round 10. The bag is one
+  baked layer and nothing is drawn per frame.
+
+**Not committed:** it becomes `ex-r10b` after its review. Then the pause
+for Fahad.
+
+**Review 10b and its fixes** (`REVIEW-EX-R10B.md`, lenses art and
+readability plus systems; applied by round 10b's builder on the
+coordinator's rulings, before `ex-r10b`):
+- **Verdict:** no blockers. P1, F1, F3 and E1 reproduce, and the flag is
+  fair: the first shot comes at 3.2 s or later, and firing from the flag
+  stops him first.
+- **M1, two split-rule bugs passed `[splits]`:** reading the first flag's
+  count (`b.toys[0]`), and a slower run storing its own toys. The fix is
+  in the test:
+  - the best now stops 1, 2, 3, 4, 5 toys by the flags;
+  - a run a second ahead with 1, 1, 3, 3, 5 must read green, white, green,
+    white, green;
+  - after a slower run, the best's splits and toys must be unchanged;
+  - an old best must still have no toy counts after a slower run.
+
+  Both of the reviewer's breaks now fail `[splits]` alone (26/27):
+  - `b.toys[0]`: "fewer: level, faster, faster, faster, faster";
+  - toys stored from any run: "after a slower run: toys [5,5,5,5,5]".
+- **M2, the green read as white on a phone:** `.faster` is now `#7fe39a`
+  (was `#bfe3c8`). On its 0.7 black backing over pure white, the worst
+  case anywhere, it measures **5.42 : 1** (computed), so the HUD rule holds
+  wherever it shows. White (6.96) and the pale red are unchanged.
+- **m3 and m5, `[drain-held]`:**
+  - it now reads the bar's computed colour while held, which must be
+    `rgb(168, 189, 224)` with no gradient;
+  - a key pickup clears it too.
+
+  The reviewer's "no colour" break now fails `[drain-held]` alone (85/86):
+  "looks rgba(0, 0, 0, 0) / linear-gradient(…)". The "never cleared" break
+  fails it with "a key: true -> true".
+- **M3, m1 and m2 go to Fahad as questions** (the coordinator's ruling),
+  in his round 10b item:
+  - a fixed notch at a quarter of the bar, since the blue shows on about 4
+    runs in 24;
+  - whether to push the bag further toward a child's bag;
+  - whether to make the flip-flop's strap clearer.
+- **m4** (switching the drain off and on in the pause while held strands
+  the colour off until the wind moves): noted. It is harmless, and it
+  follows the plan's "off when the switch is off".
+- **The re-proof** (fresh pages):
+  - `EX.start()`: **9fb3f0d5**, all 48 runs equal `ex-r10`'s.
+    `{ drain: false }`: **4a45bd61** / 999c5170;
+  - `node build-level.js --check` ok;
+  - test-teach 27/27 and test-game 86/86 on their own;
+  - the suites twice and the seeded contact sheet: below.
+  - **the suites twice in one fresh page: 393/396 on both passes**, with
+    every suite's count as before the fixes (teach 27, desk 23, room 15,
+    mouse 19, challenge 33/36, game 86, feel 39, soldier 38, rusty 21,
+    rescue 13, jack 23, audio 56). The three known misses only, word for
+    word at their figures;
+  - **the seeded contact sheet** (seeds 7 and 3) against `ex-r10`: only
+    the flag's cell (184 px) and the bag's (1175 px) differ, and this tree
+    against itself is 0 px. `scorecard/ex-r10b-contact-seeded.png`.
+
+**Committed** as `ex-r10b`, with `REVIEW-EX-R10B.md` and the stills. Then
+the pause for Fahad.

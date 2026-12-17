@@ -779,22 +779,22 @@ async function runTeachTestsAsWas() {
     }
     // ---------------------------------- reasons to play well (round 10) --
     // REVIEW-L1-EXCITEMENT §8 M2. A test BEST_KEY throughout. The figures are
-    // the plan's (1.5 s, five flags), as numbers.
+    // the plan's (2.0 s since round 10b, five flags), as numbers.
     {
       const keepKey10 = BEST_KEY;
       const nameText = () => { paintHud(); const n = hudEl && hudEl.querySelector('.name'); return n ? n.textContent : 'NO HUD'; };
       const nameClass = () => { const n = hudEl && hudEl.querySelector('.name'); return n ? n.className : ''; };
       // Every toy asleep, then the flags touched in turn at 10 s apart, then
       // the toy box: the clear runs to its end, which keeps the best.
-      const touchFlags = (kills, deaths, late = 0) => {
+      const touchFlags = (kills, deaths, late = 0, toys = 0) => {
         reset(); clear(); Fx.clear(); enemies.forEach(e => { e.alive = false; }); grace = 0;
         const seen = [];
         spawn.checks.forEach((c, i) => {
-          stats.time = 10 * (i + 1) + late; player.x = c.x + c.w / 2 - player.w / 2; player.y = c.y + c.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+          stats.time = 10 * (i + 1) + late; stats.kills = Array.isArray(toys) ? toys[i] : toys; player.x = c.x + c.w / 2 - player.w / 2; player.y = c.y + c.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
           steps(1);
           const at = stats.time, shown = nameText(), cls = nameClass();
-          stats.time = at + 1.4; const still = nameText();
-          stats.time = at + 1.6; const gone = nameText();
+          stats.time = at + 1.9; const still = nameText();
+          stats.time = at + 2.1; const gone = nameText();
           stats.time = at;
           seen.push({ shown, cls, still, gone });
         });
@@ -818,17 +818,55 @@ async function runTeachTestsAsWas() {
         const behind = touchFlags(0, 1, 1.0), ahead = touchFlags(0, 1, -1.0);
         const signedOk = behind.every((r, i) => r.shown === 'flag ' + (i + 1) + '  +1.0' && /slower/.test(r.cls)) &&
                          ahead.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && /faster/.test(r.cls));
+        // ROUND 10b: green only with at least the best's toys BY THAT FLAG.
+        // The best stops 1, 2, 3, 4, 5 toys by the five flags, rising as a
+        // real run does (REVIEW-EX-R10B M1: a constant count let a rule that
+        // read the first flag's count pass). Against it, a second ahead:
+        // with 1, 1, 3, 3, 5 - green, white, green, white, green; with
+        // fewer at every flag - white; with as many - green. A slower run
+        // leaves the best's splits and toys as they were (M1: a slower run
+        // writing its own counts passed). A best from before round 10b
+        // (splits, no toy counts): a second ahead is white, a second behind
+        // pale red, and the slower run gives it no counts.
+        localStorage.removeItem(BEST_KEY);
+        touchFlags(5, 1, 0, [1, 2, 3, 4, 5]);
+        const withToys = localStorage.getItem(BEST_KEY), storedToys = JSON.parse(withToys || 'null');
+        const mixed = touchFlags(5, 1, -1.0, [1, 1, 3, 3, 5]);
+        localStorage.setItem(BEST_KEY, withToys);
+        const fewer = touchFlags(0, 1, -1.0, [0, 1, 2, 3, 4]);
+        localStorage.setItem(BEST_KEY, withToys);
+        const asMany = touchFlags(5, 1, -1.0, [1, 2, 3, 4, 5]);
+        localStorage.setItem(BEST_KEY, withToys);
+        touchFlags(5, 1, 1.0, [5, 5, 5, 5, 5]);
+        const afterSlow = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+        const slowKept = !!afterSlow && JSON.stringify(afterSlow.toys) === JSON.stringify(storedToys.toys) && JSON.stringify(afterSlow.splits) === JSON.stringify(storedToys.splits);
+        const legacy = JSON.stringify(Object.assign({}, storedToys, { toys: undefined }));
+        localStorage.setItem(BEST_KEY, legacy);
+        const oldAhead = touchFlags(5, 1, -1.0, 5);
+        localStorage.setItem(BEST_KEY, legacy);
+        const oldBehind = touchFlags(5, 1, 1.0, 5);
+        const oldAfter = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'), oldStaysBare = !!oldAfter && oldAfter.toys === undefined;
+        const white = r => /\blevel\b/.test(r.cls) && !/faster|slower/.test(r.cls);
+        const mixedWant = ['faster', 'level', 'faster', 'level', 'faster'];
+        const toysOk = storedToys && JSON.stringify(storedToys.toys) === '[1,2,3,4,5]' && slowKept && oldStaysBare &&
+          mixed.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && (mixedWant[i] === 'level' ? white(r) : /faster/.test(r.cls))) &&
+          fewer.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && white(r)) &&
+          asMany.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && /faster/.test(r.cls)) &&
+          oldAhead.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u22121.0' && white(r)) &&
+          oldBehind.every((r, i) => r.shown === 'flag ' + (i + 1) + '  +1.0' && /slower/.test(r.cls));
         localStorage.setItem(BEST_KEY, JSON.stringify({ time: 50, score: 50, rank: 'C' }));
         reset(); stats.time = 3; flagSplit(0); const oldRec = nameText();
         const fives = spawn.checks.length === 5;
         const firstOk = first.length === 5 && first.every((r, i) => new RegExp('^flag ' + (i + 1) + '  \\d+\\.\\ds$').test(r.shown) && r.still === r.shown && r.gone === LEVEL.name);
         const secondOk = second.length === 5 && second.every((r, i) => r.shown === 'flag ' + (i + 1) + '  \u00b10.0' && /faster/.test(r.cls) && r.still === r.shown && r.gone === LEVEL.name);
         const storedOk = stored && Array.isArray(stored.splits) && stored.splits.length === 5 && stored.splits.every(Number.isFinite);
-        rec('splits', 'each flag shows its split for 1.5 s in the name\'s place: the time on a first run, against your best\'s split after ("\u00b10.0" for the same run, "+1.0" slower a second behind, "\u22121.0" faster a second ahead); the best keeps the 5; a best with no splits still counts',
-            fives && firstOk && storedOk && secondOk && signedOk && /^flag 1  3\.0s$/.test(oldRec) && readBest() !== null,
+        rec('splits', 'each flag shows its split for 2.0 s in the name\'s place: the time on a first run, against your best\'s split after ("\u00b10.0" for the same run, "+1.0" slower a second behind, "\u22121.0" faster a second ahead); green only with at least the best\'s toys by that flag, else plain white (round 10b), and white against a best with no toy counts; the best keeps the 5 splits and toys; a best with no splits still counts',
+            fives && firstOk && storedOk && secondOk && signedOk && toysOk && /^flag 1  3\.0s$/.test(oldRec) && readBest() !== null,
             `flags ${spawn.checks.length}; first run: ${first.map(r => '"' + r.shown + '"/' + (r.still === r.shown) + '/"' + r.gone + '"').join(' ')}; ` +
             `stored ${stored && JSON.stringify(stored.splits)}; second: ${second.map(r => '"' + r.shown + '" ' + r.cls).join(', ')}; ` +
-            `a second behind: ${behind.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a second ahead: ${ahead.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a best with no splits: "${oldRec}"`);
+            `a second behind: ${behind.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a second ahead: ${ahead.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; a best with no splits: "${oldRec}"; ` +
+            `toys stored ${storedToys && JSON.stringify(storedToys.toys)}; 1,1,3,3,5 ahead: ${mixed.map(r => r.cls.replace('name split ', '')).join(',')}; after a slower run toys ${afterSlow && JSON.stringify(afterSlow.toys)}, splits kept ${slowKept}; old best after a slower run: toys ${oldAfter && JSON.stringify(oldAfter.toys)}; fewer: ${fewer.map(r => '"' + r.shown + '" ' + r.cls.replace('name split ', '')).join(', ')}; as many: ${asMany.map(r => r.cls.replace('name split ', '')).join(',')}; ` +
+            `old best ahead: ${oldAhead.map(r => r.cls.replace('name split ', '')).join(',')}; old best behind: ${oldBehind.map(r => r.cls.replace('name split ', '')).join(',')}`);
 
         // [marks]
         const marks = () => {

@@ -9,6 +9,72 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Round 10b: your six answers, built (2026-12-17)
+
+You said "Yes, build them". All six are in, waiting for their review.
+Nothing else changed: the test bots play the level exactly as before, run
+for run.
+- **Splits:** a quicker split is green only when you've stopped at least
+  as many toys by that flag as your best run had. Otherwise it shows the
+  same signed figure in plain white. A slower split is still pale red.
+  Each split now stays up for **2 seconds**.
+  - **One thing to know:** a best saved before this round doesn't know how
+    many toys it had stopped. Until you set a new best time, its quicker
+    splits show white, never green.
+- **The first flag** is now at col 44, just before the first duct. It was
+  at col 55, inside the duct soldier's walk. Come back there after a
+  collapse and you face him across the gap. He no longer patrols through
+  you, and nothing walks into you.
+  - With every toy still up, he can still take one shot at you across the
+    gap, about 3.5 s after you're back. You can shoot him first. That's
+    the fight in front of you now, not a trap at the flag.
+  - The map's rules allow no flag spot where he can't shoot at all.
+  - Every other flag, and the start, take no shot in 5 s.
+- **The slipper is a flip-flop:** a flat sole with a thong strap, still
+  lying down at the same height, with nothing light on top.
+  - Before and after: `scorecard/ex-r10b-slipper.png` (close up) and
+    `ex-r10b-slipper-ingame.png` (in play). In each, top is before,
+    bottom is after.
+- **The school bag is redrawn** as a child's backpack: a top flap with two
+  buckled straps, a zipped front pocket, a carry loop, and the shoulder
+  straps at its sides.
+  - `scorecard/ex-r10b-bag.png` and `ex-r10b-bag-ingame.png`, top before,
+    bottom after.
+- **Seeing the wind run down:** when the drain has run you down to a
+  quarter and is holding you there, the wind bar turns a steady pale slate
+  blue. It goes back the moment your wind moves (a key, a toy stopped, a
+  hit).
+  - It never flashes and is never red, so it doesn't look like a hit. A hit
+    that lands you on a quarter doesn't turn it on.
+  - `scorecard/ex-r10b-hud-drain-before.jpg` and `-after.jpg` (phone
+    size, 740×360), plus a zoom of the bar in each.
+
+**To try it:** play twice and watch the top of the screen at each flag.
+Collapse once after the first flag. Stand still for 75 seconds with the
+wind running down, and watch the bar turn blue at a quarter.
+
+**After its review**, the green split is a clearer green: the old pale mint
+looked almost white on a phone. It is committed as `ex-r10b`.
+
+**Three questions from its review:**
+1. **The wind bar.** The blue only shows when the drain has taken you all
+   the way down to a quarter, and in play that's rare. The test players saw
+   it on about 4 runs in 24, for under 2 seconds each. Most of the time the
+   wind is draining but the bar doesn't tell you where it will stop.
+   **Should we also add a small fixed notch at a quarter of the bar,** so
+   you can always see the fill closing in on where the drain stops?
+2. **The school bag.** The reviewer thinks it now reads as a backpack, but
+   more like an old-style rucksack than a *child's* school bag (it's all one
+   dusky brown-plum). Look at `scorecard/ex-r10b-bag.png` and
+   `ex-r10b-bag-ingame.png` (top before, bottom after). **Is it right, or
+   should it be pushed further,** for example a brighter flap in a muted
+   teal or mustard?
+3. **The flip-flop.** Close up it is clearly a flip-flop. At play size it
+   reads only weakly: more like a dark strip with a thin red strap. Look at
+   `scorecard/ex-r10b-slipper.png` and `ex-r10b-slipper-ingame.png`.
+   **Is it right, or should the strap be clearer,** for example arched
+   higher with a lighter colour? It would stay low and flat, never a step.
+
 ## Round 8: wind that runs down (2026-12-16)
 
 This is your yes to "wind runs down slowly, and stopping a toy winds you
@@ -54,6 +120,11 @@ then say which one stays.
   it's hit only twice, late. That stays true while the keys are kept, which
   is your decision, so the drain can't be tuned to reach it.
 - **With it off,** the level plays exactly as it did before this round.
+
+**Answered 2026-12-16: keep it on.** "keep wind drain on, the key is the
+only way wind up, thus adding to difficulty, see what the reviewer say
+about this idea?" So: the drain stays on. Keys-only wind-up (no wind from
+stopping toys) is sent to round 8's reviewer to measure; not built.
 
 **Your call, when you've played it:** keep it on, keep it off, or keep it
 on but gentler or harsher. Is wind running down something you feel while
@@ -305,6 +376,8 @@ and as tried it made the level easier, not harder.
 
 ### 3. The first flag (col 55) is a hot spot
 
+*Answered "move the flag"; built in round 10b (now col 44). See the top.*
+
 If you collapse after the first flag, you come back right in the path of
 the soldier who walks the first duct. **His patrol runs through the flag
 itself:** standing there, he shoots you point-blank within 4 s, then walks
@@ -538,6 +611,34 @@ Decisions the rounds left to you, with what was measured.
     see it fall only by looking for it. Nothing was redrawn. Should the
     bar change colour, or pulse once, when the drain is holding him at a
     quarter?
+
+## Answered (2026-12-16, at the pause after round 10)
+
+Fahad's answers, in his words where given. Six are **built in round 10b**
+(2026-12-17, waiting for review), marked below. The rest are noted.
+- **The wind drain:** keep it on. He asked whether keys should be the only
+  wind-up. Round 8's reviewer measured it: safe, but it barely adds
+  difficulty (person C / B kept, clears 6/6, mean wind −3 to −4). **His
+  answer on keys-only: pending.**
+- **The splits reward rushing:** "yes". A faster split shows green only
+  when you've stopped at least as many toys by that flag as your best run
+  had; otherwise it shows plain white. **Built (round 10b).**
+- **How long a split stays up:** "2 seconds". **Built (round 10b).**
+- **The rising kill sound:** "its fine".
+- **Flag 55, the hot spot:** "move the flag". **Built (round 10b):** now at
+  col 44, before the duct.
+- **The toy box's guards in turn:** "leave all guards awake". Closed.
+- **The turnaround (Bloody Tears resemblance):** he will listen on
+  localhost; answer pending.
+- **The slipper (taste call 12):** keep it lying down, "but needs
+  improvement, make it look like a flip-flop slipper". **Built (round 10b).**
+- **The school bag (taste call 14):** "redraw school bag - doesnt look
+  nice at all." **Built (round 10b).**
+- **Seeing the wind run down (taste call 15):** "make it more visible".
+  **Built (round 10b):** the bar turns slate blue while the drain holds
+  you at a quarter.
+- **The rank re-scale (taste call 2):** he didn't follow the question; it
+  was explained again in plain words.
 
 ## Answered (2026-12-16, after the round 3 review)
 

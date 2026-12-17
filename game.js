@@ -36,7 +36,7 @@ const LEVEL = {
     "..........................................................................................................=====....................................................................KKccccccccccccDDDD...........................D.....................................................................BBBBBBBB................##",
     ".........................................................................................................k....................................................s....................KKccccccccccccDDDD...........................D.....................................................................BBBBBBBB................##",
     "........................................................................................................=======............................................=======...............KKKKccccccccccccDDDD...........................D............................#............k...................................................##",
-    "...P..................##......t.....##............t....C..k.^.................t.....##........r.....##............^......C..o..o..o..o.............s...##..........r...##........KKKKccccccccccccDDDD...........................D.............C.............##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
+    "...P..................##......t.....##......C.....t.......k.^.................t.....##........r.....##............^......C..o..o..o..o.............s...##..........r...##........KKKKccccccccccccDDDD...........................D.............C.............##...t..^..t..##C.##.....r........s.#.........s......t....r....G..##",
     "###############################################..#####################...###############################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...###############################################################################################################################################################################################################...#####################################",
     "###############################################..#####################...###############################################################################################################################################################################################################...#####################################",
@@ -383,9 +383,22 @@ const DRAIN = 1, DRAIN_FLOOR = 25, KILL_WIND = 8, KILL_WIND_CLOSE = 14, KILL_CLO
 // kill's pitch going up a scale. Going down starts it again.
 // THE SPLITS: the first touch of each flag shows, for SPLIT_SHOW seconds, in
 // the HUD's place for the level's name, the time against the split your best
-// time set there.
-const CHAIN_GAP = 2.0, SPLIT_SHOW = 1.5;
+// time set there. 2.0 s since round 10b (Fahad: "2 seconds"; it was 1.5).
+// Green only for a split that is quicker AND has stopped at least as many
+// toys by that flag as the best run had (round 10b, Fahad's "yes" to
+// REVIEW-EX-R10 §5.3): otherwise a quicker split is plain white, so the
+// praise goes to a better run, not just a rushed one.
+const CHAIN_GAP = 2.0, SPLIT_SHOW = 2.0;
 let splitShown = null;
+// THE DRAIN HELD (round 10b, taste call 15: "make it more visible"). The
+// drain moves the 92 px bar under a pixel a second, and nothing marked
+// where it stops. While the drain has brought him down to DRAIN_FLOOR and
+// holds him there, the bar's fill is a steady slate blue. Only the drain's
+// own slide turns it on, never a hit that lands on 25; any change of wind,
+// a collapse, or the switch off turns it off. Never a pulse, never red: it
+// must not read as a hit. Play reads nothing of it.
+let drainHeld = false;
+const drainHeldNow = () => drainHeld && settings.drain && state === 'play' && player.down <= 0 && Math.abs(player.wind - DRAIN_FLOOR) < 1e-6;
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
 // climbs a notch every RATCHET_STEP seconds of game time, with a click and
 // a turn of the brass key at its end, instead of jumping. Only the drawing
@@ -768,8 +781,8 @@ function reset() {
   // shots fired with a toy in range count, and a shot counts as a hit once
   // however many of its pellets land. shots / hits stay as they were.
   stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0, drained: 0, wound: 0,
-            chain: 0, chainAt: -99, chains3: 0, chainBest: 0, splits: [] };
-  splitShown = null;
+            chain: 0, chainAt: -99, chains3: 0, chainBest: 0, splits: [], splitToys: [] };
+  splitShown = null; drainHeld = false;
   // The art block is state too, and it used to outlive this. See ART_CLEAR.
   Object.assign(art, ART_CLEAR);
   if (art.anim) art.anim.set('idle', true);
@@ -966,13 +979,14 @@ function respawn() {
   Object.assign(player, { x: s.x, y: s.y, vx: 0, vy: 0, wind: spawn.wind, invuln: 1.2, down: 0, stagger: 0, onRoller: null, thrown: false, rollHeld: false, rideT: 0, wade: 0, strain: 0, tapAgo: 9, jumpAgo: 9,
                          spring: SPRING, rewind: 0, dry: false, dryFor: 0, fresh: 1.2 });
   ebullets.length = 0;
-  grace = GRACE;
+  grace = GRACE; drainHeld = false;
 }
 
 // --------------------------------------------------------------- update ----
 function update(dt) {
   if (state === 'play') stepBoxLid(dt);
   if (state !== 'play') return;
+  if (drainHeld && !drainHeldNow()) drainHeld = false;   // round 10b: off the floor (or down), the held colour goes
   stats.time += dt;
   if (hint && hint.done && hint.until > stats.time + HINT_CLEAR && hint.done()) hint.until = stats.time + HINT_CLEAR;
   if (grace > 0) grace -= dt;
@@ -1271,6 +1285,8 @@ function update(dt) {
     if (settings.drain && !player.climb && !onCushion(player) && !(player.fresh > 0) && player.wind > DRAIN_FLOOR) {
       const d = Math.min(DRAIN * dt, player.wind - DRAIN_FLOOR);
       player.wind -= d; stats.drained += d;
+      // The drain's own slide reached the floor: the bar says so (round 10b).
+      if (Math.abs(player.wind - DRAIN_FLOOR) < 1e-6) drainHeld = true;
     }
     // Counted after the drain reads it, so the frame the blink ends on is
     // still a resting one: 50 at the flag is 50 when he can be touched.
@@ -3659,16 +3675,21 @@ function readBest() {
   catch (e) { return null; }
 }
 // A split at the flag just touched: against the split your best time set
-// there, or the time itself when there is none.
+// there, or the time itself when there is none. A quicker split is green
+// ('faster') only with at least the best run's toys stopped by this flag;
+// otherwise it is plain white ('level'). A best kept before round 10b has no
+// toy counts: its quicker splits are white until a new best time stores them.
 function flagSplit(i) {
   stats.splits[i] = stats.time;
+  stats.splitToys[i] = stats.kills;
   const b = readBest(), was = b && Array.isArray(b.splits) && Number.isFinite(b.splits[i]) ? b.splits[i] : null;
+  const wasToys = b && Array.isArray(b.toys) && Number.isFinite(b.toys[i]) ? b.toys[i] : null;
   let text = `flag ${i + 1}  `, cls = '';
   if (was === null) text += stats.time.toFixed(1) + 's';
   else {
     const d = Math.round((stats.time - was) * 10) / 10;
     text += (d > 0 ? '+' : d < 0 ? '\u2212' : '\u00b1') + Math.abs(d).toFixed(1);
-    cls = d > 0 ? 'slower' : 'faster';
+    cls = d > 0 ? 'slower' : wasToys !== null && stats.kills >= wasToys ? 'faster' : 'level';
   }
   splitShown = { text, cls, until: stats.time + SPLIT_SHOW };
 }
@@ -3729,6 +3750,11 @@ function keepBest() {
   const wasSplits = w && Array.isArray(w.splits) ? w.splits : null;
   const splits = o.newTime ? spawn.checks.map((c, i) => Number.isFinite(stats.splits[i]) ? stats.splits[i] : null) : wasSplits;
   if (splits) o.best.splits = splits;
+  // ...and the toys stopped by each flag in that same run (round 10b), so a
+  // later split is green only with at least as many. An old best has none.
+  const wasToys = w && Array.isArray(w.toys) ? w.toys : null;
+  const toys = o.newTime ? spawn.checks.map((c, i) => Number.isFinite(stats.splitToys[i]) ? stats.splitToys[i] : null) : wasToys;
+  if (toys) o.best.toys = toys;
   const wm = (w && w.marks) || {};
   o.marksBefore = { every: !!wm.every, clean: !!wm.clean };
   o.best.marks = { every: o.marksBefore.every || stats.kills === enemies.length, clean: o.marksBefore.clean || stats.deaths === 0 };
@@ -3879,7 +3905,7 @@ function drawHud() {
 // 60 times a second and restarts the wind bar's CSS transition on every one, so
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
-const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null };
+const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null, held: null };
 function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
@@ -3914,6 +3940,10 @@ function paintHud() {
   // notch at a time.
   const wind = ratchetWind();
   if (wind !== hudShown.wind) { hudNodes.bar.style.width = wind + '%'; hudShown.wind = wind; }
+  // Once the wind has moved off the floor, the state is gone for good
+  // until the drain brings him back down to it.
+  if (drainHeld && !drainHeldNow()) drainHeld = false;
+  if (drainHeld !== hudShown.held) { hudNodes.bar.classList.toggle('held', drainHeld); hudShown.held = drainHeld; }
   hudNodes.key.classList.toggle('turn', ratchet.turn);
   if (stats.rescued !== hudShown.rescued) {
     hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;

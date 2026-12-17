@@ -179,49 +179,72 @@ const Room = (() => {
 
     // A SCHOOL BAG, dropped against the wall behind the pencils, the first
     // jack and the shelf pair (excitement round 7: layout C left cols 116-175
-    // with no landmark of their own). A plain canvas backpack lying with its
-    // back to us, 26 cm wide and 30 tall at this layer's depth: a domed top
-    // sagging to one side, the carry loop, the two shoulder straps down its
-    // back and one of them trailing out along the floor. Soft and rounded,
-    // stepped in whole pixels, so nothing on it reads as a ledge or a rung
-    // (rule 7); no writing, no badge. A dusky brown-plum, quieter than the
-    // bed: no toy, bullet or the hero's navy shares it.
+    // with no landmark of their own). Redrawn in round 10b (taste call 12/14,
+    // Fahad: "redraw school bag - doesnt look nice at all"; a reviewer had
+    // read the old domed back as a covered birdcage). A child's backpack
+    // standing against the wall, its front to us, 26 cm wide and 30 tall at
+    // this layer's depth: square-ish with rounded corners, a top flap with
+    // two straps down to their buckles, a front pocket with its zip, the
+    // carry loop on top, and the shoulder straps looping out at its sides.
+    // Rounded corners stepped in whole pixels; no writing, no badge. The
+    // same dusky brown-plum family as before, quieter than the bed: no toy,
+    // bullet or the hero's navy shares it.
     {
       const bw = cm(26, FURN_F), bh = cm(30, FURN_F), bx = Q(146) - Math.round(bw / 2), by = floorY - bh;
-      const body = '#4e3d4a', lit = '#5c4957', shade = '#3f313d', strap = '#382b36', strapLit = '#4a3a47';
-      const DOME = 34, SAG = 12;
-      const topAt = x => {                                        // the top edge, column by column
-        const u = (2 * x) / bw - 1;
-        return by + Math.round(DOME * (1 - Math.sqrt(Math.max(0, 1 - u * u)))) + Math.round(SAG * Math.max(0, u));
-      };
-      f.globalAlpha = 0.3;                                       // its shadow on the wall
-      for (let x = 0; x < bw; x += 2) F(bx + x + 6, topAt(x) + 8, 2, floorY - topAt(x) - 8, '#06050c');
-      f.globalAlpha = 1;
-      for (let x = 0; x < bw; x += 2) {                          // the body
-        const top = topAt(x);
-        F(bx + x, top, 2, floorY - top, body);
-        F(bx + x, top, 2, 2, x < bw * 0.6 ? lit : body);          // the lit rim of the dome
-      }
-      F(bx, topAt(0) + 4, 3, floorY - topAt(0) - 8, lit);        // its lit side
-      F(bx + bw - 4, topAt(bw - 4) + 2, 4, floorY - topAt(bw - 4) - 2, shade);
-      F(bx + 4, floorY - 6, bw - 6, 6, shade);                   // the base, where it slumps on the floor
-      // the carry loop, standing up off the dome
-      const lx = bx + Math.round(bw * 0.4), ly = topAt(Math.round(bw * 0.4)) - 9;
-      F(lx, ly, 20, 3, strap); F(lx, ly, 3, 10, strap); F(lx + 17, ly, 3, 10, strap);
-      // the two shoulder straps, from under the loop down its back, bowing out
-      for (const [x0, x1] of [[0.36, 0.2], [0.6, 0.74]]) {
-        const top = topAt(Math.round(bw * x0)) + 6, bot = floorY - 18;
-        for (let y = top; y < bot; y += 2) {
-          const k = (y - top) / (bot - top), bow = Math.sin(k * Math.PI) * 0.06;
-          const x = bx + Math.round(bw * (x0 + (x1 - x0) * k + (x1 > x0 ? bow : -bow)));
-          F(x, y, 9, 2, strap); F(x, y, 2, 2, strapLit);
+      const body = '#4e3d4a', lit = '#5c4957', shade = '#3f313d', flapC = '#58434f', flapLit = '#6a5260',
+            pocketC = '#47374a', seam = '#2f2530', strap = '#382b36', strapLit = '#4a3a47', metal = '#6a6458', metalLit = '#7f7868';
+      // A rounded rectangle, two-pixel rows, its corners stepped (r top and
+      // bottom given apart, for the flap's softer lower edge).
+      const rrect = (x, y, w, h, rt, rb, c) => {
+        for (let yy = 0; yy < h; yy += 2) {
+          const dt = rt - yy, db = rb - (h - 2 - yy);
+          let ins = 0;
+          if (dt > 0) ins = rt - Math.round(Math.sqrt(Math.max(0, rt * rt - dt * dt)));
+          else if (db > 0) ins = rb - Math.round(Math.sqrt(Math.max(0, rb * rb - db * db)));
+          F(x + ins, y + yy, w - 2 * ins, Math.min(2, h - yy), c);
         }
-        const bxk = bx + Math.round(bw * x1);
-        F(bxk, bot, 9, 4, '#6a6458'); F(bxk + 2, bot + 1, 5, 2, strap);   // a dull buckle at the foot of each
+      };
+      const R0 = 16;
+      f.globalAlpha = 0.3; rrect(bx + 6, by + 8, bw, bh - 8, R0, 4, '#06050c'); f.globalAlpha = 1;   // its shadow on the wall
+      // the shoulder straps, from behind its top corners, looping out past
+      // its sides and back in at its feet
+      for (const side of [-1, 1]) {
+        const top = by + 14, bot = floorY - 14;
+        for (let y = top; y < bot; y += 2) {
+          const k = (y - top) / (bot - top), out = Math.round(Math.sin(k * Math.PI) * 18);
+          const x = side < 0 ? bx + 4 - out : bx + bw - 13 + out;
+          F(x, y, 9, 2, strapLit); F(side < 0 ? x : x + 7, y, 2, 2, '#58465a'); F(side < 0 ? x + 7 : x, y, 2, 2, strap);
+        }
       }
-      // one strap's tail, out from under it and along the floor
-      F(bx + bw - 6, floorY - 4, 52, 4, strap); F(bx + bw - 6, floorY - 4, 52, 1, strapLit);
-      mark('furniture', bx, bx + bw + 46, 'the school bag');
+      // the carry loop, standing up off its top
+      const lx = bx + Math.round(bw / 2) - 11, ly = by - 9;
+      F(lx, ly, 22, 3, strap); F(lx, ly, 3, 11, strap); F(lx + 19, ly, 3, 11, strap); F(lx + 3, ly, 16, 1, strapLit);
+      // the body
+      rrect(bx, by, bw, bh, R0, 8, body);
+      F(bx, by + R0, 3, bh - R0 - 8, lit);                       // its lit side
+      F(bx + bw - 4, by + R0, 4, bh - R0 - 8, shade);            // and its shaded one
+      F(bx + 8, floorY - 6, bw - 14, 6, shade);                  // the base, where it sits on the floor
+      // the front pocket, its zip along the top and the pull hanging off it
+      const px = bx + 16, pw = bw - 32, py = by + Math.round(bh * 0.56), ph = floorY - 10 - py;
+      rrect(px, py, pw, ph, 8, 8, pocketC);
+      F(px + 4, py + 6, pw - 8, 2, seam);                        // the zip
+      F(px + 4, py + 5, pw - 8, 1, shade);
+      F(px + pw - 22, py + 6, 4, 9, metal); F(px + pw - 22, py + 6, 4, 1, metalLit);
+      F(px + 2, py + ph - 3, pw - 4, 3, shade);                  // its seam at the bottom
+      // the top flap, over the upper part of the bag, its lower edge rounded
+      const fh = Math.round(bh * 0.42);
+      rrect(bx + 2, by, bw - 4, fh, R0, 12, flapC);
+      F(bx + R0, by, bw - 2 * R0, 2, flapLit);                   // the lit rim of its top
+      rrect(bx + 4, by + fh, bw - 8, 2, 0, 0, seam);             // its shadow on the bag
+      // its two straps, down over the flap's edge to their buckles
+      for (const u of [0.3, 0.7]) {
+        const sx = bx + Math.round(bw * u) - 4, sy = by + Math.round(fh * 0.45), ey = by + fh + 12;
+        F(sx, sy, 8, ey - sy, strap); F(sx, sy, 2, ey - sy, strapLit);
+        F(sx - 2, ey - 2, 12, 8, metal); F(sx - 2, ey - 2, 12, 1, metalLit); F(sx + 1, ey + 1, 6, 3, strap);
+      }
+      // the right strap's loose end, slumped out along the floor
+      F(bx + bw - 6, floorY - 4, 50, 4, strap); F(bx + bw - 6, floorY - 4, 50, 1, strapLit);
+      mark('furniture', bx - 10, bx + bw + 44, 'the school bag');
     }
 
     // THE DESK is no longer drawn here. Rule 5, one depth per object: since
@@ -284,7 +307,7 @@ const Room = (() => {
       mark('things', bx - 2, bx + bw + 2, 'the bin');
     }
 
-    // A PLUG BOARD on the floor by the gap's flag: 30 cm long, 4 cm tall,
+    // A PLUG BOARD on the floor past the first duct, by its key: 30 cm long, 4 cm tall,
     // three plugs in it and their cables trailing off to the wall.
     {
       const pw = cm(30, THING_F), ph = cm(4, THING_F), px = S(58) - Math.round(pw / 2), py = floorY - ph;
@@ -331,29 +354,43 @@ const Room = (() => {
     }
 
     // A SLIPPER by the head of the bed, just short of the two soldiers'
-    // wall (252-253): felt, 25 cm long, kicked off and lying on its side, so
-    // it is 3.5 cm high - about a third of a jump - with its sole towards us
-    // and its fleece collar turned away into shadow. At col 266 (round 5's
-    // shift) it lay behind flag 4, the key's block and the lip mouse's
-    // wall, its white collar beside the flag's paper. Moved here in
-    // excitement round 7, standing up (7 cm, a white lit top) it lined up
-    // with the top of the squad's wall and read as the first stair onto it
-    // (REVIEW-EX-R7 M1), so it lies down: no flat lit top, nothing to step on.
+    // wall (252-253): kicked off, lying flat, 25 cm long. At col 266 (round
+    // 5's shift) it lay behind flag 4, the key's block and the lip mouse's
+    // wall. Moved here in excitement round 7, standing up (7 cm, a white lit
+    // top) it lined up with the top of the squad's wall and read as the first
+    // stair onto it (REVIEW-EX-R7 M1), so it lay down. Since round 10b it is a
+    // FLIP-FLOP (taste call 12, Fahad: "make it look like a flip-flop
+    // slipper"): a flat sole seen side-on, thicker at the heel, and the
+    // thong strap rising from its toe post to a point and sloping back down -
+    // about 3.5 cm high in all, a third of a jump. No flat lit top, nothing
+    // near white, and the strap two pixels thin: nothing to step on.
     {
-      const sl = cm(25, THING_F), sh = cm(3.5, THING_F), sx = S(243), sy = floorY - sh;
-      const felt = '#5d4f7e', feltLit = '#6f6192', sole = '#3a3150', shadow = '#2a2438';
-      // the upper, a low rounded hump from toe to heel, stepped in whole pixels
+      const sl = cm(25, THING_F), sh = cm(3.5, THING_F), sx = S(243);
+      const tread = '#26323c', soleC = '#3f5d6e', bed = '#57788a', strapC = '#a8566e', strapFar = '#74404f', shadow = '#2a2438';
+      // the sole: a dark tread under the rubber and its footbed, 6 px at
+      // the toe, 9 at the heel, the ends rounded off
       for (let x = 0; x < sl; x += 2) {
-        const u = x / sl, hump = Math.round((sh - 6) * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) * (u > 0.85 ? 1 - (u - 0.85) * 2 : 1));
-        const top = floorY - 6 - Math.max(2, hump);
-        T(sx + x, top, 2, floorY - 6 - top, felt);
-        T(sx + x, top, 2, 1, u < 0.75 ? feltLit : felt);       // a dim edge of light, not a lit top
+        const u = x / sl, th = 6 + Math.round(3 * u);
+        T(sx + x, floorY - 2 - th, 2, th, soleC);
+        T(sx + x, floorY - 2 - th, 2, 2, bed);                   // the footbed, mid-tone: no lit top
+        T(sx + x, floorY - 4, 2, 2, tread);
       }
-      // the collar, turned away: only its dark rim shows over the heel
-      T(sx + Math.round(sl * 0.6), sy + 3, Math.round(sl * 0.3), 3, shadow);
-      // the sole, facing us, and its shadow on the boards
-      T(sx + 2, floorY - 6, sl - 4, 4, sole);
-      T(sx, floorY - 2, sl + 4, 2, shadow);
+      T(sx, floorY - 8, 2, 4, tread); T(sx + sl - 2, floorY - 11, 2, 7, tread);
+      // the thong: its post a fifth of the way from the toe, up to the
+      // strap's peak (sh above the floor), then the two straps of the V
+      // arching back over the foot and down to the sole's sides a little past
+      // half way - the near one, and the far one a shade darker just under
+      // it. Whole two-pixel steps.
+      const postX = sx + Math.round(sl * 0.2), peakY = floorY - sh, footY = floorY - 10;
+      T(postX, peakY + 2, 2, footY + 2 - peakY - 2, strapFar);                  // the post
+      for (const [end, c, dy] of [[0.5, strapFar, 3], [0.6, strapC, 0]]) {
+        const footX = sx + Math.round(sl * end), steps = Math.round((footX - postX) / 2);
+        for (let i = 0; i <= steps; i++) {
+          const k = i / steps, y = Math.min(footY, Math.round(peakY + dy + (footY - peakY - dy) * Math.pow(k, 1.7)));
+          T(postX + 2 * i, y, 2, 2, c);
+        }
+      }
+      T(sx, floorY - 2, sl + 4, 2, shadow);                                     // its shadow on the boards
       mark('things', sx, sx + sl, 'the slipper');
     }
 

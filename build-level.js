@@ -237,7 +237,8 @@ const THINGS  = [                                // [col, row, char]
   [30, 14, 't'],
   // The key before the first pin, not just past it: with the pin moved to
   // col 60 (REVIEW-L1-R6, S4), a full jump over it missed the key at 62 on 2
-  // of 6 tries (REVIEW-L1-R7). Here a run from the flag takes it.
+  // of 6 tries (REVIEW-L1-R7). Here, on the duct soldier's lip, a run on
+  // from the far side of the duct takes it.
   // EXCITEMENT ROUND 2 (REVIEW-L1-EXCITEMENT §8.4 #2, Fahad's yes): four
   // toys planned in the empty stretches and three kept (the landing's
   // went: below), nothing he placed moved, the chair climb kept free of toys. The first: a soldier on the first duct's far
@@ -248,7 +249,20 @@ const THINGS  = [                                // [col, row, char]
   // soldier's wind-up against what stands behind every soldier's start.
   // His patrol is the same lip either way.
   [50, 14, 't'],
-  [55, 14, 'C'], [58, 14, 'k'],
+  // THE FIRST FLAG, before the first duct (excitement round 10b; Fahad:
+  // "move the flag"). At col 55 it stood inside the duct soldier's patrol
+  // (cols 49-69): a respawn there with him still up took a point-blank shot
+  // and then his walk into you, 100 to 50 wind in 5 s standing (measured in
+  // round 6, and again in round 10b). At 44 he is across the gap in front
+  // of you: respawned with the toys behind it up, 0 hits in 5 s, wind 100
+  // (test-game pins it). With every toy up he can still shoot across the
+  // gap, 1 shot at about 3.5 s from his start, none from his lip's far end.
+  // The map's rules allow only cols 42-46 and 49-59 for this flag: the
+  // shelves' pair reach needs it at 42 or later, section 65's flag-in-range
+  // at 59 or earlier, and at 40 or before section 38 takes it as its own
+  // and fails flag-in-range. Every column on his lip measured no better
+  // than 55.
+  [44, 14, 'C'], [58, 14, 'k'],
   [78, 14, 't'],
   [94, 14, 'r'],
   [105, 12, 'k'], [109, 10, 'R'],
@@ -460,7 +474,8 @@ const PAIR_REACH = 60;
 // 90, not 70, since the desk: flag 1 must stay out of the gun's reach of the
 // soldier across the gap, and the next was on the desk top, past the climb -
 // 90 tiles, the climb itself most of them. Since layout C the flag at 121
-// splits that stretch: 66 and 71 tiles.
+// splits that stretch: 66 and 71 tiles (77 and 71 since round 10b moved the
+// first flag from 55 to 44).
 const CHECK_SPACING = 90;
 let prev = THINGS.find(t => t[2] === 'P')[0];
 for (const c of [...checkCols, THINGS.find(t => t[2] === 'G')[0]]) {
