@@ -9,6 +9,69 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Answered (2026-12-17, after round 10b), for round 10c
+
+- **Bag and flip-flop:** "improve the school bag and flip flop". Round 10c
+  pushes both further: the bag toward a child's school bag (brighter, not
+  one dusky colour), the flip-flop's strap clearer at play size (still low
+  and flat, never a step).
+- **Keys-only wind-up:** "they keys should only be the way to wind up".
+  Round 10c removes the wind from stopping toys; the drain stays on, keys
+  give half a bar as before.
+- **The turnaround:** "i think the music is fine". Closed.
+- **The quarter notch on the wind bar:** "yes add the quarter mark but only
+  for levle 1 to help a player realize that wind drain occurs and collecting
+  keys help to wind up". Round 10c, level 1 only, while the drain is on.
+
+## Round 10c: the bag, the flip-flop, keys-only wind and the quarter mark (2026-12-17)
+
+Your four answers are built and waiting for their review.
+- **The school bag** is now a child's school bag: a teal flap and front
+  pocket on a berry-red body, with lighter straps. Same size and place, no
+  writing. `scorecard/ex-r10c-bag.png` (close up) and
+  `ex-r10c-bag-ingame.png` (in play). Top is before, bottom is after.
+- **The flip-flop** has a clear thong now: a pink strap that rises from
+  the toe post, arches over the foot and comes down to the sole, with a
+  darker far strap under it. The sole has a lighter edge. It still lies
+  flat, is no higher than before, and has nothing light on top.
+  `scorecard/ex-r10c-slipper.png` and `ex-r10c-slipper-ingame.png`.
+- **Keys are the only way to wind up.** Stopping a toy no longer gives
+  wind, and the key on the bar no longer turns or clicks when you stop one.
+  The wind still runs down (switch "Wind runs down", U), and a key still
+  gives half a bar. With the switch off, the level plays exactly as it did
+  before round 8.
+  - **What the test bots found:** the bot that plays like a person still
+    finishes every run, on a laptop and on a phone. Its rank holds (C on
+    the laptop, B on the phone). On the phone it collapses 4 times over six
+    runs, against 2 before; on the laptop it's 6, the same as before.
+- **The quarter mark:** a small fixed notch on the wind bar at a quarter,
+  where the drain stops. Level 1 only, and only while the wind runs down.
+  It's dark on one side and cream on the other, so you can see it over the
+  full bar, the blue bar and the empty bar. It never moves or flashes.
+  `scorecard/ex-r10c-hud-notch.jpg`: top row before, bottom row after, at
+  60, at a quarter (blue), and at 10. `ex-r10c-hud-notch-ingame.jpg` shows
+  it at phone size.
+
+**To try it:** play once and stop every toy you can. The bar only goes up
+when you pick up a key. Watch it slide toward the notch.
+
+## Answered (2026-12-17): the carousel boss, for round 11's design
+
+On `ROUND-11-DESIGN.md`'s four questions he redirected the boss. The
+designer is redrawing it on paper; nothing is built.
+- **Look:** "add more colours and lights similar to a real carousel".
+- **No key** in the carousel fight.
+- **No life bar:** it spins faster with each hit, and the final hit grinds
+  it to a stop.
+- **A spider** (a wind-up tin spider, his approval as part of the boss)
+  circles the carousel. It can be hit only while it faces the hero at the
+  front. It hides inside for about 1 s every 2 s, and jumps or hides to
+  dodge shots from anywhere else. **7 hits** beat it.
+- **Spider webs instead of hoops:** low only, jumped. They get faster and
+  more frequent as the spider is hit.
+- **No warning or twitch before it hides:** "its the level 1 final boss and
+  must be different to other toys".
+
 ## Round 10b: your six answers, built (2026-12-17)
 
 You said "Yes, build them". All six are in, waiting for their review.
@@ -42,8 +105,8 @@ for run.
     bottom after.
 - **Seeing the wind run down:** when the drain has run you down to a
   quarter and is holding you there, the wind bar turns a steady pale slate
-  blue. It goes back the moment your wind moves (a key, a toy stopped, a
-  hit).
+  blue. It goes back the moment your wind moves (a key or a hit; since round
+  10c, stopping a toy no longer moves it).
   - It never flashes and is never red, so it doesn't look like a hit. A hit
     that lands you on a quarter doesn't turn it on.
   - `scorecard/ex-r10b-hud-drain-before.jpg` and `-after.jpg` (phone
@@ -88,12 +151,10 @@ then say which one stays.
   and while he wades through the cushion, so the desk is never a race.
 - **It never knocks him down by itself.** It stops at a quarter of the bar.
   From there, one more hit puts him down.
-- **Every toy you stop winds him back up** a little, and a bit more if you
-  stopped it up close. You'll see the key on his back turn and hear its
-  click.
-- **Stopping a toy winds you up to three-quarters at most; only a key
-  fills the bar.** That way a player who stops everything still feels it.
-  (Added after round 8's review; see below.)
+- **Since round 10c, keys are the only wind-up** (your answer: "the keys
+  should only be the way to wind up"). From round 8 to 10b, every toy you
+  stopped wound him back up a little, to three-quarters at most; that is
+  gone, and so is the key's turn and click on a kill.
 - **Keys still give half a bar,** as before.
 
 **How to try it:**
@@ -108,7 +169,7 @@ then say which one stays.
 - **With it on,** the bot that plays like a person still finishes every
   run, on a laptop and on a phone.
   - On a phone it collapses less with it on (2 times against 4), because
-    stopping toys winds it back up. On the laptop it's 6 either way.
+    stopping toys wound it back up (until round 10c). On the laptop it's 6 either way.
   - Its rank doesn't change: C on the laptop, B on the phone.
 - **A player who stops every toy barely feels the drain, and the cap is
   what makes it bite.** Before the cap, the bot that plays perfectly sat
@@ -619,7 +680,8 @@ Fahad's answers, in his words where given. Six are **built in round 10b**
 - **The wind drain:** keep it on. He asked whether keys should be the only
   wind-up. Round 8's reviewer measured it: safe, but it barely adds
   difficulty (person C / B kept, clears 6/6, mean wind −3 to −4). **His
-  answer on keys-only: pending.**
+  answer on keys-only (2026-12-17): "they keys should only be the way to
+  wind up". Round 10c.**
 - **The splits reward rushing:** "yes". A faster split shows green only
   when you've stopped at least as many toys by that flag as your best run
   had; otherwise it shows plain white. **Built (round 10b).**
@@ -628,8 +690,8 @@ Fahad's answers, in his words where given. Six are **built in round 10b**
 - **Flag 55, the hot spot:** "move the flag". **Built (round 10b):** now at
   col 44, before the duct.
 - **The toy box's guards in turn:** "leave all guards awake". Closed.
-- **The turnaround (Bloody Tears resemblance):** he will listen on
-  localhost; answer pending.
+- **The turnaround (Bloody Tears resemblance):** he listened: "i think the
+  music is fine" (2026-12-17). Closed.
 - **The slipper (taste call 12):** keep it lying down, "but needs
   improvement, make it look like a flip-flop slipper". **Built (round 10b).**
 - **The school bag (taste call 14):** "redraw school bag - doesnt look

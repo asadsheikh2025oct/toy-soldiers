@@ -191,8 +191,9 @@ const Room = (() => {
     // bullet or the hero's navy shares it.
     {
       const bw = cm(26, FURN_F), bh = cm(30, FURN_F), bx = Q(146) - Math.round(bw / 2), by = floorY - bh;
-      const body = '#4e3d4a', lit = '#5c4957', shade = '#3f313d', flapC = '#58434f', flapLit = '#6a5260',
-            pocketC = '#47374a', seam = '#2f2530', strap = '#382b36', strapLit = '#4a3a47', metal = '#6a6458', metalLit = '#7f7868';
+      const body = '#5e3848', lit = '#6e4557', shade = '#4a2c3a', flapC = '#3d6a6b', flapLit = '#538385',
+            pocketC = '#3a6466', pocketSeam = '#26403f', seam = '#2f2530', strap = '#7d5566', strapLit = '#97697c', strapDark = '#5e3e4c',
+            metal = '#6a6458', metalLit = '#7f7868';
       // A rounded rectangle, two-pixel rows, its corners stepped (r top and
       // bottom given apart, for the flap's softer lower edge).
       const rrect = (x, y, w, h, rt, rb, c) => {
@@ -213,12 +214,12 @@ const Room = (() => {
         for (let y = top; y < bot; y += 2) {
           const k = (y - top) / (bot - top), out = Math.round(Math.sin(k * Math.PI) * 18);
           const x = side < 0 ? bx + 4 - out : bx + bw - 13 + out;
-          F(x, y, 9, 2, strapLit); F(side < 0 ? x : x + 7, y, 2, 2, '#58465a'); F(side < 0 ? x + 7 : x, y, 2, 2, strap);
+          F(x, y, 9, 2, strap); F(side < 0 ? x : x + 7, y, 2, 2, strapLit); F(side < 0 ? x + 7 : x, y, 2, 2, strapDark);
         }
       }
       // the carry loop, standing up off its top
       const lx = bx + Math.round(bw / 2) - 11, ly = by - 9;
-      F(lx, ly, 22, 3, strap); F(lx, ly, 3, 11, strap); F(lx + 19, ly, 3, 11, strap); F(lx + 3, ly, 16, 1, strapLit);
+      F(lx, ly, 22, 3, strap); F(lx, ly, 3, 11, strap); F(lx + 19, ly, 3, 11, strapDark); F(lx + 3, ly, 16, 1, strapLit);
       // the body
       rrect(bx, by, bw, bh, R0, 8, body);
       F(bx, by + R0, 3, bh - R0 - 8, lit);                       // its lit side
@@ -227,10 +228,10 @@ const Room = (() => {
       // the front pocket, its zip along the top and the pull hanging off it
       const px = bx + 16, pw = bw - 32, py = by + Math.round(bh * 0.56), ph = floorY - 10 - py;
       rrect(px, py, pw, ph, 8, 8, pocketC);
-      F(px + 4, py + 6, pw - 8, 2, seam);                        // the zip
-      F(px + 4, py + 5, pw - 8, 1, shade);
+      F(px + 4, py + 6, pw - 8, 2, pocketSeam);                  // the zip
+      F(px + 4, py + 5, pw - 8, 1, flapLit);
       F(px + pw - 22, py + 6, 4, 9, metal); F(px + pw - 22, py + 6, 4, 1, metalLit);
-      F(px + 2, py + ph - 3, pw - 4, 3, shade);                  // its seam at the bottom
+      F(px + 2, py + ph - 3, pw - 4, 3, pocketSeam);             // its seam at the bottom
       // the top flap, over the upper part of the bag, its lower edge rounded
       const fh = Math.round(bh * 0.42);
       rrect(bx + 2, by, bw - 4, fh, R0, 12, flapC);
@@ -240,7 +241,7 @@ const Room = (() => {
       for (const u of [0.3, 0.7]) {
         const sx = bx + Math.round(bw * u) - 4, sy = by + Math.round(fh * 0.45), ey = by + fh + 12;
         F(sx, sy, 8, ey - sy, strap); F(sx, sy, 2, ey - sy, strapLit);
-        F(sx - 2, ey - 2, 12, 8, metal); F(sx - 2, ey - 2, 12, 1, metalLit); F(sx + 1, ey + 1, 6, 3, strap);
+        F(sx - 2, ey - 2, 12, 8, metal); F(sx - 2, ey - 2, 12, 1, metalLit); F(sx + 1, ey + 1, 6, 3, strapDark);
       }
       // the right strap's loose end, slumped out along the floor
       F(bx + bw - 6, floorY - 4, 50, 4, strap); F(bx + bw - 6, floorY - 4, 50, 1, strapLit);
@@ -366,29 +367,47 @@ const Room = (() => {
     // near white, and the strap two pixels thin: nothing to step on.
     {
       const sl = cm(25, THING_F), sh = cm(3.5, THING_F), sx = S(243);
-      const tread = '#26323c', soleC = '#3f5d6e', bed = '#57788a', strapC = '#a8566e', strapFar = '#74404f', shadow = '#2a2438';
-      // the sole: a dark tread under the rubber and its footbed, 6 px at
-      // the toe, 9 at the heel, the ends rounded off
+      // Round 10c (Fahad: "improve the school bag and flip flop"; REVIEW-EX-R10B
+      // m1: at play size it read as a dark plank with a thin red wire): the
+      // sole two-tone, its upper layer a lighter teal so its edge reads, and
+      // the strap a stronger pink, arched - it holds near its peak over the
+      // foot and only then falls to the sole, where the old one fell at once.
+      // Still nothing light in its top 6 px (the strap #c24470 is luma 0.434
+      // by test-room's Rec. 601 lumaOf; review 10c R1 caught a first pink,
+      // #d4507a, at 0.487 - over the 0.45 limit),
+      // still 2 px thin, still 22 px high at most.
+      const tread = '#26323c', soleC = '#3b5868', edge = '#6d97a8', bed = '#4f7184', strapC = '#c24470', strapFar = '#8e3f5a', shadow = '#2a2438';
+      // the sole: a dark tread under the rubber, its lighter upper layer and
+      // the footbed, 6 px at the toe, 9 at the heel, the ends rounded off
       for (let x = 0; x < sl; x += 2) {
         const u = x / sl, th = 6 + Math.round(3 * u);
         T(sx + x, floorY - 2 - th, 2, th, soleC);
         T(sx + x, floorY - 2 - th, 2, 2, bed);                   // the footbed, mid-tone: no lit top
+        T(sx + x, floorY - th, 2, 2, edge);                      // the upper layer's edge, below the footbed
         T(sx + x, floorY - 4, 2, 2, tread);
       }
       T(sx, floorY - 8, 2, 4, tread); T(sx + sl - 2, floorY - 11, 2, 7, tread);
-      // the thong: its post a fifth of the way from the toe, up to the
-      // strap's peak (sh above the floor), then the two straps of the V
-      // arching back over the foot and down to the sole's sides a little past
-      // half way - the near one, and the far one a shade darker just under
-      // it. Whole two-pixel steps.
-      const postX = sx + Math.round(sl * 0.2), peakY = floorY - sh, footY = floorY - 10;
-      T(postX, peakY + 2, 2, footY + 2 - peakY - 2, strapFar);                  // the post
-      for (const [end, c, dy] of [[0.5, strapFar, 3], [0.6, strapC, 0]]) {
-        const footX = sx + Math.round(sl * end), steps = Math.round((footX - postX) / 2);
+      // the thong, seen side-on: its post a fifth of the way from the toe,
+      // standing up from the footbed, and the two straps of the V rising from
+      // its top over the instep to their peak (sh above the floor) and down
+      // to the sole's sides past half way - a hump with both feet on the
+      // sole, the shape that says thong. The near strap, and the far one
+      // darker, lower and shorter. Whole two-pixel steps, two pixels thin.
+      const postX = sx + Math.round(sl * 0.2), footY = floorY - 10;
+      const yAt = (t, top, peak) => {                   // height above the floor along the strap, t 0..1
+        const P = 0.38, foot = 10;
+        return t <= P ? top + (peak - top) * Math.sin(t / P * Math.PI / 2) : foot + (peak - foot) * Math.cos((t - P) / (1 - P) * Math.PI / 2);
+      };
+      for (const [end, c, drop] of [[0.5, strapFar, 5], [0.6, strapC, 0]]) {
+        const footX = sx + Math.round(sl * end), steps = Math.round((footX - postX) / 2), top = sh - 7 - drop, peak = sh - drop;
+        let yp = null;
         for (let i = 0; i <= steps; i++) {
-          const k = i / steps, y = Math.min(footY, Math.round(peakY + dy + (footY - peakY - dy) * Math.pow(k, 1.7)));
+          const y = Math.min(footY, floorY - Math.round(yAt(i / steps, top, peak)));
           T(postX + 2 * i, y, 2, 2, c);
+          if (yp !== null && Math.abs(y - yp) > 2) T(postX + 2 * i, Math.min(y, yp) + 2, 2, Math.abs(y - yp) - 2, c);   // a steep step stays one line
+          yp = y;
         }
+        if (drop === 0) T(postX, floorY - Math.round(top), 2, Math.round(top) - 10 + 2, strapFar);              // the post, under the near strap's start
       }
       T(sx, floorY - 2, sl + 4, 2, shadow);                                     // its shadow on the boards
       mark('things', sx, sx + sl, 'the slipper');

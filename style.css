@@ -157,3 +157,13 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 .touch-ui .controls.pads, .touch-ui .go.pads { display: flex; }
 .touch-ui .go.pads { display: block; }
 @keyframes blink { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.9; } }
+/* THE QUARTER NOTCH (round 10c, level 1 only, with the drain on; game.js
+   LEVEL_NO): fixed at 25% of the 88 px inside (the fill ends at 22 px at
+   DRAIN_FLOOR), where the drain stops. Two whole-pixel columns,
+   dark on the fill's side and cream on the track's, so it reads over the
+   gold-green fill, the slate-blue held fill and the empty track alike.
+   Never red, never moving. */
+.wind { position: relative; }
+.wind .quarter { position: absolute; top: 0; left: 21px; width: 1px; height: 100%; background: #1c1a26;
+  box-shadow: 1px 0 0 #f4ead2; }
+.wind .quarter[hidden] { display: none; }

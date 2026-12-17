@@ -363,19 +363,25 @@ const JINGLE_SECS = 1.7;        // the splash jingle's length: the music starts 
 const RESCUE_TELL = 160;        // px either side of a run-down toy at which the game says what it is
 const FIRE_TELL = 1.5;          // seconds a toy is in range, unshot at, before the game says which button fires
 const KEY_WIND = 50;            // what a key puts back
-// WIND RUNS DOWN, KILLS WIND YOU UP (excitement round 8; REVIEW-L1-EXCITEMENT
-// §9.4 Q1), behind the pause screen's "Wind runs down" switch. With it on,
-// wind falls DRAIN a second while he is up - not on a climb, not sunk in the
-// cushion, or the desk becomes a timer - and never below DRAIN_FLOOR, one
-// hit: the drain puts him in danger, it never collapses him by itself. A toy
-// his gun stops gives KILL_WIND back, KILL_WIND_CLOSE if its centre is within
-// KILL_CLOSE px of his, but only up to KILL_CAP: only a key fills the bar
-// (REVIEW-EX-R8 M1, the coordinator's ruling; without the cap a player who
-// stops every toy sat higher with the drain on than off). The drain also
-// rests through the respawn's blink, so a flag's half wind is 50 when he can
-// next be touched (REVIEW-EX-R8 m3). Off, none of it: the level as ex-r7
-// left it.
-const DRAIN = 1, DRAIN_FLOOR = 25, KILL_WIND = 8, KILL_WIND_CLOSE = 14, KILL_CLOSE = 60, KILL_CAP = 75;
+// WIND RUNS DOWN (excitement round 8; REVIEW-L1-EXCITEMENT §9.4 Q1), behind
+// the pause screen's "Wind runs down" switch. With it on, wind falls DRAIN a
+// second while he is up - not on a climb, not sunk in the cushion, or the
+// desk becomes a timer - and never below DRAIN_FLOOR, one hit: the drain puts
+// him in danger, it never collapses him by itself. KEYS ARE THE ONLY WIND-UP
+// (round 10c, Fahad: "the keys should only be the way to wind up"): from
+// round 8 to 10b a toy his gun stopped gave wind back (8, 14 close, up to
+// 75); it no longer does, and a key's KEY_WIND is all that fills the bar.
+// The drain also rests through the respawn's blink, so a flag's half wind is
+// 50 when he can next be touched (REVIEW-EX-R8 m3). Off, none of it: the
+// level as ex-r7 left it.
+const DRAIN = 1, DRAIN_FLOOR = 25;
+// THE QUARTER NOTCH (round 10c, Fahad: "add the quarter mark but only for
+// level 1 to help a player realize that wind drain occurs and collecting
+// keys help to wind up"): a fixed mark on the wind bar at DRAIN_FLOOR, where
+// the drain stops, shown while the drain is on and only in level 1. The game
+// had no level number; LEVEL_NO is it, and the notch is gated on it.
+let LEVEL_NO = 1;
+const quarterShown = () => settings.drain === true && LEVEL_NO === 1;
 // REASONS TO PLAY WELL (excitement round 10; REVIEW-L1-EXCITEMENT §8 M2 and
 // P7). None of it changes play: every bot run is field for field what it was.
 // THE CHAIN: a toy stopped within CHAIN_GAP seconds (game time) of the last
@@ -1827,12 +1833,8 @@ function kill(e, fromX) {
   const spawnedAt = Fx.count;
   const x = cx(e), y = cy(e);
   const away = Math.sign(x - (fromX == null ? x - 1 : fromX)) || 1;
-  // KILLS WIND YOU UP (round 8, see DRAIN), wound on the bar by the key on
-  // his back as a key's wind is: a notch and its click.
-  if (settings.drain && player.down <= 0) {
-    const w = Math.min(KILL_CAP, player.wind + (Math.hypot(x - cx(player), y - cy(player)) <= KILL_CLOSE ? KILL_WIND_CLOSE : KILL_WIND));
-    if (w > player.wind) { stats.wound += w - player.wind; player.wind = w; ratchet.armed = true; }
-  }
+  // A toy stopped gives no wind, and so no click or turn of the key on the
+  // bar (round 10c, see DRAIN): keys alone wind him.
   // Scaled to the toy. A mouse is 20x12 and a jack is 20x24; the same
   // nine shards read as a shower off one and a shrug off the other.
   const bulk = Math.sqrt(e.w * e.h) / 18;
@@ -3905,15 +3907,16 @@ function drawHud() {
 // 60 times a second and restarts the wind bar's CSS transition on every one, so
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
-const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null, held: null };
+const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null, held: null, quarter: null };
 function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
     hudEl.innerHTML =
-      '<span class="bkey"></span><div class="wind"><i></i></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span><span class="chain"></span>' +
+      '<span class="bkey"></span><div class="wind"><i></i><b class="quarter"></b></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span><span class="chain"></span>' +
       '<span class="name"></span><span class="res"></span><span class="hot"></span>';
     hudNodes = {
       bar: hudEl.querySelector('.wind i'),
+      quarter: hudEl.querySelector('.wind .quarter'),
       key: hudEl.querySelector('.bkey'),
       name: hudEl.querySelector('.name'),
       res: hudEl.querySelector('.res'),
@@ -3944,6 +3947,9 @@ function paintHud() {
   // until the drain brings him back down to it.
   if (drainHeld && !drainHeldNow()) drainHeld = false;
   if (drainHeld !== hudShown.held) { hudNodes.bar.classList.toggle('held', drainHeld); hudShown.held = drainHeld; }
+  // The quarter notch (round 10c, see LEVEL_NO): level 1, drain on.
+  const q = quarterShown();
+  if (q !== hudShown.quarter) { hudNodes.quarter.hidden = !q; hudShown.quarter = q; }
   hudNodes.key.classList.toggle('turn', ratchet.turn);
   if (stats.rescued !== hudShown.rescued) {
     hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;

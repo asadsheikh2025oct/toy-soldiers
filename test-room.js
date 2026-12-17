@@ -385,6 +385,31 @@ function runRoomTestsAsWas() {
     rec('writing', 'nothing in the room is written on: no text drawn anywhere along the level, the toy box included',
         words.length === 0, words.length ? `drawn: ${[...new Set(words)].map(w => '"' + w + '"').join(', ')}` : `${Math.ceil((WORLD_W - W) / (W / 2)) + 1} cameras, no text`);
   }
+  // THE FLIP-FLOP IS NOT A STEP (rounds 10b and 10c, band A4; REVIEW-EX-R10C
+  // R1 and n1). Read from the baked "things" layer over its mark: its top at
+  // most 22 px above the floor, nothing in its top 6 px lighter than luma
+  // 0.45 (lumaOf, Rec. 601), and above the sole (12 px up) no 3x3 block of
+  // paint, so the strap stays two pixels thin and never reads as a ledge.
+  // The figures are the plan's, as numbers.
+  {
+    if (!roomLayers) draw();
+    const ly = roomLayers.layers.find(l => l.name === 'things'), m = roomLayers.marks.find(k => /slipper/.test(k.what));
+    const floorY = GROUND_ROW * TILE, x0 = m ? m.x0 : 0, w = m ? m.x1 - m.x0 + 4 : 1, hh = 40;
+    const d = ly.canvas.getContext('2d').getImageData(x0, floorY - hh, w, hh).data;
+    const on = (x, y) => d[(y * w + x) * 4 + 3] > 0;
+    let top = -1; for (let y = 0; y < hh && top < 0; y++) for (let x = 0; x < w; x++) if (on(x, y)) { top = y; break; }
+    let maxL = 0, over = 0;
+    for (let y = Math.max(0, top); y < top + 6; y++) for (let x = 0; x < w; x++) if (on(x, y)) { const l = lumaOf(d, (y * w + x) * 4) / 255; maxL = Math.max(maxL, l); if (l > 0.45) over++; }
+    let blocks = 0;
+    for (let y = 0; y <= hh - 12 - 2; y++) for (let x = 0; x < w - 2; x++) {
+      let all = true; for (let a = 0; a < 3 && all; a++) for (let b = 0; b < 3 && all; b++) if (!on(x + a, y + b)) all = false;
+      if (all) blocks++;
+    }
+    const height = top < 0 ? 0 : hh - top;
+    rec('slipper', 'the flip-flop lies flat: its top at most 22 px up, nothing in its top 6 px lighter than luma 0.45, and its strap two pixels thin',
+        !!m && height > 0 && height <= 22 && maxL <= 0.45 && blocks === 0,
+        m ? `top ${height} px; brightest in its top 6 px luma ${maxL.toFixed(3)} (${over} px over 0.45); ${blocks} 3x3 blocks above the sole` : 'no slipper mark');
+  }
   // IN WHOLE PIXELS: the key, the pins, the flags and the box draw with no
   // arc, stroke or path - rule 3 (the key was a stroked circle, the pin an
   // arc and a triangle).

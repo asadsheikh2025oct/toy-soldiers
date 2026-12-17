@@ -1394,6 +1394,138 @@ fixed, never accepted):
 
 ---
 
+## Round 10c: the bag, the flip-flop, and keys-only wind (written before building, 2026-12-17)
+
+*Fahad, 2026-12-17: "improve the school bag and flip flop"; "they keys
+should only be the way to wind up"; "i think the music is fine". This round
+builds the first two and nothing else. Out of scope: the quarter notch on
+the bar (unanswered), the 568-wide HUD overlap (round 12), the boss (round
+11). No new switch. The bands are written here before any code and don't
+change after measuring. A change that misses its band is reverted, never
+re-banded, and there are no waivers after measuring. Where a band and
+Fahad's direction conflict, the band protects safety only: the coordinator
+is asked before a direction he gave is reverted.*
+
+**Baselines** (`ex-r10b`, f1906c4): drain on **9fb3f0d5**, drain off
+**4a45bd61**, both on all 42 fields (round 10b's re-proof, re-measured
+in a fresh page before building, below).
+
+**Scope** (`room.js` for the art; `game.js` for the wind; the checks that
+name kill wind; the pause line, HUD text and docs that promise it):
+1. **The school bag, a child's school bag** (review 10b m2): a brighter
+   flap than the body, in a muted teal or mustard; a pocket in a
+   contrasting colour; lighter straps. Same pixel grid, same footprint,
+   same column and layer. No writing, no logo, nothing banned, no bullet
+   or toy colour. Harmonious with the room's palette.
+2. **The flip-flop, clearer at play size** (review 10b m1): the thong
+   strap arched higher, convex from the toe post, in a lighter colour, and
+   a lighter sole edge. It stays lying down, low and flat, never a step,
+   with nothing light on top (A3 of round 10b holds).
+3. **Keys are the only wind-up** (Fahad). With the drain on, stopping a
+   toy no longer gives wind: `KILL_WIND`, `KILL_WIND_CLOSE`, `KILL_CLOSE`
+   and `KILL_CAP` go, and with them the ratchet's click and key-turn on a
+   kill (they only signalled kill wind). The drain stays on by default
+   (`drain`, U, 1 a second, floor 25, rests through the blink). A key still
+   gives 50. With the drain off, the level is the one before round 8.
+   - `[drain]`'s kill check becomes: a toy stopped gives **0** wind, far
+     or close, at 50, switch on or off. `[drain-held]`'s kill case
+     becomes: a kill leaves the held colour on (the wind didn't move).
+     Both are broken on purpose once (the old +8 put back).
+   - Text: the pause line, the `DRAIN` comment, `FOR-FAHAD.md`'s and the
+     report's wording that promises wind from a toy stopped.
+
+**The bands.**
+
+*Art* (changes 1 and 2):
+- **A1. Play hashes unchanged** for the art alone: on the tree with only
+  `room.js` changed, `EX.start()` hashes **9fb3f0d5** and
+  `EX.start({ drain: false })` **4a45bd61**, all 48 runs equal
+  `ex-r10b`'s.
+- **A2. The seeded contact sheet** (`Math.random` seeded, seeds 7 and 3)
+  differs from `ex-r10b`'s only in the cells that show the bag (col 146)
+  or the flip-flop (col 243). Each differing cell is named and looked at.
+- **A3. Collision unchanged:** the map (`build-level.js` output) is
+  byte-equal to `ex-r10b`'s, and the bag's and the flip-flop's collision
+  boxes (whatever the room or the map gives them) are equal, field for
+  field.
+- **A4. Room rules** (round 10b's A1–A4 held): `test-room` passes
+  `[readable]`, `[coverage]`, `[baked]`, `[writing]`; the flip-flop's top
+  pixel at most 22 px above the floor line, nothing in its top 6 px
+  lighter than luma 0.45, its strap no wider than 2 px; no bullet colour.
+  Every toy at its start and both patrol ends within 30 columns of 146 or
+  243 parts from the room by ≥ 70% of its pixels and loses no more than 5
+  points against `ex-r10b`.
+
+*Wind* (change 3), measured on the tree with every change:
+- **W1.** The person bot clears **6/6** on desktop and on touch, drain
+  on. Careful 6/6. Walker as before (0/6).
+- **W2.** The person bot's median rank holds: **C desktop, B touch** (or
+  better).
+- **W3.** Per seed, the person bot collapses no more than **2 extra
+  times** against `ex-r10b` drain on, on either camera.
+- **W4.** `[drain-held]` passes (as amended above).
+- **W5. Drain off is the level before round 8:** `EX.start({ drain:
+  false })` hashes **4a45bd61**, all 48 runs equal `ex-r10b`'s.
+- **Tracked, not bands:** person and careful mean wind (drain on), the
+  person bot's collapses summed per camera, time below 50.
+
+*Suites:*
+- **E1.** The twelve suites twice in one fresh page: **393/396 or
+  better**, the misses only the known `[sprayer]`, `[rank]` and
+  `[toggle]`. `node build-level.js --check` ok.
+- **Noted before measuring:** `test-challenge`'s `[drain]` asks that the
+  person bot collapse no more with the drain on than off (round 8's Q1
+  bar). Kill wind was what paid the drain back; without it this check may
+  fail. If it does, that is an E1 miss and a conflict with Fahad's
+  direction: measured, reported to the coordinator, nothing reverted
+  without asking.
+
+*Stills:* `scorecard/ex-r10c-bag.png`, `-bag-ingame.png`,
+`-flipflop.png`, `-flipflop-ingame.png` (made as `-slipper*`, round 10b's name, after review 10c): close up and in play, top before
+(`ex-r10b`), bottom after.
+
+*The quarter notch (added to round 10c by the coordinator, 2026-12-17,
+before it was built; Fahad: "yes add the quarter mark but only for levle 1
+to help a player realize that wind drain occurs and collecting keys help to
+wind up"):*
+
+4. **A fixed notch at 25% of the wind bar**, where the drain stops. A 2 px
+   mark the bar's height: a light cream pixel column with a dark one beside
+   it, so it reads over the empty track and over the fill (gold-green or
+   round 10b's slate blue) alike. DOM only (`.wind .quarter`), whole
+   pixels, no writing, nothing red, never moving or flashing. Shown only
+   while `settings.drain` is on **and** `LEVEL_NO === 1` (a new constant:
+   the game had no level number), so level 2 on never shows it.
+
+*Notch bands* (written before building):
+- **N1. Play hashes unchanged:** `EX.start()` and `{ drain: false }` hash
+  as the wind change alone left them (18b11d7f / 9262c5ef, all 48 runs).
+- **N2. Contrast (the HUD rule):** the cream column ≥ 4.5 : 1 against the
+  median and ≥ 3 : 1 against the brightest 5% of what is behind it where
+  it shows over the empty track (0.45 black over the canvas behind the
+  bar, phone camera, careful and person runs, sampled at the bar's 25%);
+  the dark column ≥ 4.5 : 1 against the fill at 25% (the gradient's colour
+  there, and `#a8bde0`).
+- **N3. No overlap:** at 640×360 and 740×360 the notch lies inside the
+  bar's box and overlaps no other HUD element (key, spring, chain, name,
+  split, rescued, hot, the icons).
+- **N4. Present and absent:** a new `test-game` check `[notch]`: shown at
+  25% (± 1 px) of the bar with the drain on in level 1; absent with the
+  drain off; absent with `LEVEL_NO` 2; back when switched on again. Broken
+  on purpose twice (the drain gate and the level gate removed), each
+  failing `[notch]` alone.
+- **N5. Suites** as E1 (393/396 plus `[notch]`, the known three misses
+  only). **Still:** `scorecard/ex-r10c-hud-notch.jpg` (written as .png here before building; it was made as a .jpg screenshot): the bar at wind
+  60, 25 held (blue) and 10, top before, bottom after.
+- **A miss in N1–N5 reverts the notch,** after asking the coordinator
+  (it is Fahad's direction).
+
+**When to revert:** an A miss reverts that drawing to `ex-r10b`'s. A W or
+E miss in the wind change is reported to the coordinator before anything
+is reverted (it is Fahad's direction).
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -3476,3 +3608,110 @@ coordinator's rulings, before `ex-r10b`):
 
 **Committed** as `ex-r10b`, with `REVIEW-EX-R10B.md` and the stills. Then
 the pause for Fahad.
+### Round 10c: the bag, the flip-flop, keys-only wind, the quarter notch — its section written before building (2026-12-17)
+
+**Read first:** `FAHAD-NOTES.md` (no stop); `ROUND-STATE.md`; `FOR-FAHAD.md`
+(his 2026-12-17 answers); this plan's top, rounds 8 and 10b;
+`REVIEW-EX-R10B.md`; `REVIEW-EX-R8.md` §3. `ex-r10b` was committed
+(f1906c4). **The section:** "Round 10c" above: bands A1–A4, W1–W5 and E1
+written before any code. The notch's N1–N5 were added before it was built,
+when the coordinator brought it into the round.
+
+**What was built:**
+- **`room.js`:** the bag in a berry body (`#5e3848`), teal flap
+  (`#3d6a6b`, rim `#538385`) and teal pocket (`#3a6466`), lighter berry
+  straps (`#7d5566` / `#97697c`); same grid, size, column and layer. The
+  flip-flop's sole two-tone with a lighter edge (`#6d97a8`, 6–9 px above
+  the floor); the strap `#c24470` (Rec. 601 luma 0.434; first drawn `#d4507a`, see review 10c below) in a hump from a short toe
+  post to its peak at 22 px and down to the sole; the far strap `#8e3f5a`
+  5 px lower, never touching it.
+- **`game.js`:** `KILL_WIND`, `KILL_WIND_CLOSE`, `KILL_CLOSE`, `KILL_CAP`
+  and the kill's wind-up (with its ratchet click and key-turn) removed;
+  `stats.wound` stays, always 0. `LEVEL_NO = 1` (new) and
+  `quarterShown()`. The HUD's `.wind .quarter`, toggled on change.
+- **`style.css`:** the notch, two 1 px columns at 21–22 px of the bar's
+  88 px inside: `#1c1a26` and `#f4ead2`.
+- **Checks (`test-game`):** `[drain]`'s kill check is now "no wind and no
+  click" (5 cases); `[drain-held]` keeps the held colour through a kill;
+  `[notch]` (new). The pause line ("Wind runs down") never promised kill
+  wind, so it is unchanged. `FOR-FAHAD.md`'s round 8 and 10b text now says
+  keys alone wind him.
+
+**Measured** (fresh pages; my hash is FNV-1a of each run's JSON, so its
+values differ from round 10b's 9fb3f0d5 / 4a45bd61, but both trees are
+hashed the same way):
+- **A1:** art only, `EX.start()` **b555758d** and `{ drain: false }`
+  **9262c5ef**, equal to `ex-r10b`'s, all 48 runs. Met.
+- **A2:** seeded sheets (seeds 7 and 3, ten spots: round 10b's eight plus
+  cols 146 and 236) against `ex-r10b`: 0 px in every cell but col 121
+  (1671 px, the bag at its edge), col 146 (5650, the bag) and col 236
+  (326, the flip-flop). This tree against itself is 0 px.
+  `scorecard/ex-r10c-contact-seeded.png`. Met.
+- **A3:** `--check` ok, the map unchanged (the room is drawing only,
+  nothing in it is collision); the bag's and the flip-flop's marks are
+  equal (2112–2305 and 4179–4336). Met.
+- **A4:** the flip-flop top at 22 px; the top 6 px no lighter than luma
+  0.436 (**Rec. 709, the wrong scale; review 10c R1 below**); no 3×3 block of strap colour anywhere (the first draw had 14,
+  where the near and far straps touched, so the far one went 5 px lower).
+  The art sweep: every toy within 30 cols ≥ 77.8%, none worse than
+  `ex-r10b` (the mouse at 153 is 2.2 better). Met.
+- **W1–W3** (drain on, full tree, 18b11d7f): person 6/6 on both cameras,
+  careful 6/6 with no collapse, walker 0/6. Medians **60.0 C / 75.0 B**.
+  Person collapses per seed: desktop 0 2 0 2 0 2 (as `ex-r10b`), touch
+  2 **2** 0 0 0 0 (seed 2 +2, against 2 0 0 0 0 0). Met.
+  - Tracked: person mean wind 56.8 / 57.5 (60.7 / 60.5 before); careful
+    89.9 / 91.2 (90.6 / 91.7), lowest 66.8 / 67.6; wound by kills 0.
+- **W4:** `[drain-held]` passes. **W5:** `{ drain: false }` **9262c5ef**,
+  equal to `ex-r10b`, all 48 runs. Met.
+- **Breaks:** the old kill wind put back fails `[drain]` ("+8 (1 clicks),
+  +14 (2 clicks), +5 (1 clicks)…") and `[drain-held]` ("after a kill
+  false"), 84/86, nothing else. The notch without its drain gate fails
+  `[notch]` alone ("drain off: true"), and without its level gate
+  ("level 2: true"), 86/87 each.
+- **N1:** with the notch, 18b11d7f / 9262c5ef. **N2:** cream against the
+  track behind it (19,830 samples, careful and person, phone camera,
+  740×360): 13.3 : 1 median, 7.3 : 1 brightest 5% (4.4 at the single
+  brightest). The dark column against the fill: 8.85 at worst along the
+  gradient, 9.00 against the blue. **N3:** at 640 and 740 wide the notch
+  lies inside the bar and overlaps nothing. **N4:** `[notch]` passes.
+  Met.
+- **E1 / N5:** the suites twice in one fresh page (final tree):
+  **394/397 on both passes**, identical: teach 27, desk 23, room 15, mouse
+  19, challenge 33/36, game **87** (with `[notch]`), feel 39, soldier 38,
+  rusty 21, rescue 13, jack 23, audio 56. The misses are only `[sprayer]`
+  2/6, `[rank]` (sprayer 77.5B 77.5B 77.5B 30.0D 77.5B 38.5D) and
+  `[toggle]` (planted 0, 375, 129.9 s; free 13, 1450, 290.0 s), at round
+  10b's figures. `test-challenge's` `[drain]` (collapses no more with the
+  drain on than off, and it bites) passes. Met.
+
+**Review 10c** (`REVIEW-EX-R10C.md`): one required fix.
+- **R1:** the strap `#d4507a` was luma **0.487** in the flip-flop's top
+  6 px (88 px over 0.45) on Rec. 601, the scale round 10b's A4 and
+  `test-room`'s `lumaOf` use. My 0.436 was Rec. 709. A miss.
+- **The coordinator's ruling:** that drawing is out; the band and its
+  measure stay. One new drawing, the reviewer's s1: the same shape with the
+  strap in `#c24470`, measured fresh. If it missed anything, `ex-r10b`'s
+  flip-flop would stay, with no third colour.
+- **s1, measured:**
+  - A4: the top at 22 px; the top 6 px at most **0.434** (Rec. 601), 0 px
+    over; no 3×3 block above the sole;
+  - A1 / W5 / N1: 18b11d7f and 9262c5ef, unchanged;
+  - A2: seeds 7 and 3 against `ex-r10b`, still only cols 121 (1671 px),
+    146 (5650) and 236 (326); this tree against itself 0 px;
+  - the art sweep: lowest 77.8%, none worse than `ex-r10b`.
+  - **Kept.**
+- **n1, new check:** `test-room` `[slipper]` (top ≤ 22 px, nothing over
+  0.45 by `lumaOf` in the top 6 px, no 3×3 block above 12 px). It passes on
+  s1. The old pink breaks it alone, 15/16: "luma 0.487 (88 px over 0.45)".
+  The first draw's touching straps break it alone too: "14 3x3 blocks".
+- **n3, n4:** the notch still's name noted here, and FOR-FAHAD's round 8
+  text says "(until round 10c)". **n2** (the bag's left strap reaches 4 px
+  past its mark, since 10b) is left as it is: changing the mark would move
+  `[coverage]`'s figure, and it is carried to round 12.
+- The stills are now `scorecard/ex-r10c-slipper*` (round 10b's name).
+- **The suites twice in one fresh page: 395/398 on both passes**,
+  identical: room **16** (with `[slipper]`), game 87, the rest as before,
+  and only the known three misses at their figures.
+
+**Committed** as `ex-r10c` after the reviewer's re-check, with `REVIEW-EX-R10C.md`. Then the pause for Fahad.
+

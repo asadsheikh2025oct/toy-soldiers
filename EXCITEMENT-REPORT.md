@@ -1325,6 +1325,36 @@ first. The coordinator ruled on each finding:
   - whether to push the bag toward a child's school bag (m2);
   - whether to make the flip-flop's strap clearer at play size (m1).
 
+### Round 10c: the bag, the flip-flop, keys-only wind, the quarter notch (2026-12-17)
+
+Fahad's answers after round 10b ("improve the school bag and flip flop";
+"the keys should only be the way to wind up"; the quarter mark, level 1
+only). The plan's section "Round 10c" and its log.
+- **Built:**
+  - the bag as a child's school bag: a teal flap and pocket on a berry
+    body, lighter straps;
+  - the flip-flop's thong as a hump from the toe post, in a stronger pink,
+    with a lower far strap and a lighter sole edge, still 22 px and flat;
+  - stopping a toy gives no wind, and no click or key-turn. Keys alone wind
+    him; the drain is unchanged;
+  - a fixed notch at a quarter of the wind bar, level 1 with the drain on.
+- **Play:** the art and the notch change no run. Drain off, all 48 runs
+  equal `ex-r10b` (the level before round 8). Drain on, the person bot
+  clears 6/6 on both cameras at C / B. It collapses 6 / 4 over six seeds
+  (was 6 / 2), the extra two on one phone seed.
+- **Checks:** `[drain]` and `[drain-held]` amended for keys-only wind,
+  `[notch]` new. Each broken on purpose and caught alone.
+- **Stills:** `scorecard/ex-r10c-*` (before above, after below).
+
+### Round 10c's review: the outcomes (2026-12-17, before `ex-r10c`)
+
+`REVIEW-EX-R10C.md`: one required fix. The first pink strap was too light
+in the flip-flop's top 6 px on round 10b's scale (luma 0.487 against
+0.45). The coordinator ruled one new drawing: the same shape in `#c24470`.
+It meets every band (0.434), so it stays. A new `test-room` check,
+`[slipper]`, now guards the flip-flop's limits, and it catches the old pink.
+The suites pass 395/398 twice, with only the known three misses.
+
 ## Parking lot
 
 - **Power tiers with the 3 s shield (round 9, M2's probe):** parked for

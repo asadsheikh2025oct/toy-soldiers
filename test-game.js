@@ -1027,18 +1027,22 @@ function runTestsAsWas() {
       rec('drain', 'it does not run on a climb, sunk in the cushion, or while he is down',
           pauses.climb && pauses.cushion && pauses.down, `${pauses.climbD}; ${pauses.cushionD}; ${pauses.downD}`);
 
-      // Kills: far +8, close +14, but a kill winds him only to 75 (the cap,
-      // REVIEW-EX-R8 M1); a key's wind above it is never lowered; off +0.
+      // Keys are the only wind-up (round 10c, Fahad): a toy stopped gives
+      // nothing, far or close, low or high, switch on or off - and so no
+      // click or turn of the key on the bar. (Rounds 8-10b: +8, +14 close,
+      // up to 75.)
       const killAt = (dx, w, sw) => {
         settings.drain = sw; asleep(); atStart(); player.wind = w;
         const e = enemies.find(o => o.kind === 't');
         e.alive = true; e.x = cx(player) + dx - e.w / 2; e.y = player.y + player.h - e.h;
-        const w0 = player.wind; kill(e, player.x); return player.wind - w0;
+        ratchet.shown = -1; ratchetWind();            // the bar shows w, as it would on screen
+        const w0 = player.wind, c0 = ratchet.clicks; kill(e, player.x); for (let i = 0; i < 30; i++) { stats.time += 1 / 60; ratchetWind(); }
+        return { d: player.wind - w0, clicks: ratchet.clicks - c0 };
       };
-      const far = killAt(200, 50, true), close = killAt(40, 50, true), capped = killAt(40, 70, true), keyed = killAt(40, 95, true), offK = killAt(40, 50, false);
-      rec('drain', 'a toy stopped gives 8 wind, 14 within 60 px, only up to 75, never lowers a key\'s wind, and nothing with the switch off',
-          far === 8 && close === 14 && capped === 5 && keyed === 0 && offK === 0,
-          `far +${far}, close +${close}, at 70 +${capped}, at 95 +${keyed}, off +${offK}`);
+      const kw = [killAt(200, 50, true), killAt(40, 50, true), killAt(40, 70, true), killAt(40, 95, true), killAt(40, 50, false)];
+      rec('drain', 'a toy stopped gives no wind and no click of the key, far or close, at 50, 70 or 95, switch on or off: keys alone wind him',
+          kw.every(k => k.d === 0 && k.clicks === 0),
+          kw.map(k => `+${k.d} (${k.clicks} clicks)`).join(', '));
 
       // The bar (REVIEW-EX-R8 m1): a hit at 25.3 leaves him up at 0.3, and
       // the bar must not read empty while he stands.
@@ -1088,12 +1092,13 @@ function runTestsAsWas() {
         while (player.wind > 25 + 1e-6 && n < 400) { if (held() === true) before = true; step(1); n++; }
         const slid = { at: n, held: held(), wind: player.wind, up: up(), before };
         step(60); const stays = held(), look = looks();
-        // A kill (+8) clears it on the next paint.
+        // A kill leaves it on (round 10c: a toy stopped gives no wind, so the
+        // drain still holds him; until then a kill's +8 cleared it).
         const e = enemies.find(o => o.kind === 't'); e.alive = true; e.x = cx(player) + 200; e.y = player.y + player.h - e.h;
         kill(e, player.x); const afterKill = held();
-        // ...and the drain brings it back; then a hit from 25 clears it.
+        // ...a second on, still held; then a hit from 25 clears it.
         n = 0; while (player.wind > 25 + 1e-6 && n < 600) { step(1); n++; }
-        const again = held();
+        step(60); const again = held();
         player.invuln = 0; unwind(25); const afterHit = held();
         // A hit from 50 to 25 does not turn it on.
         asleep(); atStart(); player.wind = 50; player.invuln = 0; step(1); unwind(player.wind - 25); step(1);
@@ -1113,12 +1118,39 @@ function runTestsAsWas() {
         if (!p) throw new Error('test setup: no key');
         p.taken = false; player.x = p.x + p.w / 2 - player.w / 2; player.y = p.y + p.h - player.h; player.vx = player.vy = 0; grace = 0; step(1);
         const afterKey = { held: held(), taken: p.taken };
-        rec('drain-held', 'the bar turns its held colour when the drain brings him to 25, keeps it there, in slate blue, and loses it to a kill, a key, a hit or the switch going off; a hit onto 25 never shows it, nor does the switch off',
+        rec('drain-held', 'the bar turns its held colour when the drain brings him to 25, keeps it there, in slate blue, keeps it through a kill (no wind from toys), and loses it to a key, a hit or the switch going off; a hit onto 25 never shows it, nor does the switch off',
             slid.held === true && !slid.before && slid.up && near(slid.wind, 25, 1e-6) && slid.at >= 290 && slid.at <= 310 && stays === true && look === 'rgb(168, 189, 224) / none' &&
             beforeKey === true && afterKey.taken && afterKey.held === false &&
-            afterKill === false && again === true && afterHit === false && hitTo25.held === false && near(hitTo25.wind, 25, 1e-6) && offEver === false,
+            afterKill === true && again === true && afterHit === false && hitTo25.held === false && near(hitTo25.wind, 25, 1e-6) && offEver === false,
             `slid to ${slid.wind.toFixed(3)} in ${slid.at} frames, held ${slid.held} (before ${slid.before}), a second on ${stays}, looks ${look}; after a kill ${afterKill}, back ${again}, ` +
             `after a hit ${afterHit}; a hit 50 to ${hitTo25.wind.toFixed(2)}: ${hitTo25.held}; switch off ever ${offEver}; a key: ${beforeKey} -> ${afterKey.held} (taken ${afterKey.taken})`);
+      }
+
+      // THE QUARTER NOTCH (round 10c, Fahad): a fixed mark at a quarter of
+      // the bar, where the drain stops - level 1 only, drain on only. Read
+      // from the HUD after a paint: where it sits, what it looks like, and
+      // when it is there. 25% and level 1 are the plan's, as numbers.
+      {
+        const keepLevel = LEVEL_NO;
+        const look = () => {
+          paintHud(); const q = hudEl && hudEl.querySelector('.wind .quarter'), bar = hudEl && hudEl.querySelector('.wind');
+          if (!q || !bar) return { shown: 'NO HUD' };
+          const cs = getComputedStyle(q), shown = cs.display !== 'none' && !q.hidden;
+          const b = bar.getBoundingClientRect(), r = q.getBoundingClientRect(), bw = parseFloat(getComputedStyle(bar).borderLeftWidth) || 0;
+          const inner = b.width - 2 * bw, cream = r.left + r.width - (b.left + bw);   // the cream column's left, from the bar's inside
+          return { shown, at: +(cream / inner * 100).toFixed(1), px: Math.round(cream), want: Math.round(inner * 0.25), colours: cs.backgroundColor + ' / ' + cs.boxShadow };
+        };
+        let on, off, lv2, back;
+        try {
+          settings.drain = true; LEVEL_NO = 1; asleep(); atStart(); player.wind = 60; on = look();
+          settings.drain = false; off = look();
+          settings.drain = true; LEVEL_NO = 2; lv2 = look();
+          LEVEL_NO = 1; back = look();
+        } finally { LEVEL_NO = keepLevel; }
+        rec('notch', 'the wind bar has a fixed notch at a quarter, dark then cream, in level 1 with the drain on; none with the drain off, none in level 2',
+            on.shown === true && Math.abs(on.px - on.want) <= 1 && /rgb\(28, 26, 38\)/.test(on.colours) && /rgb\(244, 234, 210\)/.test(on.colours) &&
+            off.shown === false && lv2.shown === false && back.shown === true,
+            `on: shown ${on.shown} at ${on.at}% (${on.px} px, a quarter is ${on.want}), ${on.colours}; drain off: ${off.shown}; level 2: ${lv2.shown}; back: ${back.shown}`);
       }
     } finally { settings.drain = keepDrain; clear(); reset(); }
   }
