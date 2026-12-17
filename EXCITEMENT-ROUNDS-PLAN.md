@@ -1556,6 +1556,9 @@ Every rule keeps the four bots what they are:
 | 9 | **the overwound charge shot (Q3)** | *Amended in round 9's section, before building:* none, no new input. Q3 overwinds with the fire button **up**, and the careful and person policies already let go of fire with no target, so they overwind on their own and fire the cork at the next target (the person bot after its reaction). The sprayer presses again the moment the spring is full and never overwinds; the walker never fires. (The first wording described a hold-to-charge mechanic, which is not Q3's.) Measured in round 9: careful 9–10 corks a run, person 2–6, sprayer 0. |
 | 10 | splits, marks, the chain | none: no new input. The chain is read from `stats.chains3` once it exists. |
 | 11 | **the carousel boss (Q7)** | the careful policy plays it as any toy, plus the round 4 dodge. If the boss needs a rule beyond that (a safe spot, a tell to wait for), the round writes it before tuning, and the person bot must clear 6 of 6 with it. |
+| 11 | **the carousel and its tin spider** *(written 2026-12-17, before building, from `ROUND-11-DESIGN.md` §6; each rule active only while the boss is the bot's target)* | **As any toy, plus the round 4 dodge, unchanged:** sealed (asleep or arriving), the boss is skipped by the target scan; webs are enemy shots, so the dodge rule jumps them. **R11c, fire only at an open spider** (careful and person): hold fire unless a shot fired now would reach the spider while it is in front and up, read from the boss's own timers and the shot's speed. The careful bot fires the moment that is true; the person bot 0.2–0.4 s after it first becomes true in each window (a new draw per window, from a generator of its own). Both keep facing the carousel and dodging webs; held fire rewinds the spring. **R11a, no stopping under a ceiling** (careful and person): where the dodge rule's ceiling test says no full jump is possible (under the bookcase), the bot walks away from the carousel until one is, then stops; the person bot after its own reaction. **R11b, no giving up on it** (careful and person): the 6-second wait cap doesn't apply. **Walker and sprayer:** no rule. |
+| 11 | **the carousel: what the bots needed to play it at all** *(2026-12-17, added during debugging, before the tuning pass; approved by the coordinator; each only while the boss is the bot's target)* | **R11d, close in** (careful and person): in the fight and on screen but out of the gun's reach (260 px) or line, the bot walks toward the carousel and stops at the first spot in reach and line, not closer (measured: col 315, never 306-308). *Evidence:* from the back wall (x 6340) the spider is 258-290 px away; seed 1, careful: pop-up at 46 s, 0 hits, a stall. **R11d in the air:** while closing in, a jump carries him on toward it or nowhere, with no hop at a wall. *Evidence:* the base policy's in-air run right took him back to the wall each jump. **R11c in the air and in a dodge:** the open-spider test holds wherever he is, timed to the spider's near edge and middle. *Evidence:* at 6 hits each window fell inside a dodge jump and the person bot never fired (seeds 1 and 6 stalled at 6 hits). **The carousel stays the seen toy through a jump.** *Evidence:* the person bot's reaction restarted on every landing, and it never turned to the carousel. **R11b, a reading:** a spider hit counts as progress for the 15 s stall cut, as a collapse does. |
+| 11 | **R11c, the person bot reacts only to a spider it can see** *(2026-12-17, REVIEW-EX-R11 F1; the coordinator's decision, an instrument fix)* | The person bot's R11c window opens only while the spider is up (`&& (!reacts || bossSeen.up)`). The careful bot is unchanged: it is the ceiling. Shots at a spider visibly running round the back stay allowed. *Evidence:* timed from a shot's arrival alone, its window opened about 0.45 s before an unwarned pop-up, and on every seed 3 of its 7 hits came from shots fired into the closed hatch, landing 0.20–0.37 s after the spider appeared. [boss-bots] now pins "the person bot never fires while the spider is hidden"; with the old timing it fails (4 and 3 such shots). |
 
 **Every switch is measured both ways:** `EX.start()` with every switch on,
 then `EX.start({ <id>: false })` for each, on both cameras. With a switch
@@ -3715,3 +3718,220 @@ hashed the same way):
 
 **Committed** as `ex-r10c` after the reviewer's re-check, with `REVIEW-EX-R10C.md`. Then the pause for Fahad.
 
+
+### Round 11: the carousel and its tin spider — built, measured, and stopped at the tuning (2026-12-17)
+
+**Read first:** `ROUND-11-DESIGN.md` (FINAL, then its Amendment 1), this plan's
+"How each round works", the rule table, `ROUND-STATE.md`, `REVIEW-EX-R10C.md`.
+Built only after the designer's "DESIGN FINAL".
+
+**Baselines, before any code** (a fresh page, the `ex-r10c` tree): drain on
+**18b11d7f**, off **9262c5ef** (48 runs each). Person collapses: desktop
+296 296 297 299 317 317 (by seed 0 2 0 2 0 2), touch 293 294 294 317
+(2 2 0 0 0 0): **none outside the arena** (B7's bar).
+
+**Bot rules:** R11a, R11b and R11c went into the rule table before building.
+Four more came out of the first runs, asked of the coordinator, and approved
+(R11d and the lead):
+- **R11d, close in:** from the back wall (x ≈ 6340) the spider is 258–290 px
+  away, past the gun's 260. Out of reach or line, the boss is still the target
+  and the bot walks to it. In the air too, with no hop at a wall: the base
+  policy's in-air "run right and jump at walls" took it straight back.
+- **R11c in the air and in a dodge:** each window fell inside a dodge jump, and
+  the person bot never fired. R11c also times the shot to the spider's near
+  edge as well as its middle.
+- **R11b's reading:** a hit is progress for the 15 s stall cut.
+- **The seen toy through a jump:** the person bot's reaction restarted on every
+  landing while it hopped at the wall.
+
+**Game fixes found by tracing:**
+- the gun **leads the spider** (aims where it will be when the shot arrives),
+  across a pop-up too. Aimed where it was, shots passed behind it.
+- while the spider can be hit, the carousel's middle doesn't stop a shot at
+  its height: it runs in front of the pole there. Without this, the far half
+  of every front crossing was shielded.
+- a web due while the spider is hidden is skipped (Amendment 1).
+
+**What stands, measured:**
+- **B5:** `{ boss: false }` **18b11d7f**, `{ boss: false, drain: false }`
+  **9262c5ef**: equal to `ex-r10c`, all 48 runs. Met.
+- **B6:** the map byte-equal, `--check` ok. Met.
+- **Checks:** `[boss-off]`, `[boss-sealed]`, `[boss-land]`, `[boss-spin]`,
+  `[boss-readable]` (asleep 99%, arriving 99%, landed 99%, spider in front 89%,
+  behind 95%, webs 100%) and `[boss-baked]` passed. The other checks had fixes
+  in progress when the tuning stopped (`[boss-wake]`'s first tick, the
+  collapse check's camera, col 306 out of `[boss-webs]` by the designer's
+  ruling). Not yet broken on purpose.
+
+**The tuning, and why it stops** (boss and drain on, both cameras, six seeds):
+
+| Set (lap start / up / hidden / flinch) | Fairness floor, worst 4 s | Person fight, median | Webs at the person, median | Other bands |
+|---|---|---|---|---|
+| Starting values, 2.4 / 2.0 / 1.0 / 0.5 (before the aim fixes) | **0.533 s at 2 hits: misses 0.6** | 15.3 s | 8 | all met |
+| A, 2.2 / 2.3 / 1.0 / 0.5 (before the aim fixes) | 0.633 s | **11.4 s: misses 12** | 7 | met (C 61.8 / B 76.5 at a 17 s re-scale) |
+| B, 2.0 / 2.2 / 1.2 / 0.5 (before the aim fixes) | 0.650 s | **11.7 s: misses 12** | — | — |
+| Amendment 1's pass: B with a 1.0 s flinch (after the fixes, re-scale 14 s measured first) | 0.650 s | **11.7 s: misses 12** | **5: misses 6** | person 6/6 both, careful 6/6, walker 0/6; C 61.8 / B 76.5; collapses per seed as boss off; none outside the arena |
+
+- After the aim fixes, the starting values give a person fight of
+  12.3–13.4 s on desktop (careful 10.2 s). Its fairness floor still fails by
+  construction: it pops up at front centre, so at 1–2 hits the first window is
+  P/4 (0.54–0.49 s) and the second is cut short by the hide.
+- **Why the person bot is fast:** it lands a hit in nearly every front window
+  (0 or 1 a window, about 8 windows a run), and no web has ever reached it
+  (31 of 31 jumped). A longer flinch only stops a second hit in one window,
+  which it never takes.
+- **Per Amendment 1 the pass missed, so the boss is not committed.** The game is
+  back on the design's starting values, with the fixes kept. The question
+  goes to Fahad through the coordinator.
+
+**The dive pass (Amendment 1, the post-hit dive, approved 2026-12-17).**
+Built as written: after hits 1–6 the spider is down for D where it is, drawn
+hidden, and its lap, hide rhythm and web timer stand still. Set A (lap 2.2,
+up 2.3, hidden 1.0) with **D = 0.7 s**: G, the longest gap between two
+windows of ≥ 0.6 s with no dive, measured 2.667 s, so D < 0.733. The careful
+bot was measured first: 8.33 s wake to stop on every seed, so the B2
+re-scale was 9 s. Then the scorecard, both cameras, boss and drain on:
+
+| Band | Measured | |
+|---|---|---|
+| B1 | person 6/6 both, careful 6/6, walker 0/6 | met |
+| B2 | C 60.2 desktop, B 75.2 touch | met |
+| B3, B7 | collapses per seed as boss off; none outside the arena | met |
+| B4, person fight | 12.4 s median (12.2–14.4) | met |
+| **B4, careful fight** | **6.3 s, under its 8 s floor** | **missed** |
+| **B4, webs at the person bot** | **median 5 (3–5), under 6** | **missed** |
+
+**Why the dive shortens the fight rather than lengthening it.** The flinch
+(0.5 s) runs out inside the dive (0.7 s), and the clocks stand still. So the
+spider comes back up in the same open window, where it was, and can be hit at
+once. A window that gave one hit now gives a hit after every dive: the
+careful bot hits on emerging (6.3 s for 7 hits). The person bot's fresh
+0.2–0.4 s reaction per remainder slows it more. With the fight shorter there
+are fewer webs. The amendment's "exactly 6 × D longer" holds only if a
+window can't be hit again on emerging.
+
+**Missed, so not committed.** game.js is back on the starting values with the
+dive off (`BOSS.dive = 0`; its code stays, unused). The fixes and the bot
+rules stay. The question goes to Fahad through the coordinator.
+
+**Fahad's decision 2026-12-17 (accept a shorter fight).** His words: "Accept
+a shorter fight". He owns the keep rule, so this is his decision, not a
+waiver. **B4's floors move:**
+
+| Band | As written | Now | Measured (set B, flinch 1.0 s) |
+|---|---|---|---|
+| B4, the person bot's fight, median | 12–35 s | **11–35 s** | 11.7 s |
+| B4, webs at the person bot, median | at least 6 | **at least 5** | 5 |
+
+Every other band stays as written, including the careful bot's 8–25 s and
+`[boss-window]`. The build goes back to **set B as measured**: lap 2.0 s, up
+2.2 s, hidden 1.2 s, flinch 1.0 s, B2's re-scale 14 s, no dive (its code
+removed). The three bug fixes, the web-skip and the approved bot rules stay.
+The set B scorecard is re-run once to confirm the figures.
+
+**Set B confirmed** (re-run once, after the dive code was removed):
+- **Hashes:** boss and drain on **2d8df443**, the same as the set B pass;
+  boss on, drain off **0970ec8c**, with the same play figures. Boss off:
+  **18b11d7f** / **9262c5ef**, equal to `ex-r10c` (B5).
+- **Figures:** person 6/6 on both cameras, careful 6/6, walker 0/6; C 61.8 /
+  B 76.5; person fight 11.7 s, webs 5; careful fight 11.4 s (13.4 s wake to
+  stop, so B2's re-scale is 14 s: 60 and 105).
+- **Collapses:** as boss off, none outside the arena.
+- **Fairness:** [boss-window]'s worst 4 s is 0.650 s with no hits. In the
+  bots' own fights, in real time, it is 0.650–0.683 s.
+
+**Two design corrections from the final checks** (the designer's rulings,
+2026-12-17):
+- **[boss-webs]' 0.43 s clause** covers cols 311–314, not 310. The web's 16 px
+  width puts col 310 at 0.37 s; 311 is 0.47 s.
+- **The spider behind** is drawn over the carousel, still dimmer, eyeless and
+  higher on the base. Drawn under it, the centre pole cut it in two at the
+  back, and it read at 47%. [boss-readable] now takes the worst of 8 places
+  across each half of the lap: front 89%, behind 96%.
+
+**Two sounds changed for test-audio:**
+- `bossGrind` is now 0.75 s, under the wind-up's 0.90 s; [slot] keeps the
+  rescue toy's wind-up the longest sound in play.
+- `bossLand` is a deep clunk and its bells. The first draft was too like
+  the hero's landing ([distinct], spectrum 0.926 and envelope 0.955).
+
+**Each new check broken once on purpose**, and each failed:
+
+| Check | Break |
+|---|---|
+| [boss-off] | an extra Math.random draw in mkBoss: 17 draws |
+| [boss-sealed] | the gun targets the sleeping carousel: targeted 192 |
+| [boss-wake] | the beat at 1.0 s: woke after 60 ticks |
+| [boss-land] | he is not moved clear: clear false at 303–305 |
+| [boss-window] | the starting values: 0.533 s at 2 hits |
+| [boss-hits] | the flinch at 0.5 s: 30 ticks between hits |
+| [boss-webs] | a speed cap of 230: "follows false" |
+| [boss-spin] | no spin-up: 2.00 quarter-turns at every hit |
+| [boss-bots] | R11c taken out of the bot source: 30 shots at a closed spider |
+| [boss-states] | the bead eyes painted out: eyes 0 |
+| [boss-baked] | text drawn in drawBoss: fillText 1 |
+| [boss-readable] | the web in the wall's colour: 0% at every web spot |
+
+Taking R11b out (the 6 s cap back) did **not** fail [boss-bots]: R11d and
+R11c keep the bots playing anyway. So R11b is covered only by the bots
+clearing.
+
+**Not measured:** `draw()` (A4). This session isn't in a window, so the pane
+couldn't be shown. The coordinator measures it in a shown pane.
+
+**Final tree, measured:**
+- **E1:** the twelve suites twice in one fresh page, **395/398 on both passes**
+  and identical. The only misses are the known three at round 10c's figures:
+  `[sprayer]` 2/6, `[rank]` (sprayer 77.5B 77.5B 77.5B 30.0D 77.5B 38.5D),
+  and `[toggle]` (planted 0 / 375 / 129.9 s; free 13 / 1450 / 290.0 s).
+  test-audio is 56/56, with the six new voices pinned.
+- **test-boss:** 12/12, in a page of its own (it is not in
+  `_tools/suites.js`).
+- **A5:** the seeded sheets (seeds 7 and 3), with the switch off, equal
+  `ex-r10c` cell for cell (hashed against a `git archive` of the tag). With
+  it on, only the toy-box cell differs: 469 px, the sleeping carousel.
+  `scorecard/ex-r11-contact-seeded.png`.
+- **A1–A3:** met (`[boss-readable]`, `[boss-states]`, `[boss-baked]`; no
+  HUD was added).
+- **A4: met**, measured by the coordinator in a shown pane: at the eight spots with the boss on, draw() p95 is 0.6–0.7 ms, the same as with it off. In the fight (the person bot, seeds 1–4, 5,600 samples) p95 is 0.5 ms and the median 0.2 ms, with one 206 ms outlier, most likely garbage collection. At most one web was ever out at once, so the fight figure is for a single web.
+- **Stills:** `scorecard/ex-r11-carousel.png`, `-spider.png`,
+  `-asleep.png`, `-arrival.png`, `-fight.png`, `-behind.png`, `-stop.png`.
+
+**Review 11** (`REVIEW-EX-R11.md`). The reviewer re-measured every band
+independently and found one required fix.
+- **F1:** the person bot was reacting to a spider it couldn't see. The fix
+  is in the rule table above.
+- **Q-C1:** the flinch is set to **0.8 s**, inside its 0.4–0.8 s range. Fahad's
+  option didn't name 1.0 s, and every figure measures the same at 0.8.
+- **n2, n3:** the wording of [boss-webs] and [boss-hits] is corrected to
+  claim only what each checks.
+
+**Re-measured after F1 and the 0.8 s flinch** (the coordinator's ruling: B4
+is measured against its floors as written before building):
+
+| Band | Measured | |
+|---|---|---|
+| B1 | person 6/6 both cameras, careful 6/6, walker 0/6 | met |
+| B2 | C 57.8 desktop, B 72.7 touch (re-scale 14 s: careful 13.42 s wake to stop, unchanged) | met |
+| B3, B7 | person collapses per seed 0 2 0 2 0 2 / 2 2 0 0 0 0, as boss off; none outside the arena | met |
+| **B4, as first written** | person fight **21.7 s** (12–35); webs at the person bot **9** (≥ 6); careful 11.4 s (8–25) | **met** |
+| B5 | boss off: 18b11d7f / 9262c5ef = `ex-r10c` | met |
+
+- **Hashes:** boss and drain on **25bac5e7**; boss on, drain off
+  **454f389a**, with the same play figures.
+- **Webs:** 54 thrown at the person bot, all at col 315, none reached him.
+- **Fahad's lowering of B4** (11 s, 5 webs) was made on the 11.7 s figure.
+  That figure came from the bot firing into the closed hatch, so the
+  lowering is **moot**. The fight is about 22 s, a little over his "15-20
+  seconds is fine", and waits on his word. Nothing was tuned for length.
+- **Checks after F1:** test-boss 12/12 on the final tree; [boss-bots]' new
+  clause fails with the old timing (4 and 3 shots by the person bot while
+  the spider hid). test-challenge, the only suite whose file changed (its
+  boss-only branch), is 33/36 twice in a fresh page, with only the known
+  three, so E1 stays 395/398.
+- **The commit is on hold:** HEAD bf8cb1f (made and pushed before this
+  build) tracks never-commit files, and Fahad decides first.
+
+**Review 11 re-check:** the reviewer re-measured the final tree on a fresh copy and gave its OK, with no further fixes (addendum in `REVIEW-EX-R11.md`). The commit waits on the coordinator (bf8cb1f).
+
+**Fahad on the fights length (2026-12-17, relayed by the coordinator):** "22 seconds is fine". The ~22 s fight stands as measured. Committed as `ex-r11`.

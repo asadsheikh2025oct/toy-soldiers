@@ -1,3 +1,6 @@
+**FINAL 2026-12-17.** Fahad has answered all four questions in §7. The
+build starts from this text.
+
 # Round 11: the carousel boss and its tin spider, designed on paper (2026-12-17, revised)
 
 *Fahad chose "Design now, build after". This is the design only. No game
@@ -111,8 +114,12 @@ limits. The bead eyes are a taste question for Fahad (question 2).
   read. Without the outline it measured 50% against the carousel; with
   it, 98%.
 - **In front** you see its two bead eyes: it faces you.
-- **Behind** it is dimmer, half hidden by the pole and the horses, with
-  no eyes.
+- **Behind** it is dimmer, sits higher on the base, and has no eyes.
+  *(Changed 2026-12-17 at the build's final checks: this said "half
+  hidden by the pole and the horses". At the very back the centre pole
+  cuts it in two, and A1 measured 47%. So the behind spider is drawn
+  **over** the carousel, and reads as behind from being dim, high and
+  eyeless. A1 is measured at its worst lap position, not one sample.)*
 - **Hiding**, it sits half down the hatch.
 - **Hopping** a shot, it lifts with its legs tucked.
 - **Run down**, it lies on its back with its legs up.
@@ -234,7 +241,7 @@ it pops up. It throws only while it is on screen and up.
   repeating, with no warning (Fahad). It comes back up at the hatch,
   front centre, and runs on.
 - **After a hit** it flinches with the white flash every toy has, and
-  can't be hit again for **0.5 s**. So a window gives one or two hits, not
+  can't be hit again for **0.5 s**. Then it dives into the carousel for a moment (§6, Amendment 1). So a window gives one or two hits, not
   a whole spring of them. It doesn't hide because it was hit; the rhythm
   stays fixed.
 - **A fairness floor, as a check:** in every 4 s of the fight there is at
@@ -245,10 +252,15 @@ it pops up. It throws only while it is on screen and up.
 - **Low only.** Each web is 16 × 9 and slides along the floor at his feet.
   **Jump it.** A full jump clears it easily.
 - **Thrown only while the spider is up,** from the base on his side.
-- **It speeds up with each hit.** A web travels at 130 px/s plus 14 for
-  each hit; at 6 hits that is 214 px/s, still under his run.
+- **It speeds up with each hit.** A web travels at 130 px/s plus 11 for
+  each hit; at 6 hits that is 196 px/s. It never goes above 200 px/s, well
+  under his run. *(Was 14 a hit and 214 px/s. Narrowed after Fahad's "no
+  web warning": see "No sign before a web" below.)*
 - **It comes more often with each hit.** A new web comes every 2.4 s, 0.25
   s sooner with each hit, to a floor of 0.9 s.
+- **One web per throw, never a volley.** Webs live 3 s, so at the floor up
+  to three can be out at once. They are always at least 0.9 s apart, and
+  each is jumped on its own.
 - A web goes at a wall, or after 3.0 s.
 - **Under the bookcase he can't jump, and webs slide under it,** so it is
   no shelter. R11a steps the bots out from there, and a player learns to.
@@ -256,18 +268,64 @@ it pops up. It throws only while it is on screen and up.
   web costs 25,** as every shot does. The round 4 dodge rule and
   `blocksShot` handle it as they are.
 
-**Should a web give a sign before it's thrown?** Fahad's "no warning"
-covers hiding and dodging. For the throw I propose **a very short one**:
-the spider rears its front legs for 0.2 s. This is about fairness, not
-looks:
-- at 6 hits, webs come every 0.9 s at 214 px/s;
-- standing near the carousel (60–100 px away), a web reaches him in under
-  half a second;
-- a person needs about a quarter of a second to see it and jump.
+**No sign before a web** (Fahad, question 1, answered 2026-12-17: "no
+web warning"). The spider throws with no rear-up and no twitch, the same
+as when it hides or dodges. The web itself is the only cue. The 0.2 s
+rear-up this draft proposed is gone: no frame, no timer, no check.
 
-The tell is shorter than any other toy's, so the boss still feels
-different. **It's Fahad's call: question 1.** The bands hold either way.
-Without the tell, the dodge rule still reacts to the web itself.
+**Is it still fair? The check, redone without the sign:**
+- **The reaction the bands assume** is the person bot's: it sees a web
+  0.2–0.4 s after it is thrown (the dodge rule's `seeAt`). Then it needs
+  about 2 frames of rise to clear a 9-px web. So a web must take **at
+  least 0.43 s** from the throw to reach him.
+- **How far that is:** 0.43 s × the web's speed. Webs start at the
+  carousel's edge on his side (x ≈ 6050 on the left, ≈ 6114 on the
+  right). The columns he can stand on are:
+  - **left, 289–293:** at least 170 px from the edge;
+  - **right, 306–314:** col 306 ≈ 6 px, 308 ≈ 46, 310 ≈ 86, 311 ≈ 106,
+    314 ≈ 166.
+- **The first draft's numbers fail without the sign.**
+  - At 214 px/s, 0.43 s is 92 px, and at the old 230 px/s cap it is 99
+    px. So **cols 306–310** were too close for the slowest reaction.
+  - The 0.2 s sign had covered this: it cut the distance needed to about
+    49 px.
+  - Col 310 is an easy place to stop, since the bots stop for a toy about
+    70 px ahead.
+- **So the speed range is narrowed**, rather than adding a sign back:
+  - **cap 200 px/s** (was 230);
+  - **8–12 px/s added per hit** (was 8–16), with 11 to start;
+  - at 6 hits a web then goes 196 px/s, and 0.43 s is 84–86 px.
+  - **Col 311 and everything further out is fair** for the slowest
+    reaction. *(Corrected 2026-12-17 on the builder's measure: this
+    said col 310. The distances above run from the carousel's edge, but a
+    web is 16 px wide, so its leading edge starts at x 6130, 16 px
+    nearer. In the loop at 200 px/s a web reaches col 310 in 0.37 s,
+    col 311 in 0.47 s, col 312 in 0.57 s, and cols 289–293 in
+    0.78–1.18 s. Col 310 still clears with a jump started within 0.33 s.)*
+  - Cols 307–309 are hugging the carousel, and the advice is not to
+    (below). A web there can still be cleared, but only with a fast jump
+    (the builder measured the latest jump start that clears at 0.03 s
+    for 307 and 0.13 s for 308).
+  - **Col 306 is touching range.** A right-hand web is born at x 6114–6130
+    and already overlaps him at x ≈ 6122, so no jump clears it. It
+    counts like touching the carousel: a hit you take for standing that
+    close. *(Corrected 2026-12-17 on the builder's measure. The first
+    text wrongly said a web there was "jumpable on sight". The web's
+    start point is unchanged.)*
+- **The rate is narrowed too.**
+  - After jumping a web he is up about 0.55 s. At an interval of I, he
+    has I − 0.55 s on the floor before the next web reaches the same
+    spot.
+  - At the old 0.8 s floor that was 0.25 s, tight with no sign. So **the
+    interval's floor range is now 0.9–1.2 s** (was 0.8–1.2). That keeps
+    at least 0.35 s on the floor. The starting value of 0.9 s is
+    unchanged.
+- **Volleys:** there are none. One web per throw, at least 0.9 s apart,
+  each read and jumped on its own. The first draft's volley was a hoop
+  pattern and went with the hoops.
+- **The bands still hold the rest.** B1 (person 6/6) and the tracked
+  "webs faced, dodged and declined, by column" show it if a bot stops too
+  close. `[boss-webs]` pins the 0.43 s figure (§6).
 
 **Spinning faster, with no life bar** (Fahad):
 - the carousel's turn starts at 2.0 s a lap, and each hit makes it 0.82
@@ -359,13 +417,208 @@ in that order.
 | Hide rhythm, up | 1.6–2.4 s |
 | Hide rhythm, hidden | 0.8–1.2 s |
 | Web interval, start | 2.0–3.0 s |
-| Web interval, floor | 0.8–1.2 s |
+| Web interval, floor | 0.9–1.2 s *(narrowed from 0.8–1.2: no web sign)* |
 | Web speed, start | 110–150 px/s |
-| Web speed, added per hit | 8–16 px/s, never above 230 px/s |
+| Web speed, added per hit | 8–12 px/s, never above 200 px/s *(narrowed from 8–16 and 230: no web sign)* |
 | Flinch after a hit | 0.4–0.8 s |
+| Post-hit dive D, hits 1–6 | 0.6–1.5 s, starting at 0.8 s *(Amendment 1)* |
+
+**No sign before a web is fixed** (Fahad). The tuning pass may not add
+one, nor any rear-up or twitch.
 
 **If the person bot can't clear 6 of 6 after that pass,** the builder
 stops and asks the coordinator.
+
+### Fahad's decision, 2026-12-17: a shorter fight, final values
+
+Fahad chose to **"Accept a shorter fight"**. The build uses these final
+values:
+- **Set B:** lap 2.0 s, up 2.2 s, hidden 1.2 s;
+- **flinch 1.0 s**, which is above the table's 0.4–0.8 s, as part of his
+  decision;
+- **no dive**.
+
+**B4's floors change, by his decision:**
+- the person bot's fight: **11 s** (was 12 s);
+- the webs at the person bot: **5** (was 6).
+
+Everything else in §6 stands as written.
+
+**Corrected after the review, 2026-12-17** (REVIEW-EX-R11 F1 and Q-C1, the
+coordinator's rulings):
+- **The 11.7 s figure came from a person bot firing into the closed hatch.**
+  It reacted to a pop-up no person can see coming, and 3 of its 7 hits came
+  that way.
+- **Fixed** (it now reacts only to a spider that is up), set B gives a person
+  fight of **21.7 s** with **9 webs**, and the careful bot 11.4 s. That meets
+  B4's floors as first written (12–35 s, at least 6), so the lowered floors
+  are **moot**. The ~22 s fight waits on Fahad's word.
+- **The flinch is 0.8 s,** inside the table's 0.4–0.8 s. Fahad's option didn't
+  name 1.0 s, and every figure measures the same at 0.8.
+- **The final values:** set B, flinch 0.8 s, no dive.
+
+### Amendment 1 (after measuring; bands unchanged), 2026-12-17: the post-hit dive
+
+***Not used: withdrawn after two misses.*** *Kept below for the record.*
+
+*This replaces a first Amendment 1, written the same day, that widened
+the flinch to 0.5–1.0 s. That can't lengthen the fight: the person bot
+lands at most one hit per front window, so the next window comes after
+any flinch anyway. The flinch is back at 0.4–0.8 s.*
+
+**Why.** The builder measured the fight before any tuning was kept:
+- **No setting inside the ranges above meets both** `[boss-window]`'s
+  0.6 s floor and B4's 12 s floor for the person bot's fight.
+- **At the starting values** the person fight is 15.3 s. But in some 4 s
+  stretch, the best window at 1–2 hits is only 0.53–0.55 s, under the
+  floor.
+- **Set A** (lap 2.2 s, up 2.3 s, hidden 1.0 s) and **set B** (lap
+  2.0 s, up 2.2 s, hidden 1.2 s) meet the window floor. But the person
+  fight drops to 11.4–11.7 s, under B4's floor.
+
+The coordinator ruled that **the bands don't move**, and that the design
+may be amended in writing before one fresh pass. So we need a knob that
+**lengthens the fight without shortening any window.**
+
+**The knob: after each hit, the spider dives.**
+- **Hits 1 to 6:** after the hit's white flash, the spider ducks into the
+  carousel **where it is**, drawn as the hidden state. It stays down for
+  **D seconds**, then comes back up **at the same place** and carries on.
+  D is a tuning knob: **0.6–1.5 s**, starting at **0.8 s**.
+- **The 7th hit has no dive.** It grinds the carousel to a stop, as
+  written.
+- **No warning**, as Fahad asked. The dive follows your own hit, so the
+  player sees why it happens. It is Fahad's "hide inside the carousel to
+  dodge", not a new move.
+- **The carousel keeps turning** while the spider is down. The turn is
+  only the carousel's picture, and it has already sped up from the hit.
+
+**What stops during a dive.** This is what makes the dive shorten no
+window. **The spider's three clocks stop** for D seconds, then run on
+from where they were:
+- the lap (where it is on the base);
+- the hide rhythm (2.0 s up / 1.0 s down);
+- the web timer.
+
+The fight on the spider's own clock is then exactly what it would have
+been without the dive, only **D later from that hit on**:
+- **No window is shortened.** A window cut by a hit carries on after the
+  dive with all its time left. Every later window is the same length,
+  just later.
+- **The dive is not one of the hides,** and it doesn't move the hide
+  rhythm against the lap. The rhythm is stopped, not restarted.
+- **The fight gets exactly 6 × D longer** for every bot and every
+  player. That is about +4.8 s at D = 0.8 s. Set A's 11.4 s then becomes
+  about 16.2 s, and set B's 11.7 s about 16.5 s: both inside B4's 12–35 s
+  and Fahad's 15–20 s. D's range gives +3.6 to +9.0 s.
+- ***Correction, 2026-12-17, after the builder's pass: the bullet above
+  is wrong.*** The pass missed B4:
+  - the careful bot's fight was 6.3 s (floor 8 s);
+  - the median number of webs at the person bot was 5 (floor 6);
+  - the person bot's fight was 12.4 s.
+
+  **Why the estimate was wrong:**
+  - The flinch (0.5 s) ends inside the dive (0.7 s), and the clocks are
+    stopped. So the spider comes back up **in the same open window,
+    already hittable**.
+  - Without the dive, the rest of that window was lost to the flinch.
+    With it, the dive saves that time and hands it back after the
+    flinch.
+  - So each dive buys **another hit, not more time**.
+  - "6 × D longer" holds only if the spider can't be hit as it comes up.
+
+  **The fix:** the dive must **end the window it cuts**. For example:
+  - while it dives, the lap runs on and the hide rhythm stays stopped;
+  - or it comes up at the start of its back half.
+
+  That is the coordinator's call. The figures are with the coordinator.
+
+*Why this and not the dive as first described* (the spider comes up
+"and carries on its lap"): if the lap kept running while the spider was
+down, the dive would only cover time it couldn't be hit anyway, and
+would add little. It would also cut into the next window whenever D was
+longer than the gap to it. Stopping the clocks adds exactly D each time,
+and can't shorten anything.
+
+**What the pass may set:**
+1. **D**, within 0.6–1.5 s.
+2. **The lap, up and hidden values:** set A, set B, or any values inside
+   their existing ranges above.
+3. **Nothing else changes:**
+   - 7 hits;
+   - no warning before a hide, a hop, a dive or a web;
+   - hits from the front only;
+   - low webs only;
+   - the flinch at 0.4–0.8 s;
+   - every band (B1–B7, A1–A5) and every check as written, read as below.
+4. **One measured pass.** If it misses any band or check, the boss is
+   not committed, and the question goes to Fahad.
+
+**The fairness check, with the dive:**
+- **The 0.43 s reaction figure holds.**
+  - The figure is about a web's speed and his distance. The dive changes
+    neither.
+  - A web already out when the spider dives flies on as thrown. Its
+    0.43 s counts from its throw, as before.
+  - No web is thrown during a dive, because the spider isn't up.
+- **No webs bunch after a dive.**
+  - The web timer stops during the dive. So the next web comes when it
+    would have, plus D: never sooner.
+  - A throw due during a dive is not saved up. The timer simply hasn't
+    reached it yet.
+  - The same holds after an ordinary hide: a throw due while hidden is
+    not saved for the pop-up.
+  - `[boss-webs]`' "never closer than the interval's floor" pins both.
+- **One case to watch:** a hit can shorten the web interval to below the
+  time already on the timer. Then a web would leave the moment the spider
+  comes up.
+  - That is allowed. The web's 0.43 s still holds, and the spider coming
+    up is itself in plain sight.
+  - It must still be at least the interval's floor after the last web.
+- **`[boss-window]` is read in real time, as written.** *(Ruled
+  2026-12-17 by the coordinator. This draft had proposed reading it on
+  the spider's own clock, with dive time taken out. That is **not**
+  adopted: the strict reading can't look like moving a goalpost after
+  measuring. The stopped-clocks dive and the rest of this amendment are
+  approved.)*
+  - The 0.6 s floor and "a window of ≥ 0.6 s in every 4 s" are measured
+    in **real time, dives included**.
+  - **A window cut by a hit counts only for the part that was actually
+    open, in real time.** The part before the dive and the part after it
+    are two separate windows, and each must reach 0.6 s on its own to
+    count.
+  - **So D is limited by the measurement.** Call G the longest
+    real-time gap the builder measures between two windows of ≥ 0.6 s,
+    without dives. Then D must stay under **3.4 s − G**, as first
+    written. The builder picks a D inside 0.6–1.5 s that meets this.
+  - **If a window must lie wholly inside the 4 s stretch,** the strict
+    bound is lower: **D ≤ 2.8 s − G**. That is because a stretch can
+    start just after the last 0.6 s of one window. **The check itself
+    decides, not the formula:** `[boss-window]` is run in real time with
+    the dives in, and D passes only if the check passes.
+  - **If no D in 0.6–1.5 s passes** with set A, set B or another
+    in-range set, that is a miss. The boss is not committed, and the
+    question goes to Fahad.
+- **R11c's reading is confirmed** (ruled 2026-12-17): the remainder
+  after a dive is a new window, with a fresh reaction draw.
+- **The bots, under R11c:**
+  - during a dive the spider isn't up, so both bots hold fire;
+  - the window's remainder after a dive counts as a new window, so the
+    person bot draws a fresh 0.2–0.4 s reaction for it;
+  - it may well miss a short remainder. That is the person bot's lag
+    doing its job, not unfairness.
+  - This is a reading of R11c, written before the pass; it adds no rule.
+- **What the dive does cost** is a longer fight, so more webs and more
+  drain over the whole fight. B1 (person 6/6) and B3 (collapses) measure
+  that.
+
+**The art (A2):** a dive is drawn **as the hidden state**, at the
+spider's place on the base, not at the hatch. A2's "each state's
+drawing matches its timer" covers it: dive ticks are counted as hidden.
+
+**`[boss-hits]` adds:** hits 1–6 each give exactly one dive of D; the 7th
+gives none. While diving, shots glance, and the spider's lap, hide rhythm
+and web timer don't move.
 
 **The bot rules, written before tuning.** They go into the plan's rule
 table before any building; changing one later is a logged decision. Each
@@ -416,7 +669,7 @@ on, unless named):
 | # | Band |
 |---|---|
 | **A1** | `[readable]` holds with the boss's spots added, each **≥ 70%**: the carousel asleep, arriving and landed; **the spider in front and behind, against the lit carousel**; **a web on the floor** at the arena's columns. `[baked]` and `[writing]` pass for all its art. |
-| **A2** | **Each state can be seen:** in front, the bead eyes show and it is fully lit; behind, it is dimmer and has no eyes; hidden, it is half in the hatch. Each state's drawing matches its timer, counted in ticks **in the running loop**, as the jack's suite does. **If Fahad wants the 0.2 s web tell,** the rear-up is held to the same rule. **The lights never use the gold or coral colours,** and the coral knot stays **≥ 3 : 1** against the floor behind it. |
+| **A2** | **Each state can be seen:** in front, the bead eyes show and it is fully lit; behind, it is dimmer and has no eyes; hidden, it is half in the hatch. Each state's drawing matches its timer, counted in ticks **in the running loop**, as the jack's suite does. **No frame comes before a throw** (Fahad: no web warning). The spider's drawing is the same on the tick before a throw as on any other tick in its state. **The lights never use the gold or coral colours,** and the coral knot stays **≥ 3 : 1** against the floor behind it. |
 | **A3** | **The HUD contrast rule, for any new HUD.** Fahad said no life bar, so none is planned. If any HUD is ever added for the boss, it must reach ≥ 4.5 : 1 against the median and ≥ 3 : 1 against the brightest 5% of the canvas pixels behind it, at the moments it shows. It must also keep clear of the icons on 568-wide phones. |
 | **A4** | **`draw()` p95 ≤ 1 ms** at the eight spots, plus a ninth: the fight, lights chasing, the spider up and two webs out. Measured in a **shown** pane. The lights' chase is **baked into the carousel's frames** (turning frames × 2 light states, plus asleep, landing and stopped), so the carousel is still one atlas blit. Spinning faster only steps those frames faster. The spider is a second blit; the webs are a few rects each. |
 | **A5** | The seeded contact sheet with the switch **off** equals `ex-r10c`'s. With it **on**, it differs only in the toy-box cell, named and looked at. |
@@ -430,8 +683,8 @@ on, unless named):
 | `[boss-wake]` | It wakes only 1.2 s after the last guard stops. From that stop to its own, the lid never moves. |
 | `[boss-land]` | The landing never costs wind; he is moved clear. Culled mid-arrival, it ends landed. |
 | `[boss-window]` | **A shot hits the spider only when it is in the front half and up.** Behind, it hops and the shot glances; hidden, it glances. The front window is never under 0.6 s. In every 4 s of the fight, at least one window of ≥ 0.6 s comes while it is up. |
-| `[boss-hits]` | 7 hits stop it, never fewer, never more. The 0.5 s flinch holds. Its hits, its spin and its web rate are kept across a collapse. |
-| `[boss-webs]` | Webs are low only. The dodge rule's full jump clears a web at its top speed from every column he can stand on in the arena (289–293, 306–314). The web interval and speed follow the hits, and stop at their floor and cap. |
+| `[boss-hits]` | 7 hits stop it, never fewer, never more. The 0.5 s flinch holds. Hits 1–6 each give one dive (Amendment 1). Its hits, its spin and its web rate are kept across a collapse. |
+| `[boss-webs]` | Webs are low only. The dodge rule's full jump clears a web at its top speed from every column he can stand on in the arena outside touching range (289–293, 307–314; col 306 is touching range, §4). The web interval and speed follow the hits, and stop at their floor and cap. **With no sign:** at top speed, a web takes ≥ 0.43 s from its throw to reach him from col 311 and every column further out (289–293, 311–314). *(Corrected 2026-12-17: was col 310; see §4.)* Webs are never closer than the interval's floor. There is no pre-throw frame. |
 | `[boss-spin]` | Its spin rises with each hit, every time. The final hit's grind takes 1.0 s and ends still, with the lights out. |
 | `[boss-bots]` | Rules R11a, R11b and R11c, as written above. |
 
@@ -460,20 +713,22 @@ point, the spider-boss list, and no fairground.
 Short and plain, with my pick first. The new pictures are the
 `ex-r11-design-…` files in `scorecard/`.
 
-1. **A tiny sign before a web?** The spider would lift its front legs for
-   a split second before it throws. Late in the fight, webs come fast and
-   close, so this keeps it fair. Hiding and dodging still get no sign.
-   **My pick is yes, the tiny sign. Or no sign at all?**
-2. **When can you hit the spider?** I've made it: when it runs across the
-   **front** of the carousel, and you can see its **two little eyes**.
-   When it's at the back, it hops your shots. **Is that what you meant?**
+1. ~~**A tiny sign before a web?**~~ **Answered 2026-12-17: "no web
+   warning".** No sign. To keep it fair without one, webs top out a bit
+   slower (200 px/s, not 230) and never come closer than 0.9 s apart
+   (§4).
+2. **When can you hit the spider?** It can be hit when it runs across the
+   **front** of the carousel and you can see its **two little eyes**.
+   At the back, it hops your shots. **Answered 2026-12-17: "yes".**
 3. **The fight's length.** With 7 hits, front-only, and the hiding, it is
-   about **15–20 seconds** for a good player and longer for others. If
-   that's too long, I'd make the spider run slower, not ask for fewer
-   hits. **Is that OK?**
-4. **The new look.** It has more colours (cream, plum, green, pale
-   blue-green), a ring of small warm lights that chase, and three
-   coloured horses. **Is it right now?**
+   about **15–20 seconds** for a good player and longer for others.
+   **Answered 2026-12-17: "15-20 seconds is fine".** The bands in B4 stand
+   as written.
+4. **The new look.** More colours (cream, plum, green, pale blue-green),
+   a ring of small warm lights that chase, and three coloured horses.
+   **Answered 2026-12-17: "looks right, build it".**
+
+**All four questions are answered. The design is final.**
 
 ---
 

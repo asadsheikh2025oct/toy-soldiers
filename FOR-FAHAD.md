@@ -9,6 +9,75 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Round 11: the carousel and its tin spider (2026-12-17)
+
+Built from the design you approved, and waiting for its review.
+- **When the three guards at the toy box stop,** the carousel on top of the
+  bookcase waits a moment, then wakes:
+  - its key clicks and its lights flicker on;
+  - it trundles off the end of the bookcase and lands on the floor;
+  - the spider pops up.
+
+  The box stays shut until the spider is beaten. The landing never hurts
+  you.
+- **Hit the spider 7 times.** It can only be hit while it runs across the
+  front with its two little eyes showing. At the back it hops your shots,
+  and it hides inside every few seconds. None of this has a warning.
+- **It throws low webs** along the floor: jump them. They come faster and
+  more often with every hit, and a web costs a quarter of your wind, like a
+  bullet.
+- **The carousel spins faster with every hit,** its lights and music-box
+  notes speeding up with it. On the 7th hit it grinds to a stop: the lights
+  go out one by one, the canopy sags and the spider ends on its back. There
+  is no life bar.
+- **The switch:** "Carousel at the toy box" on the pause screen (C). It
+  takes effect from the next start (R, or Play again). Off, the level is
+  exactly as before.
+
+**The fight takes about 22 seconds** for the person-like test bot, and it
+faces about 9 webs. The careful bot takes 11.4 s. That's a little over your
+"15–20 seconds is fine", so it's a question for you (below).
+- **Why this replaces "about 12 seconds".** You accepted a shorter fight
+  on a figure of 11.7 s. The review then found the person-like bot was
+  cheating: it fired before the spider popped up, at a spider no person
+  could see coming. 3 of its 7 hits came that way. Fixed, it takes
+  21.7 s, so the shorter fight you accepted no longer applies.
+- **Nothing was changed to make the fight longer or shorter.**
+
+**Is about 22 seconds OK?** Answered 2026-12-17: "22 seconds is fine".
+
+**A fact, plainly:** no web has ever reached the person-like test bot. It
+jumped all 54 in the final runs. It always stands well back (column 315),
+where it has time to see each web. A player who stands close to the
+carousel will find the webs much harder.
+
+**One change you'll notice: the gun aims ahead of the spider.** The spider
+runs round the carousel, and a shot takes half a second to cross the floor.
+Aimed at where the spider was, every shot passed behind it. Now the gun
+leads it, for the spider only; every other toy is aimed at as before.
+
+**What the test bots found** (carousel on, wind running down):
+- **Every run finishes:** the person-like bot clears all six on the laptop
+  and the phone, and so does the careful bot.
+- **The rank holds:** C on the laptop (57.8), B on the phone (72.7). With
+  the carousel on, the time it takes for full marks moves 14 s later, to
+  pay for the fight.
+- **No extra collapses:** the person-like bot collapses exactly as often as
+  without the carousel, and nowhere earlier in the level.
+- **It costs nothing to draw** (measured by the coordinator): a frame with
+  the carousel takes as long as one without, well under a millisecond.
+
+**Pictures:** `scorecard/ex-r11-carousel.png` (the carousel's frames close
+up) and `ex-r11-spider.png` (the spider's). In play:
+- `ex-r11-asleep.png`: asleep on the bookcase;
+- `ex-r11-arrival.png`: landing;
+- `ex-r11-fight.png`: the spider in front, with a web out;
+- `ex-r11-behind.png`: the spider at the back;
+- `ex-r11-stop.png`: stopped.
+
+**To try it:** play to the toy box, stop the three guards, and beat the
+spider. Watch for its eyes, and stand back from the carousel.
+
 ## Answered (2026-12-17, after round 10b), for round 10c
 
 - **Bag and flip-flop:** "improve the school bag and flip flop". Round 10c
@@ -71,6 +140,25 @@ designer is redrawing it on paper; nothing is built.
   more frequent as the spider is hit.
 - **No warning or twitch before it hides:** "its the level 1 final boss and
   must be different to other toys".
+- **No warning before a web either** (2026-12-17): "no web warning".
+- **The last three** (2026-12-17): "front half, eyes showing" is right
+  ("yes"); "15-20 seconds is fine"; the look "looks right, build it".
+  Round 11 is building.
+- **The boss's big finish** (`RESEARCH-PLATFORMER-ENGAGEMENT.md` idea #1:
+  the carousel's tune speeds up with each hit, and the last hit gets a long
+  freeze and a music-box wind-down): "Yes, after review". It becomes round
+  11b, started once `ex-r11` is committed.
+- **A shorter boss fight** (2026-12-17): "Accept a shorter fight". The
+  measured setting (set B: lap 2.0 s, up 2.2 s, hidden 1.2 s, flinch 1.0 s,
+  no dive) met every target except the fight-length floor: the person-like
+  bot took 11.7 s (floor 12 s) and faced 5 webs (floor 6). Fahad lowered
+  B4's floors to 11 s and 5 webs. This is his decision, not a coordinator
+  waiver. The careful bot's 8 s floor is unchanged (11.4 s).
+  - *Later the same day:* the review found the 11.7 s came from a test bot
+    firing into the closed hatch. Fixed, the fight is about 22 s with 9
+    webs, which meets the floors as first written, so the lowering no
+    longer applies. The flinch is now 0.8 s, inside its range; every
+    figure measures the same. Fahad: "22 seconds is fine".
 
 ## Round 10b: your six answers, built (2026-12-17)
 

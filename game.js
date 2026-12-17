@@ -648,7 +648,7 @@ const over = (t, lim) => t >= lim - 1e-9;
 // unconnected places. Adding a fourth state in front of them would have
 // left the jack shootable through a shut lid in all three, and nothing in
 // the suite was looking at any of them.
-const sealed = e => e.kind === 's' && (e.state === 'hide' || e.state === 'judder');
+const sealed = e => (e.kind === 's' && (e.state === 'hide' || e.state === 'judder')) || (e.kind === 'b' && e.phase !== 'fight');
 
 // How much track a toy has left in a given direction. Patrol bounds exist so
 // a toy does not walk off a shelf, and a charging toy has to respect them for
@@ -698,6 +698,10 @@ function parseLevel() {
   const guardXs = enemies.filter(e => e.guard).map(e => e.x);
   for (const e of enemies) if (e.kind === 't') e.burst = e.x >= BURST_FROM;
   arenaX = guardXs.length ? Math.min(...guardXs) - 2 * TILE : Infinity;
+  // THE CAROUSEL (round 11): made after the map scan, the guards and arenaX,
+  // so they are exactly as with it off, and last in the list.
+  bossRun = !!(settings.boss && goal);
+  if (bossRun) enemies.push(mkBoss());
   return { start, goal, checks };
 }
 const GUARD_TILES = 18;
@@ -707,6 +711,206 @@ const FLAG_FLOOR = 50;
 // sight, and the box never opened.
 let arenaX = Infinity;
 const guarded = () => enemies.some(e => e.guard && e.alive);
+
+// ---------------------------------------------- THE CAROUSEL BOSS (r11) ----
+// ROUND-11-DESIGN.md, behind the `boss` switch. A tabletop tin carousel sleeps
+// on the bookcase over the toy box's arena; when the last guard stops it waits
+// a beat, wakes, trundles off the end and lands on the floor, and a wind-up
+// tin spider runs round it. You hit the SPIDER, seven times, and only while it
+// is up and crossing the front, its bead eyes showing. Behind, it hops your
+// shot; hidden, there is nothing to hit; either way the shot glances off the
+// carousel. It hides on a fixed rhythm with no warning, and throws low webs
+// with no warning, faster and more often with each hit; the carousel spins
+// faster with each hit and grinds to a stop on the seventh. No life bar, no
+// key. Every timer here is a fixed number: the boss draws nothing from
+// Math.random, so the other toys' draws are the same with it on.
+//
+// Off, nothing below is reached: parseLevel makes no boss, and every test
+// for one is on `e.kind === 'b'`.
+const BOSS = {
+  hits: 7,
+  // Set B, with the flinch at 0.8 s (the top of its range: the coordinator's
+  // ruling on REVIEW-EX-R11 Q-C1). The starting values (2.4 / 2.0 / 1.0,
+  // flinch 0.5) failed the fairness floor (0.53 s at 2 hits). Measured with
+  // the person bot fixed (F1), set B meets B4's floors as first written; the
+  // round 11 log has every pass.
+  lap0: 2.0, lapK: 0.9, lapMin: 1.4,       // the spider's lap, s: x0.9 a hit, to 1.4
+  up: 2.2, hidden: 1.2,                    // the hide rhythm (worst 4 s window 0.650 s)
+  web0: 2.4, webK: 0.25, webMin: 0.9,      // a web every...: 0.25 s sooner a hit, to 0.9
+  webV0: 130, webVK: 11, webVMax: 200,     // a web's speed, px/s
+  webLife: 3.0, firstWeb: 1.2,
+  flinch: 0.8,                             // after a hit, no hit for this long (top of its 0.4-0.8 s range)
+  turn0: 2.0, turnK: 0.82,                 // the carousel's turn, s a lap: x0.82 a hit
+  quiet: 1.2, wake: 0.6, trundle: 0.8, drop: 0.3, settle: 0.3,   // the arrival
+  grind: 1.0,
+  hop: 0.3,
+  orbit: 21,                               // px from the pole to the spider's middle
+};
+const bossLap = n => Math.max(BOSS.lapMin, BOSS.lap0 * Math.pow(BOSS.lapK, n));
+const bossWebEvery = n => Math.max(BOSS.webMin, BOSS.web0 - BOSS.webK * n);
+const bossWebSpeed = n => Math.min(BOSS.webVMax, BOSS.webV0 + BOSS.webVK * n);
+const bossTurn = n => BOSS.turn0 * Math.pow(BOSS.turnK, n);
+// Set by parseLevel: whether this run has a boss (the switch is read when
+// the level starts, R or Play again, not mid-run).
+let bossRun = false;
+// B2's re-scale (ROUND-11-DESIGN §6, ruled 2026-12-17): with the boss on, both
+// ends of the rank's time move later by the careful bot's median desktop fight
+// time, wake to stop, rounded up to the second. Measured before the person bot:
+// 13.42 s on all six seeds for set B, so 14: 60 and 105.
+const BOSS_RANK = 14;
+const rankFast = () => RANK_FAST + (bossRun ? BOSS_RANK : 0);
+const rankSlow = () => RANK_SLOW + (bossRun ? BOSS_RANK : 0);
+
+function mkBoss() {
+  // On top of the bookcase, centred on col 299; it lands on the floor at
+  // cols 302.5-305.7. Read off the map, not typed: the top of the bookcase
+  // is the first solid tile in col 299.
+  let top = 0; while (top < ROWS && !solidTile(tileAt(299, top))) top++;
+  const w = Carousel.box.w, h = Carousel.box.h;
+  const e = { kind: 'b', w, h, x: 299 * TILE + TILE / 2 - w / 2, y: top * TILE - h, vx: 0, vy: 0, dir: -1,
+              hurt: 0, kx: 0, knock: 0, cool: 0, alive: true, guard: true, hp: BOSS.hits, state: 'boss', t: 0,
+              phase: 'asleep', pt: 0, hits: 0, up: false, cyc: 0, th: 0, inv: 0, hop: 0, spin: 0, webCool: BOSS.firstWeb,
+              stopT: 0, note: 0, min: 0, max: 0, glanced: 0, webs: 0 };
+  e.sleepX = e.x; e.sleepY = e.y;
+  e.edgeX = 301 * TILE + TILE - w / 2 - 2;          // its middle just past the bookcase's end
+  e.landX = Math.round(302.5 * TILE); e.landY = GROUND_ROW * TILE - h;
+  return e;
+}
+// Asleep and arriving it is sealed: no target, bullets glance, touching is free.
+const bossOpen = e => e.kind === 'b' && e.phase === 'fight';
+const bossFront = e => Math.cos(e.th) > 1e-9;
+// Up: out where a shot can find it.
+const spiderOut = e => e.up;
+// The spider's box (22 x 13) while it is up, or null. Front: on the front of
+// the base; behind: on the back of the platform, higher and further.
+function spiderBox(e) {
+  if (!bossOpen(e) || !spiderOut(e)) return null;
+  const front = bossFront(e), sw = Carousel.sbox.w, sh = Carousel.sbox.h;
+  const x = Math.round(e.x + e.w / 2 + BOSS.orbit * Math.sin(e.th) - sw / 2);
+  const y = front ? e.y + 60 - sh : e.y + 53 - sh;
+  return { x, y: y - (e.hop > 0 ? 6 : 0), w: sw, h: sh };
+}
+// The spider's state `ahead` seconds from now, read from its own timers
+// stepped forward without touching them: up or hidden, and where on its lap.
+function spiderAhead(e, ahead) {
+  let up = e.up, cyc = e.cyc, th = e.th, t = ahead;
+  const lap = bossLap(e.hits);
+  while (t > 1e-9) {
+    const left = (up ? BOSS.up : BOSS.hidden) - cyc;
+    if (t < left) { cyc += t; if (up) th += 2 * Math.PI * t / lap; t = 0; }
+    else { if (up) th += 2 * Math.PI * left / lap; t -= left; cyc = 0; up = !up; if (up) th = 0; }
+  }
+  return { up, th };
+}
+// Where the gun points: where the spider will be when the shot gets there
+// (it runs round the base, and a shot takes half a second to cross the
+// floor: aimed where it is, every shot passed behind it); the hatch while it
+// is hidden - and across a pop-up, since it comes up at the hatch and runs
+// on. The pellet's 470 px/s, two passes.
+const SHOT_V = 470;
+function aimPoint(e) {
+  if (e.kind !== 'b') return { x: cx(e), y: cy(e) };
+  if (!bossOpen(e)) return { x: e.x + e.w / 2, y: e.y + 54 };
+  const sh = Carousel.sbox.h;
+  let at = null, fly = 0;
+  for (let i = 0; i < 2; i++) {
+    const s = spiderAhead(e, fly), front = Math.cos(s.th) > 1e-9;
+    at = s.up ? { x: e.x + e.w / 2 + BOSS.orbit * Math.sin(s.th), y: (front ? e.y + 60 : e.y + 53) - sh / 2 } : { x: e.x + e.w / 2, y: e.y + 54 };
+    fly = Math.hypot(at.x - cx(player), at.y - cy(player)) / SHOT_V;
+  }
+  return at;
+}
+// For the bots' rule R11c, and for the checks: would the spider be up, in
+// front and not flinching `ahead` seconds from now?
+function spiderOpenAt(e, ahead) {
+  if (!bossOpen(e)) return false;
+  const s = spiderAhead(e, ahead);
+  return s.up && Math.cos(s.th) > 1e-9 && e.inv - ahead <= 1e-9;
+}
+function bossLand(e) {
+  e.x = e.landX; e.y = e.landY; e.phase = 'settle'; e.pt = 0;
+  // The landing never hurts: under it, he is moved clear to the nearer side.
+  if (player.down <= 0 && hit(player, e)) {
+    const left = cx(player) < cx(e);
+    player.x = left ? e.x - player.w - 1 : e.x + e.w + 1;
+  }
+}
+function bossFight(e) { e.phase = 'fight'; e.pt = 0; e.up = true; e.cyc = 0; e.th = 0; }
+function stepBoss(e, dt) {
+  if (!e.alive) {
+    // The grind, after the seventh hit: 1.0 s, then still. Harmless.
+    if (e.phase === 'grind') {
+      e.stopT += dt;
+      e.spin += dt / bossTurn(e.hits) * Math.max(0, 1 - e.stopT / BOSS.grind) * (Math.floor(e.stopT * 20) % 2 ? 0.3 : 1);
+      if (over(e.stopT, BOSS.grind)) { e.phase = 'still'; e.stopT = BOSS.grind; }
+    }
+    return;
+  }
+  if (e.hurt > 0) e.hurt = down(e.hurt, dt);
+  const seen = onScreen(e, 40);
+  if (e.phase === 'asleep') {
+    // The tick it sees the last guard stopped is the first tick of the beat.
+    if (enemies.some(o => o !== e && o.guard && o.alive)) return;
+    e.phase = 'wait'; e.pt = 0;
+  }
+  if (e.phase !== 'fight') {
+    e.pt += dt;
+    // If the camera leaves it mid-arrival, it finishes landed.
+    if (!seen && e.phase !== 'wait') { bossLand(e); bossFight(e); return; }
+    if (e.phase === 'wait' && over(e.pt, BOSS.quiet)) { e.phase = 'wake'; e.pt = 0; Sfx.bossWake(); }
+    else if (e.phase === 'wake') { e.spin += dt / BOSS.turn0; if (over(e.pt, BOSS.wake)) { e.phase = 'trundle'; e.pt = 0; } }
+    else if (e.phase === 'trundle') {
+      e.spin += dt / BOSS.turn0;
+      e.x = e.sleepX + (e.edgeX - e.sleepX) * Math.min(1, e.pt / BOSS.trundle);
+      if (over(e.pt, BOSS.trundle)) { e.phase = 'drop'; e.pt = 0; }
+    } else if (e.phase === 'drop') {
+      e.spin += dt / BOSS.turn0;
+      const k = Math.min(1, e.pt / BOSS.drop);
+      e.x = e.edgeX + (e.landX - e.edgeX) * k; e.y = e.sleepY + (e.landY - e.sleepY) * k * k;
+      if (over(e.pt, BOSS.drop)) { bossLand(e); Sfx.bossLand(); Fx.shake(3, 0.15, 0, 1); }
+    } else if (e.phase === 'settle') { e.spin += dt / BOSS.turn0; if (over(e.pt, BOSS.settle)) bossFight(e); }
+    return;
+  }
+  // The fight runs only while it is on screen, as every toy wakes only there.
+  if (!seen) return;
+  e.inv = down(e.inv, dt); e.hop = down(e.hop, dt);
+  const was = Math.floor(e.spin * 4);
+  e.spin += dt / bossTurn(e.hits);
+  if (Math.floor(e.spin * 4) !== was) Sfx.bossNote(Math.floor(e.spin * 4));
+  e.cyc += dt;
+  if (e.up) {
+    e.th += 2 * Math.PI * dt / bossLap(e.hits);
+    if (over(e.cyc, BOSS.up)) { e.up = false; e.cyc = 0; }
+  } else if (over(e.cyc, BOSS.hidden)) { e.up = true; e.cyc = 0; e.th = 0; }
+  // Webs: one a throw, only while the spider is up and he is in its sight.
+  // One that falls due while it is hidden is skipped, not saved for its
+  // pop-up, so webs never bunch after a hide (Amendment 1).
+  e.webCool = down(e.webCool, dt);
+  if (!e.up && e.webCool <= 0) e.webCool = bossWebEvery(e.hits);
+  if (e.up && e.webCool <= 0 && player.down <= 0 && grace <= 0 && onScreen(e)) {
+    const ax = e.x + e.w / 2, ay = e.y + 52;
+    if (Math.abs(cy(player) - ay) < 90 && clearShot(ax, ay, cx(player), cy(player))) {
+      fireAt(e, cx(player) - ax, 0, bossWebSpeed(e.hits));
+      e.webCool = bossWebEvery(e.hits);
+    }
+  }
+}
+// A shot reached the spider in the open: one hit. The seventh stops it.
+function bossHit(e) {
+  e.hits++; e.hp = BOSS.hits - e.hits; e.inv = BOSS.flinch; e.hurt = 0.065; stats.hits++;
+  if (e.hits >= BOSS.hits) {
+    // It counts as a toy stopped on that hit, for the kill count, the chain
+    // and "every toy"; it gives no wind back (round 10c). No burst, no sparks:
+    // it grinds to a stop, and what is left stays, harmless.
+    e.alive = false; e.phase = 'grind'; e.stopT = 0; stats.kills++;
+    stats.chain = stats.chain > 0 && stats.time - stats.chainAt <= CHAIN_GAP + 1e-9 ? stats.chain + 1 : 1;
+    stats.chainAt = stats.time;
+    if (stats.chain === 3) stats.chains3++;
+    stats.chainBest = Math.max(stats.chainBest, stats.chain);
+    ebullets = ebullets.filter(b => !b.web);
+    Sfx.bossGrind(); Fx.hold(HOLD);
+  } else Sfx.hitToy();
+}
 
 // Work out how far an enemy can walk before it runs out of floor, so patrols
 // are derived from the map instead of being typed in by hand.
@@ -821,10 +1025,12 @@ function aimTarget() {
     // Only at a toy on screen (stage R3a): from a climb or the desk top the
     // gun could otherwise lock onto a toy below the bottom of the frame.
     if (!onScreen(e)) continue;
-    const dx = cx(e) - cx(player), dy = cy(e) - cy(player), d = Math.hypot(dx, dy);
+    // At the toy's middle; at the carousel, its spider (or the hatch it hides in).
+    const at = aimPoint(e);
+    const dx = at.x - cx(player), dy = at.y - cy(player), d = Math.hypot(dx, dy);
     if (d > AIM_RANGE) continue;
     if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;
-    if (!clearShot(cx(player), cy(player) - 2, cx(e), cy(e))) continue;
+    if (!clearShot(cx(player), cy(player) - 2, at.x, at.y)) continue;
     if (d < bestD) { bestD = d; best = e; }
   }
   return best;
@@ -833,7 +1039,8 @@ function aimAt() {
   // Running (vx set by the stick this frame), the gun points where he faces.
   const best = settings.planted && player.vx ? null : aimTarget();
   if (!best) return { x: player.facing, y: 0 };
-  const dx = cx(best) - cx(player), dy = cy(best) - cy(player), d = Math.hypot(dx, dy) || 1;
+  const at = aimPoint(best);
+  const dx = at.x - cx(player), dy = at.y - cy(player), d = Math.hypot(dx, dy) || 1;
   return { x: dx / d, y: dy / d };
 }
 
@@ -1382,6 +1589,8 @@ function update(dt) {
 
   // ---- enemies ----
   for (const e of enemies) {
+    // The carousel keeps its own clock, culled or not, and grinds on stopped.
+    if (e.kind === 'b') { stepBoss(e, dt); continue; }
     if (!e.alive) continue;
     // Toys wake only when they are on screen, so nothing is already running at
     // you when you arrive, and nothing is fighting you out of sight.
@@ -1617,6 +1826,36 @@ function update(dt) {
     if (b.life <= 0) continue;
     for (const e of enemies) {
       if (!e.alive || b.life <= 0) continue;
+      if (e.kind === 'b') {
+        // THE CAROUSEL (round 11). Sealed, a shot glances off and goes on, as
+        // off the jack's lid. In the fight, a shot that meets the spider in
+        // the open is a hit; one that meets it behind makes it hop, and
+        // passes under; everything else glances off the carousel's middle
+        // with a tink, and stops there.
+        if (!hit(b, e)) continue;
+        if (!bossOpen(e)) { const s = impact(b, e, -1); Fx.spark(s.x, s.y, s.nx, s.ny); continue; }
+        const sb = spiderBox(e);
+        if (sb && hit(b, sb)) {
+          if (bossFront(e) && e.inv <= 0) {
+            b.life = 0;
+            if (b.shot && b.shot.aimed && !b.shot.hit) { b.shot.hit = true; stats.aimedHits++; }
+            const s = impact(b, sb, 1); Fx.spark(s.x, s.y, s.nx, s.ny);
+            if (e.hits < BOSS.hits - 1) Fx.hitFlash(s.x, s.y);
+            e.kx = (b.vx > 0 ? 1 : -1) * 2; e.knock = 0.05;
+            bossHit(e);
+            continue;
+          }
+          if (!bossFront(e) && e.hop <= 0) e.hop = BOSS.hop;
+        }
+        // The middle stops a shot - but not, while the spider can be hit, at
+        // its height: it runs in FRONT of the pole there, so a shot at it
+        // passes in front of the pole too (from either side, the far half of
+        // its front crossing was shielded by the pole behind it).
+        const open = sb && bossFront(e) && e.inv <= 0;
+        const core = { x: e.x + 20, y: e.y, w: 24, h: open ? sb.y - e.y : e.h };
+        if (hit(b, core)) { b.life = 0; e.glanced++; const s = impact(b, core, -1); Fx.spark(s.x, s.y, s.nx, s.ny); Sfx.bossTink(); }
+        continue;
+      }
       if (sealed(e)) {
         // The lid protects it - and now SAYS SO. The character's whole
         // mechanic was invisible: a bullet passing through a sealed jack
@@ -1921,6 +2160,17 @@ function muzzleOf(e) {
 }
 
 function fireAt(e, dx, dy, speed) {
+  // THE CAROUSEL'S WEB (round 11): low only, 16 x 9, sliding along the floor
+  // at his feet from the carousel's edge on his side. An ordinary enemy shot
+  // (a web costs 25), drawn as a web; no flash and no tell before it.
+  if (e.kind === 'b') {
+    const s = Math.sign(dx) || 1, W2 = Carousel.web.w, H2 = Carousel.web.h;
+    ebullets.push({ x: s > 0 ? e.x + e.w : e.x - W2, y: e.y + e.h - H2, w: W2, h: H2,
+                    vx: s * speed, vy: 0, life: BOSS.webLife, web: true });
+    e.webs++;
+    Sfx.web();
+    return;
+  }
   const d = Math.hypot(dx, dy) || 1;
   // The firing pose is set HERE, before anything asks where the barrel is.
   //
@@ -2028,7 +2278,7 @@ function draw() {
   if (spawn.goal) drawToyBox(spawn.goal);
   spawn.checks.forEach((c, i) => drawFlag(c, i <= spawn.at));
   for (const c of corpses) drawCorpse(c);
-  for (const e of enemies) if (e.alive) drawEnemy(e);
+  for (const e of enemies) if (e.alive || e.kind === 'b') drawEnemy(e);
 
   // A trail behind it and a hot tip in front. It was a flat 5x3 brick in one
   // colour - the least-drawn object in the game, and the one the player
@@ -2045,6 +2295,7 @@ function draw() {
   }
   ctx.fillStyle = '#ff7a5e';
   for (const b of ebullets) {
+    if (b.web) { ctx.drawImage(Carousel.webs[Math.floor(b.x / 6) & 1], Math.round(b.x), Math.round(b.y)); continue; }
     const bx = Math.round(b.x + b.w / 2), by = Math.round(b.y + b.h / 2);
     ctx.fillRect(bx - 2, by - 1, 5, 3); ctx.fillRect(bx - 1, by - 2, 3, 5);
   }
@@ -3219,6 +3470,7 @@ function mouseArt(e) {
 }
 
 function drawEnemy(e) {
+  if (e.kind === 'b') return drawBoss(e);
   const flash = e.hurt > 0;
   const kx = e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
   if (e.kind === 't') {
@@ -3247,6 +3499,44 @@ function drawEnemy(e) {
     Jack.sheet.blit(ctx, Jack.sheet.has(pose) ? pose : e.anim.pose(), e.dir,
                     Math.round(e.x) + kx, Math.round(e.y));
   }
+}
+
+// THE CAROUSEL (round 11): one blit for the carousel, one for the spider,
+// both from carousel.js's baked atlases. The lights' chase is in the frames:
+// a turning frame for each quarter of its spin, the lit bulbs swapping with
+// it. Every state is drawn from the timers stepBoss owns, nothing else.
+function drawBoss(e) {
+  const x = Math.round(e.x), y = Math.round(e.y), S = Carousel.sheet, P = Carousel.spider;
+  const f = ((Math.floor(e.spin * 4) % 4) + 4) % 4;
+  // Its landing spot, marked on the floor from the moment it wakes.
+  if (e.phase === 'wake' || e.phase === 'trundle' || e.phase === 'drop') {
+    ctx.fillStyle = 'rgba(20,14,24,0.35)';
+    ctx.fillRect(e.landX + 4, GROUND_ROW * TILE - 2, e.w - 8, 2);
+    ctx.fillRect(e.landX + 10, GROUND_ROW * TILE - 3, e.w - 20, 1);
+  }
+  let pose;
+  if (e.phase === 'asleep' || e.phase === 'wait') pose = 'sleep';
+  // Waking, the lights flicker on: off, on, off, on.
+  else if (e.phase === 'wake') pose = Math.floor(e.pt / BOSS.wake * 5) % 2 ? `t${f}${f & 1}` : 'sleep';
+  else if (e.phase === 'grind') pose = `g${f}${Math.max(0, Carousel.rimBulbs - Math.floor(e.stopT / BOSS.grind * (Carousel.rimBulbs + 1)))}`;
+  else if (e.phase === 'still') pose = 'stop';
+  else pose = `t${f}${f & 1}`;
+  const sw = Carousel.sbox.w, sx = Math.round(e.x + e.w / 2 + BOSS.orbit * Math.sin(e.th) - sw / 2);
+  const step = Math.floor(e.th * 4) & 1 ? '2' : '1';
+  const open = e.alive && e.phase === 'fight';
+  const out = open && spiderOut(e);
+  const kx = e.alive && e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
+  S.blit(ctx, pose, 1, x, y);
+  // The spider behind is drawn over the carousel too, and reads as behind by
+  // being dimmer, eyeless and higher on the base: drawn under it, the centre
+  // pole cut it in two at the back (47% readable; the designer's ruling,
+  // 2026-12-17).
+  if (out && !bossFront(e)) P.blit(ctx, e.hop > 0 ? 'hop' : 'behind' + step, -1, sx, y + 53 - Carousel.sbox.h);
+  else if (out && bossFront(e)) {
+    const name = (e.hop > 0 ? 'hop' : 'front' + step) + (e.hurt > 0 && e.hop <= 0 ? 'Hit' : '');
+    P.blit(ctx, P.has(name) ? name : 'front' + step, 1, sx + kx, y + 60 - Carousel.sbox.h);
+  } else if (open && !e.up) P.blit(ctx, 'hide', 1, x + e.w / 2 - sw / 2, y + 48);
+  else if (!e.alive) P.blit(ctx, 'back', 1, x + e.w / 2 - sw / 2, y + 60 - Carousel.sbox.h);
 }
 
 // The jack's clip, chosen from the state machine and nothing else.
@@ -3657,7 +3947,7 @@ function runScore(s = stats) {
     toys: toys ? 40 * s.kills / toys : 40,
     rescued: kept ? 10 * s.rescued / kept : 10,
     collapses: 25 * Math.max(0, 1 - s.deaths / 4),
-    time: 25 * Math.max(0, Math.min(1, (RANK_SLOW - s.time) / (RANK_SLOW - RANK_FAST))),
+    time: 25 * Math.max(0, Math.min(1, (rankSlow() - s.time) / (rankSlow() - rankFast()))),
   };
   const score = parts.toys + parts.rescued + parts.collapses + parts.time;
   const [rank, , colour] = RANKS.find(([, at]) => score >= at - 1e-9);
@@ -3783,7 +4073,7 @@ function rankLever(r, s = stats) {
     ['toys', 40 - P.toys, `stop the ${left} ${left === 1 ? 'toy' : 'toys'} still going`],
     // Time counts only under RANK_SLOW: a slow first clear needs to hear that
     // number, not the one for full marks (REVIEW-L1-R7).
-    ['time', 25 - P.time, s.time >= RANK_SLOW ? `a run under ${RANK_SLOW}s - time counts from there` : `a quicker run - full marks for time at ${RANK_FAST}s`],
+    ['time', 25 - P.time, s.time >= rankSlow() ? `a run under ${rankSlow()}s - time counts from there` : `a quicker run - full marks for time at ${rankFast()}s`],
     ['collapses', 25 - P.collapses, 'fewer collapses'],
     ['rescued', 10 - P.rescued, 'wind up the run-down toy'],
   ].sort((a, b) => b[1] - a[1]);
@@ -4207,6 +4497,9 @@ function dropSwitch(id) {
 }
 // The first of the three bold changes (excitement round 8): see DRAIN.
 addSwitch('drain', 'Wind runs down', 'KeyU');
+// Round 11: the carousel and its tin spider at the toy box (ROUND-11-DESIGN.md).
+// Read when the level next starts; off, the level is exactly as before.
+addSwitch('boss', 'Carousel at the toy box', 'KeyC');
 
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).

@@ -29,8 +29,8 @@
 // bots (botsOnly) play whatever the caller set.
 function runChallengeTests() {
   if (runChallengeTests.botsOnly) return runChallengeTestsAsWas();
-  const keep = settings.drain; settings.drain = false;
-  try { return runChallengeTestsAsWas(); } finally { settings.drain = keep; }
+  const keep = settings.drain, keepBoss = settings.boss; settings.drain = false; settings.boss = false;   // round 11: the carousel off, as the drain
+  try { return runChallengeTestsAsWas(); } finally { settings.drain = keep; settings.boss = keepBoss; }
 }
 function runChallengeTestsAsWas() {
   const out = [];
@@ -139,7 +139,7 @@ function runChallengeTestsAsWas() {
       }
       return go;
     };
-    return { declined, now };
+    return { declined, now, ceiling };
   };
 
   // One run. `kind` is 'walker' (never fires), 'sprayer' (holds fire and
@@ -189,6 +189,10 @@ function runChallengeTestsAsWas() {
       const rule = dodgeRule(), declined = rule.declined, dodgeNow = run => rule.now(run, t);
       let dodge = 0, dodges = 0, held = null, full = 0;
       let lastSeen = null, sawAt = 0, react = 0;
+      // THE CAROUSEL (round 11, R11c): the person bot's wait into each front
+      // window, from a generator of its own, so no other draw moves.
+      const bossRnd = seeded(seed * 31337 + 5);
+      let bossWasOpen = false, bossOpenAt = 0, bossWait = 0, bossHitsSeen = 0;
       // Wind lost to hits, read at the one place it is taken: unwind().
       // Split by source: a tack calls unwind with no fromX, a toy (its
       // bullet or its body) with one. "Hurt by the toys" is the measure;
@@ -210,13 +214,62 @@ function runChallengeTestsAsWas() {
         if (player.spring <= 0) reload = true; else if (player.spring >= SPRING) reload = false;
         if (player.spring <= 0 && !wasEmpty) empties++;
         wasEmpty = player.spring <= 0;
-        const seenT = careful ? target() : null;
+        // THE CAROUSEL (round 11; rules R11a-c in the plan's table, each only
+        // while the boss is the bot's target). In the fight it is a target
+        // within the gun's reach and line even when he faces away from it, so
+        // the bot turns to it rather than walking on into it.
+        const boss = careful ? enemies.find(e => e.kind === 'b' && bossOpen(e) && onScreen(e)) : null;
+        let bossT = null;
+        if (boss) {
+          const at = aimPoint(boss), dx = at.x - cx(player);
+          if (Math.hypot(dx, at.y - cy(player)) <= AIM_RANGE && clearShot(cx(player), cy(player) - 2, at.x, at.y)) bossT = { x: dx, e: boss };
+        }
+        // R11d (asked of the coordinator before tuning, 2026-12-17): in the
+        // fight and on screen but out of the gun's reach or line, it is still
+        // the target, and the bot closes in on it until it is in reach.
+        const bossOut = boss && !bossT ? { x: aimPoint(boss).x - cx(player), e: boss, far: true } : null;
+        const seenT = careful ? (target() || bossT || bossOut) : null;
         if (seenT && seenT.e !== lastSeen) { lastSeen = seenT.e; sawAt = t; react = reacts ? 0.2 + 0.2 * botRnd() : 0; }
-        if (!seenT) lastSeen = null;
+        // (Round 11: the carousel in its fight stays the seen toy through his
+        // jumps, or the person bot's reaction restarts on every landing and a
+        // bot hopping against the back wall never turns to it.)
+        if (!seenT && !(lastSeen && lastSeen.kind === 'b' && lastSeen.alive && bossOpen(lastSeen) && onScreen(lastSeen))) lastSeen = null;
         const tg = seenT && t - sawAt >= react ? seenT : null;
         const jack = careful ? shutJackAhead() : null;
-        if (tg && wait < 6) {
-          keys.fire = !reload; wait += 1 / 60;
+        const atBoss = tg && tg.e.kind === 'b' && !tg.far;
+        if (tg && tg.far) { keys[tg.x > 0 ? 'right' : 'left'] = true; keys.jump = tg.x > 0 && wantsJump(); }
+        // R11c: fire only if a shot fired now would reach the spider up, in
+        // front and not flinching - at once (careful), or 0.2-0.4 s into each
+        // such window (person, a new draw each window). On the ground, in the
+        // air and in a dodge alike, once the carousel is the toy it has seen.
+        const bossSeen = kind === 'careful' && lastSeen && lastSeen.kind === 'b' && bossOpen(lastSeen) && onScreen(lastSeen) && t - sawAt >= react ? lastSeen : null;
+        let bossFire = false, bossFar = true;
+        if (bossSeen) {
+          const at = aimPoint(bossSeen), dx = at.x - cx(player);
+          bossFar = !(Math.hypot(dx, at.y - cy(player)) <= AIM_RANGE && clearShot(cx(player), cy(player) - 2, at.x, at.y));
+          // Its near edge and its middle both: a shot meets the edge first.
+          // The person bot reacts only to a spider it can see: up (REVIEW-EX-R11
+          // F1, the coordinator's decision of 2026-12-17). Timed from a shot's
+          // arrival alone, its window opened ~0.45 s before an unwarned pop-up,
+          // and 3 of its 7 hits went into the closed hatch.
+          const fly = Math.hypot(dx, at.y - cy(player)) / 470, edge = Math.max(0, fly - (Carousel.sbox.w / 2 + 3) / 470);
+          const open = !bossFar && spiderOpenAt(bossSeen, edge) && spiderOpenAt(bossSeen, fly) && (!reacts || bossSeen.up);
+          if (open && !bossWasOpen) { bossOpenAt = t; bossWait = reacts ? 0.2 + 0.2 * bossRnd() : 0; }
+          bossWasOpen = open;
+          bossFire = open && t - bossOpenAt >= bossWait - 1e-9;
+        } else bossWasOpen = false;
+        // R11a: under a ceiling (no full jump to be had), walk away from the
+        // carousel until there is one, then stop.
+        // Tested here and 8 px nearer the carousel, so the step he takes to
+        // turn back to it does not put him under it again.
+        const roofAt = dx => { const x0 = player.x; player.x += dx; try { return rule.ceiling(0); } finally { player.x = x0; } };
+        const roofed = atBoss && (player.onGround || player.coyote > 0) && (roofAt(0) || roofAt(Math.sign(tg.x) * 8));
+        if (tg && tg.far) {
+          // closing in (R11d): nothing else this frame
+        } else if (roofed) {
+          keys[tg.x > 0 ? 'left' : 'right'] = true;
+        } else if (tg && (wait < 6 || atBoss)) {                  // R11b: no wait cap at the boss
+          keys.fire = !reload && (!atBoss || bossFire); wait += 1 / 60;
           if (Math.sign(tg.x) !== player.facing && tg.x !== 0) keys[tg.x > 0 ? 'right' : 'left'] = true;
         } else if (jack && wait < 6 && cx(jack) - cx(player) < FIRE_RANGE * 0.85) {
           wait += 1 / 60;                                     // stand and let it open
@@ -225,6 +278,13 @@ function runChallengeTestsAsWas() {
           keys.fire = kind === 'sprayer' && !reload;
           keys.jump = wantsJump();
           if (!tg && !jack) wait = 0;
+        }
+        // R11d in the air too: while the carousel in its fight is the seen
+        // toy, a jump carries him on towards it (if it is out of reach) or
+        // nowhere, with no hop at a wall; not the policy's run to the right.
+        if (!careful && bossSeen) {
+          const dx = aimPoint(bossSeen).x - cx(player);
+          keys.left = bossFar && dx < 0; keys.right = bossFar && dx > 0; keys.jump = false; keys.fire = !reload && bossFire;
         }
         // THE DODGE (round 4, A2): careful and person, on the ground, jump a
         // shot by the rule above, and hold it 0.3 s - a full jump. In the
@@ -236,7 +296,8 @@ function runChallengeTestsAsWas() {
           if (dodge <= 0 && (player.onGround || player.coyote > 0) && !player.climb && dodgeNow(((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * RUN)) {
             dodge = 0.3; dodges++; held = { left: keys.left, right: keys.right, fire: keys.fire };
           }
-          if (dodge > 0) { keys.jump = true; keys.left = held.left; keys.right = held.right; keys.fire = held.fire && !reload; dodge -= 1 / 60; }
+          // (R11c holds through a dodge: at the carousel, fire only at an open spider.)
+          if (dodge > 0) { keys.jump = true; keys.left = held.left; keys.right = held.right; keys.fire = bossSeen ? !reload && bossFire : held.fire && !reload; dodge -= 1 / 60; }
           // A JUMP IT HAS BUFFERED, IT JUMPS (round 4's review, S2; a bot
           // bug, fixed and logged). Landing with a jump still buffered from
           // the air, the policy used to let go of jump, so the game fired the
@@ -282,6 +343,10 @@ function runChallengeTestsAsWas() {
           if (firstDeathX === null) firstDeathX = player.x;
           deathsSeen = stats.deaths; lastProgress = t;
         }
+        // R11b, read here too: a hit on the spider is progress, as a collapse
+        // is, so a long fight is not taken for a stall.
+        const bb = enemies.find(e => e.kind === 'b');
+        if (bb && bb.hits > bossHitsSeen) { bossHitsSeen = bb.hits; lastProgress = t; }
         if (t - lastProgress > 15) break;
       }
       return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),

@@ -330,6 +330,41 @@ const Sfx = {
     Audio2.tin(880, 0.14, 0.03, 0.03);                       // the spring's own ring
   },
 
+  // --- the carousel (excitement round 11) ------------------------------
+  // Its key turning three clicks, then a rising three-note music-box chime:
+  // it wakes. A music box, not a fairground: no calliope, no waltz.
+  bossWake() {
+    Audio2.ratchet(3, 0.3, 1700, 0.045, 1);
+    [659, 784, 988].forEach((f, i) => Audio2.tone(f, f, 0.28, 'sine', 0.05, 0.34 + i * 0.09));
+    Audio2.tin(1976, 0.18, 0.02, 0.55);
+  },
+  // Off the end of the bookcase onto the boards: a deep tin clunk, then its
+  // little bells ringing on. Not the hero's landing (board, body, feet):
+  // test-audio's [distinct] held the first draft too close to it.
+  bossLand() {
+    Audio2.tone(105, 52, 0.2, 'triangle', 0.075);
+    Audio2.tin(660, 0.12, 0.045);
+    [990, 1320, 1760].forEach((f, i) => Audio2.tin(f, 0.32, 0.024, 0.05 + i * 0.06));
+  },
+  // One music-box note a quarter turn: as the spin quickens, so do they.
+  bossNote(n = 0) {
+    const f = [880, 1047, 1319, 1175][((n % 4) + 4) % 4];
+    Audio2.tone(f, f, 0.16, 'sine', 0.028);
+    Audio2.tin(f * 2, 0.05, 0.008);
+  },
+  // A shot glancing off the carousel: a small, bright tink.
+  bossTink() { Audio2.tin(Audio2.vary(2200, 0.03), 0.05, 0.03); },
+  // The seventh hit: the spring grinding down, slowing, then silence. Under
+  // the rescue toy's wind-up, which stays the longest sound in play.
+  bossGrind() {
+    Audio2.ratchet(12, 0.6, 700, 0.06, 2.2);
+    Audio2.tone(330, 110, 0.6, 'triangle', 0.045);
+    Audio2.tin(440, 0.12, 0.04, 0.6);
+    Audio2.duck(0.5, 0.9);
+  },
+  // A web thrown: a soft dry flick, the throw itself and nothing before it.
+  web() { Audio2.hiss(0.05, 0.04, 900, 5000); Audio2.tin(1500, 0.03, 0.012); },
+
   // --- pickups and moments ---------------------------------------------
   // A brass key: small, bright, two notes up.
   key() {

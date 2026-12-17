@@ -32,8 +32,8 @@
 // while it runs and puts back what it found; a check of the drain sets it
 // on itself.
 async function runAudioTests() {
-  const keep = settings.drain; settings.drain = false;
-  try { return await runAudioTestsAsWas(); } finally { settings.drain = keep; }
+  const keep = settings.drain, keepBoss = settings.boss; settings.drain = false; settings.boss = false;   // round 11: the carousel off, as the drain
+  try { return await runAudioTestsAsWas(); } finally { settings.drain = keep; settings.boss = keepBoss; }
 }
 async function runAudioTestsAsWas() {
   const out = [];
@@ -193,7 +193,10 @@ async function runAudioTestsAsWas() {
     // rewind and dry came with the gun's spring (challenge stage B); their
     // wiring is checked in test-challenge.js, where the spring is.
     const PINNED = ['shoot', 'jump', 'land', 'step', 'rewind', 'dry', 'hitToy', 'killToy', 'hurt', 'pop',
-                    'key', 'checkpoint', 'wind', 'rescue', 'levelClear', 'jingle'];
+                    'key', 'checkpoint', 'wind', 'rescue', 'levelClear', 'jingle',
+                    // the carousel boss (excitement round 11): its wake, its landing, its music-box
+                    // notes, a shot glancing off it, its grind to a stop, and a web thrown
+                    'bossWake', 'bossLand', 'bossNote', 'bossTink', 'bossGrind', 'web'];
     const NOT_CALLED = {
       wind: 'the body of rescue(), which is what game.js calls',
       jingle: 'the splash screen, which is phase 4 round 2',

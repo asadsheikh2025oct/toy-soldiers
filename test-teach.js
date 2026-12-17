@@ -20,9 +20,9 @@
 // while it runs and puts back what it found; a check of the drain sets it
 // on itself. Its button is painted again after, as [drain-switch] paints it.
 async function runTeachTests() {
-  const keep = settings.drain; settings.drain = false;
+  const keep = settings.drain, keepBoss = settings.boss; settings.drain = false; settings.boss = false;   // round 11: the carousel off, as the drain
   try { return await runTeachTestsAsWas(); }
-  finally { settings.drain = keep; const sw = switches.find(s => s.id === 'drain'); if (sw) paintSwitch(sw); }
+  finally { settings.drain = keep; settings.boss = keepBoss; const sw = switches.find(s => s.id === 'drain'); if (sw) paintSwitch(sw); }
 }
 async function runTeachTestsAsWas() {
   const out = [];

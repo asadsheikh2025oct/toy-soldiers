@@ -12,8 +12,8 @@
 // while it runs and puts back what it found; a check of the drain sets it
 // on itself.
 function runFeelTests() {
-  const keep = settings.drain; settings.drain = false;
-  try { return runFeelTestsAsWas(); } finally { settings.drain = keep; }
+  const keep = settings.drain, keepBoss = settings.boss; settings.drain = false; settings.boss = false;   // round 11: the carousel off, as the drain
+  try { return runFeelTestsAsWas(); } finally { settings.drain = keep; settings.boss = keepBoss; }
 }
 function runFeelTestsAsWas() {
   const wasMuted = Sfx.muted, wasState = state;

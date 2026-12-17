@@ -60,8 +60,32 @@ window.EX = (() => {
     return list;
   }
 
+  // THE CAROUSEL (round 11), watched only when the run has one: its fight
+  // (first pop-up to the stop, and wake to the stop), the webs it throws and
+  // where he stood for each, its hits by front window, and the shots that
+  // glanced. Off, none of this is in a run's result, so the switch-off
+  // runs hash as before.
+  function watchBoss(t, m) {
+    const b = enemies.find(e => e.kind === 'b'); if (!b) return;
+    const B = m.boss || (m.boss = { wake: null, pop: null, stop: null, windows: [], inWin: false, hits: 0, webs: new Map(), webLog: [] });
+    if (B.wake === null && b.phase !== 'asleep' && b.phase !== 'wait') B.wake = t;
+    if (B.pop === null && b.phase === 'fight') B.pop = t;
+    if (B.stop === null && !b.alive) B.stop = t;
+    const open = b.alive && b.phase === 'fight' && spiderOut(b) && bossFront(b) && onScreen(b);
+    if (open && !B.inWin) B.windows.push(0);
+    B.inWin = open;
+    if (b.hits > B.hits) { if (B.windows.length) B.windows[B.windows.length - 1] += b.hits - B.hits; B.hits = b.hits; }
+    const now = new Set(ebullets);
+    for (const w of ebullets) if (w.web && !B.webs.has(w)) B.webs.set(w, { col: Math.floor(cx(player) / TILE), jumped: false });
+    for (const [w, r] of B.webs) {
+      if (!player.onGround && player.coyote <= 0 && Math.abs(cx(w) - cx(player)) < 24) r.jumped = true;
+      if (!now.has(w)) { B.webs.delete(w); B.webLog.push({ col: r.col, hit: w.life === 0 && !blocksShot(w.x, w.y), jumped: r.jumped, wiped: w.life > 0 }); }
+    }
+    B.glanced = b.glanced || 0; B.thrown = b.webs || 0;
+  }
   function watch(t, m) {
     m.frames++;
+    if (bossRun) watchBoss(t, m);
     m.wsum += player.wind;                    // the mean wind (REVIEW-EX-R8 §3.5, E1 and E2)
     const col = Math.floor(cx(player) / TILE);
     m.colT.push([t, col]);
@@ -185,6 +209,12 @@ window.EX = (() => {
         wmean: m.frames ? m.wsum / m.frames : 0,
         // Round 10's chain: the longest a run made.
         chainBest: stats.chainBest === undefined ? null : stats.chainBest,
+        ...(m.boss ? { boss: {
+          wakeToStop: m.boss.stop !== null && m.boss.wake !== null ? m.boss.stop - m.boss.wake : null,
+          fight: m.boss.stop !== null && m.boss.pop !== null ? m.boss.stop - m.boss.pop : null,
+          hits: m.boss.hits, windows: m.boss.windows, webs: m.boss.thrown, glanced: m.boss.glanced,
+          webLog: m.boss.webLog,
+        } } : {}),
       };
     } finally { f.hook = null; }
   }
@@ -218,6 +248,27 @@ window.EX = (() => {
   const rng = (xs, d = 1) => { const a = Math.min(...xs), b = Math.max(...xs); return a.toFixed(d) === b.toFixed(d) ? a.toFixed(d) : `${a.toFixed(d)}–${b.toFixed(d)}`; };
   const pct = xs => rng(xs.map(x => 100 * x), 0) + '%';
   const median = xs => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+  // Round 11's rows: B4's fight and webs, B3/B7's collapses split at the
+  // arena, and the tracked figures.
+  function bossTable(C, P) {
+    const med = xs => { const v = xs.filter(x => x !== null && x !== undefined); return v.length ? median(v) : null; };
+    const f1 = x => (x === null ? '—' : x.toFixed(1));
+    const arena = r => r.deathCols.filter(c => c >= 288).length, out = r => r.deathCols.filter(c => c < 288);
+    const webs = P.flatMap(r => r.boss.webLog);
+    const byCol = {};
+    for (const w of webs) { const k = byCol[w.col] || (byCol[w.col] = { n: 0, hit: 0 }); k.n++; if (w.hit) k.hit++; }
+    return {
+      'boss: careful fight, wake to stop (s), median; by seed': f1(med(C.map(r => r.boss.wakeToStop))) + '; ' + C.map(r => f1(r.boss.wakeToStop)).join(' '),
+      'boss: careful fight, pop-up to stop (s), median': f1(med(C.map(r => r.boss.fight))),
+      'boss: person fight, pop-up to stop (s), median; by seed': f1(med(P.map(r => r.boss.fight))) + '; ' + P.map(r => f1(r.boss.fight)).join(' '),
+      'boss: webs thrown at the person bot, median; by seed': med(P.map(r => r.boss.webs)) + '; ' + P.map(r => r.boss.webs).join(' '),
+      'boss: person collapses in the arena (288+), by seed': P.map(arena).join(' '),
+      'boss: person collapses outside the arena (<288), by column': P.flatMap(out).sort((a, b) => a - b).join(' ') || 'none',
+      'boss: hits per front window, careful; person': [...new Set(C.flatMap(r => r.boss.windows))].sort().join('/') + ' (' + C.flatMap(r => r.boss.windows).length + ' windows); ' + [...new Set(P.flatMap(r => r.boss.windows))].sort().join('/') + ' (' + P.flatMap(r => r.boss.windows).length + ' windows)',
+      'boss: shots that glanced, careful; person (by seed)': C.map(r => r.boss.glanced).join(' ') + '; ' + P.map(r => r.boss.glanced).join(' '),
+      'boss: webs at the person bot by column (thrown/reached him)': Object.keys(byCol).sort((a, b) => a - b).map(c => `${c}:${byCol[c].n}/${byCol[c].hit}`).join(' '),
+    };
+  }
   function table(runs) {
     const by = k => runs.filter(r => r.kind === k);
     const C = by('careful'), P = by('person'), S = by('sprayer'), Wk = by('walker');
@@ -268,6 +319,7 @@ window.EX = (() => {
       'walker clears': Wk.filter(r => r.cleared).length + '/6',
       'music L1 share, careful (§8.6: 40-70%); closest changes (bars)': pct(C.map(r => r.l1Share)) + '; ' + Math.min(...C.map(r => r.layerClosest)),
       'collapse to control (s), person': P.flatMap(r => r.toControl).length ? rng(P.flatMap(r => r.toControl), 2) : '—',
+      ...(P[0].boss ? bossTable(C, P) : {}),
     };
   }
 
