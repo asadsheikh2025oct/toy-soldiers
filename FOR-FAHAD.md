@@ -132,6 +132,15 @@ never rates above C. The rule is kept, so the change is out.
 softer touch anyway and let that reckless run score a B. It is ready to go
 back in if you want it.
 
+**Answered (2026-12-18):** "Leave it". The carousel's touch stays as it is,
+and the softer touch is not going back in. Closed.
+
+**Answered (2026-12-18):**
+- Whether the spider's red eyes still look like a toy's: "the eyes look
+  fine". Closed.
+- After your first full run, did you feel like playing again straight away:
+  "no not really". Recorded; nothing is changed for it yet.
+
 **The "Play again" button has moved down a little, on every screen.** On a
 phone it used to cover the bottom of that last line (it had done so since
 before this round). It now sits lower, clear of the words, and still
