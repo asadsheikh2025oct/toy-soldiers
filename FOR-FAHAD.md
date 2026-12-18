@@ -71,27 +71,19 @@ Do the fight once more, this time listening.
   one step higher and a bit faster with each hit.
 - **The finish:** the tune winding down, the silence, then the jingle.
 
-## 5. Your open questions, one line each (3 minutes)
+## 5. Your open questions
 
-1. **Running past toys:** a typical player stops about 5 of the 17 and
-   still clears. Fine for level 1, or give a reason to stop more?
-2. **The boss on a phone:** about 80 px wide, and the spider is small on a
-   phone. Big enough?
-3. **The rusty soldier's hat:** does it look like a cowboy hat to you?
-4. **Touching the carousel** empties your wind in about 3 s. Keep it, or
-   softer?
-5. **The tune at the end:** too shrill or too busy by the last hits? And
-   do the new four notes remind you of any tune?
-6. **The spider's eyes** are the keys' gold. Keep them? And when it runs
-   round the back, does it read as *behind* the carousel?
-7. **The clear screen's faint grey lines** ("not yet" marks and "for a
-   better rank"): hard to read over the brightest bits of the room. Leave
-   them, or a lighter grey / a dark strip behind (a later round)?
+**None left.** You answered them all on 2026-12-18 (in "Answered" under
+Record, below). Three of your answers are changes, for round 13b:
+- the carousel's touch softer;
+- the spider's eyes red;
+- the clear screen's faint grey lines made easier to read.
 
 ## 6. The real test
 
-**Did you start a second run without being asked?** Write yes or no, and
-the moment from your first run you noted in step 1.
+**After your first full run, did you feel like playing again straight
+away?** That's the real test of whether the level is exciting. Write yes
+or no, and the moment from your first run you noted in step 1.
 
 Answer in `FAHAD-NOTES.md`, or just tell me.
 
@@ -102,6 +94,30 @@ Answer in `FAHAD-NOTES.md`, or just tell me.
 *Everything below is the history, kept as it was: your answers, and each
 round's notes for you, newest first. The older "The session" section is
 kept below, renamed: the one above replaces it.*
+
+## Answered (2026-12-18, after round 13): the session's open questions
+
+In your words, relayed by the coordinator:
+- **The boss's size on a phone:** "keep the boss as is for now".
+- **Touching the carousel** (empties the wind in about 3 s): "make it
+  softer". A change, for round 13b.
+- **The spider's eyes** (the keys' gold): "make the eyes red". A change,
+  for round 13b.
+- **Whether the spider at the back reads as behind:** "its fine for now".
+- **Whether the tune is too shrill by the end, and whether A D B E reminds
+  you of a tune:** first "need to check". Then, after listening to the fight
+  and the finish in your own Chrome: "yes i heard it, the tune is fine".
+  Both closed.
+- **Running past toys:** "its fine for now".
+- **The rusty soldier's hat:** "its fine for now".
+- **The clear screen's faint grey lines** (round 12's S3): "yes", try a
+  lighter grey or a dark strip. A change, for round 13b.
+- **"Do you start a second run?"** wasn't clear. It now reads: "After your
+  first full run, did you feel like playing again straight away? That's the
+  real test of whether the level is exciting."
+
+Round 13 stayed verification only, so none of the three changes is built
+there.
 
 ## Round 12: the cold review's fixes (2026-12-18)
 
