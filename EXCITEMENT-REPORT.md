@@ -2,7 +2,93 @@
 
 *The running log of `EXCITEMENT-ROUNDS-PLAN.md`. One section per round, and
 one scorecard per round, measured the same way each time. Started
-2026-12-15.*
+2026-12-15. The rounds ended with round 13 (`ex-r13`, 2026-12-18).*
+
+## In short (at the end, round 13)
+
+**What level 1 has now that it didn't have:**
+- fast music at 152 bpm;
+- four more toys, a 12-shot spring, and bullets you can dodge;
+- the layout re-laid evenly (layout C);
+- the wind running down, wound back up only by keys, with a quarter mark;
+- split times, marks and a kill chain;
+- a carousel boss with a tin spider, a tune that climbs with each hit, and
+  a big finish;
+- hints that teach the keys, the spread gun and the carousel.
+
+The two bold changes that remain sit behind switches on the pause screen:
+wind runs down (U) and the carousel (C). The third, gun tiers with the
+charge shot, was built and taken out (round 9). It is parked for level 2.
+
+**Where it stands:**
+- **Every check passes:** 409/409, twice. test-boss is 13/13, test-audio
+  62/62, and the build check is ok.
+- **Every hard rule holds.**
+- The person-like bot clears 6/6 on a laptop and a phone, at a C and a B.
+- **Of the plan's fifteen targets, four are met and eleven are missed.**
+  - **Met:** toy on camera, decisions per 10 s, the person bot clears, and
+    its rank.
+  - **Missed:** every other row. Each miss was reported in its round, and
+    several moved a long way toward the target (fire held, near-misses,
+    shots at the careful bot). The full table is below and in
+    `REVIEW-EX-R13.md` §3.
+- **New at the end:** with the carousel on, the music's lead layer plays
+  74% of a phone run, against §8.6's 40–70%. It is for the coordinator.
+- `draw()` p95 at the end is the coordinator's to measure; the pane was
+  hidden.
+- **What only Fahad can judge** is in `FOR-FAHAD.md`, as one 20-minute
+  session: which switches stay, the boss, the tune, seven short questions,
+  and whether he starts a second run.
+
+**Every round, one line each:**
+
+| Round | What it did | Outcome |
+|---|---|---|
+| 0 | The baseline, the scorecard, the switch mechanism | done |
+| 1 | Two music sketches, A and B | Fahad picked B |
+| 2 | Four new toys, the 12-shot spring, cheap feedback | kept; the rank re-scale waited for the last toy |
+| 3 | B in full; two-shot bursts; the guards in turn | the music and the bursts kept, the turnaround rewritten at Fahad's word; the guards in turn reverted by its band |
+| 4 | Bullets you can dodge | the dodge rule frozen; the jack's fan reverted |
+| 5 | Layout C2 built exactly | equal to the reference, run for run |
+| 6 | The spread pass: the desk key, the waves, A3, A5 | every lever reverted by the keep rule, but flag 118 → 121; the spread target missed and taken to Fahad ("Keep layout C") |
+| 7 | The room re-composed for layout C | kept; play unchanged |
+| 8 | Wind runs down, kills wind you up (switch U) | kept behind its switch; the kill wind came out in 10c, at Fahad's word |
+| 9 | Gun tiers and the charge shot | missed its bands, reverted; parked for level 2 |
+| 10 | Splits, marks, the kill chain | kept |
+| 10b | Fahad's six answers (green splits, flag 44, the flip-flop, the bag, the held colour) | kept |
+| 10c | Keys as the only wind-up, the quarter mark, the bag and flip-flop again | kept |
+| 11 | The carousel and its tin spider (switch C) | kept; the person bot's fight fixed to fire only at a spider it can see; about 22 s, "fine" |
+| 11b | The boss's big finish, and a new tune (the old one was Tetris's) | kept |
+| 12 | A cold review's fixes: the small-phone HUD, the pause switches, three instruments, hints | kept; the three always-failing checks pass; the clear screen's bigger lines reverted |
+| 13 | Verification only | everything promised holds; the L1 share finding (above) |
+
+## Scorecard at the end (`ex-r13`, the game as it ships)
+
+Drain on and the carousel on, desktop / touch, ranges over seeds 1–6. The
+carousel-off figures, and how each was judged, are in `REVIEW-EX-R13.md`
+§3.
+
+| Measure | Target | Desktop | Touch | |
+|---|---|---|---|---|
+| Longest gap between kills, careful | ≤ 8 s (≤ 10 s at the climb) | 14.6 s (the fight); 11.4 s across the climb | 14.6 s; 11.4 s | missed |
+| Toy on camera, careful | ≥ 65% | 68% | 74% | met |
+| Fire held, careful | ≥ 18% | 17% | 16% | missed |
+| Fire held, person | ≥ 12% | 6–7% | 6–9% | missed |
+| Shots at the careful bot | 12–25 | 8 | 10 | missed |
+| Toys stopped by the sprayer | ≥ half of 17 | 6–9 | 6 | missed |
+| Decisions per 10 s, careful | ≥ 4 | 5.2 | 5.7 | met |
+| Near-misses per hit, person | ≥ 2 | 1.66 | 1.80 | missed |
+| Wind, careful: dips below 50 twice and recovers | yes | lowest 54, none | lowest 55, none | missed |
+| A gun tier held, person | ≥ 40% | 0–7% (the spread gun; tiers parked) | 5–6% | missed |
+| Chain ×3 or more, careful | ≥ 3 | 2 | 3 | missed on desktop |
+| Sections the person bot is hurt in | ≥ 5 | 4–6 of 11 | 4–6 of 11 | missed |
+| Where the person bot collapses | ≥ 3 sections; ≤ 40% in 20 cols | 1; 67% | 1; 75% | missed |
+| Person clears | 6/6 both | 6/6 | 6/6 | met |
+| Person median rank | C | 57.8 C | 72.7 B | met |
+
+Play hashes at the end: drain on **25bac5e7**, drain off **454f389a**, and
+with the carousel off **18b11d7f** / **9262c5ef**, all unchanged since
+`ex-r11b`.
 
 ## How it is measured
 
@@ -1355,7 +1441,99 @@ It meets every band (0.434), so it stays. A new `test-room` check,
 `[slipper]`, now guards the flip-flop's limits, and it catches the old pink.
 The suites pass 395/398 twice, with only the known three misses.
 
+### Round 11: the carousel and its tin spider (2026-12-17)
+
+Fahad's redirected design (`ROUND-11-DESIGN.md`; FOR-FAHAD's "Answered"
+for round 11). The plan's round 11 log has the full record.
+- **Built, behind a switch** ("Carousel at the toy box", C, on by
+  default):
+  - when the three guards stop, a tin carousel wakes on the bookcase,
+    rolls off and lands;
+  - a wind-up tin spider circles it. It can be hit only at the front with
+    its eyes showing, and it hides with no warning;
+  - it throws low webs, faster with each hit;
+  - 7 hits grind it to a stop, with no life bar.
+- **The bots:** rules R11a–R11d, written before tuning. The review found
+  the person bot firing into the closed hatch (3 of its 7 hits). Fixed (F1),
+  the person bot's fight is 21.7 s with 9 webs, and Fahad said "22 seconds
+  is fine".
+- **Bands B1–B7 met:**
+  - the person bot clears 6/6, at C 57.8 / B 72.7;
+  - the rank's time bands moved 14 s later for the fight;
+  - no collapse moved before the arena;
+  - off is `ex-r10c`, hash for hash.
+- **Its review** (`REVIEW-EX-R11.md`): committed as built. Fahad's
+  questions: the spider's gold eyes, and whether "behind" reads as behind.
+
+### Round 11b: the boss's big finish (2026-12-17)
+
+Idea #1 of `RESEARCH-PLATFORMER-ENGAGEMENT.md`, approved by Fahad. Sound and
+a hit-stop only.
+- **Built:**
+  - the carousel's music-box cell climbs a step of D dorian with each hit
+    (capped at D7, about 6½ notes a second);
+  - the 7th hit holds 0.25 s;
+  - the level music cuts out, the tune winds down two octaves, there is a
+    0.4 s silence, and then the clear jingle plays.
+- **Its review found** round 11's cell, A C E D, is the start of
+  Korobeiniki's second line. Fahad said "Yes, replace it". The new cell is
+  A5 D6 B5 E6, checked against 33 tunes by test-audio's `[boss-cell]`.
+- **Play unchanged:** all four hashes equal `ex-r11`.
+
+### Round 12: the cold review's fixes (2026-12-18)
+
+A fresh reviewer played cold, with every switch on, on both viewports
+(`REVIEW-EX-R12.md`). Its fixes, R1–R5, changed no play:
+- the HUD clears the music button on 568-wide phones;
+- the pause switches clear the touch pads;
+- `[toggle]` is measured before the guards;
+- `[sprayer]` and `[rank]` are measured with the carousel on, as the game
+  ships (Fahad: "Yes, it stays");
+- the school bag's mark covers its strap.
+
+The three checks that always failed now pass. Of the approved suggestions,
+these were kept:
+- S1, "KEYS WIND YOU UP";
+- S2, "KEEP CLEAR OF IT";
+- S4, the cushion's words;
+- S5, "SPREAD GUN · UNTIL YOU ARE HIT";
+- S6, the held colour coming back.
+
+S3, bigger lines on the clear screen, missed its contrast band (2.88 : 1
+against the brightest 5%) and was reverted. The suites are 409/409 twice,
+and the hashes are unchanged.
+
+### Round 13: verification only (2026-12-18)
+
+A fresh verifier re-measured everything on `ex-r12` and changed nothing in
+the game (`REVIEW-EX-R13.md`).
+- **The checks:** suites 409/409 twice, test-boss 13/13, test-audio 62/62,
+  build check ok.
+- **The hashes:** all four unchanged.
+- **The rest:** every hard rule holds, and every standing band is met.
+- **The targets:** four of fifteen met (the table at the top).
+- **New:** the L1 share is 74% on touch with the carousel on (band
+  40–70%).
+- **`draw()` p95** was not measurable (hidden pane); it is the
+  coordinator's.
+- `FOR-FAHAD.md` is one session again.
+
 ## Parking lot
+
+*Added at round 13, from the plan and the last rounds:*
+- **A7, the key-carrying mouse** (the plan's "The rounds"): parked since
+  round 4. Layout C's fifth flag closed the stretch it was meant for.
+- **The guards waking in turn** (round 3): reverted by the sprayer's band.
+  Fahad's choice of shape is still open (FOR-FAHAD's record, "A question
+  from round 3").
+- **The clear screen's dim lines** (round 12, S3): "not yet" reads 2.88 : 1
+  against the brightest 5% behind it. A lighter grey or a dark strip would
+  need a band of its own.
+- **The L1 share with the carousel on** (round 13, F1): 74% on touch,
+  against 40–70%.
+- **The quiet stretch at cols 139–191** (every round since 5): the fewest
+  decisions in any 10 s fall there (1–2). The chair climb is meant as a
+  breather.
 
 - **Power tiers with the 3 s shield (round 9, M2's probe):** parked for
   level 2 or later, at Fahad's word on 2026-12-16 ("sounds very promising,

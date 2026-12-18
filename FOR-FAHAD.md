@@ -1,13 +1,107 @@
 # For Fahad: what only you can do
 
-*One session, about 20 minutes, in this order. Nothing needs to be done in
-order to keep the game working: these are the things no check and no
-reviewer could judge for you. Answer in `FAHAD-NOTES.md`, or just tell me.*
+*One session, about 20 minutes, in this order. Round 13, the last of the
+level 1 rounds, re-checked everything on `ex-r12` and changed nothing in the
+game. Everything below the line "Record" is the history: your answers and
+each round's notes, kept as they were.*
 
-**Before you start:** if you have ever run the test suites in your own
-browser (before round 9), the game may have stored a fake best time of
-0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
-game's page, so the first "NEW BEST" you see is real.
+**Where it stands (round 13, the last check):**
+- Everything that was promised to hold, holds:
+  - every test passes, twice;
+  - the test bots play exactly as at the last round;
+  - every hard rule holds.
+- **But the plan's own targets are mostly missed: 4 of 15 met, 11 missed.**
+  This isn't new. Each miss was reported in its round, and several moved a
+  long way. The level is much busier than it was, but by the numbers it is
+  not yet the level the plan's table describes. The table is in
+  `EXCITEMENT-REPORT.md`, at the top.
+- **One new small miss:** with the carousel on, the music's lead layer
+  plays 74% of a phone run, against a band of 40–70%. You won't hear it as
+  a fault. It's for the coordinator.
+
+**Before you start:**
+- In the game's folder run `npx serve -l 8082 .`, then open
+  **http://localhost:8082**. (Any free port works; 8082 is the one the
+  project is set up for.)
+- Turn the sound and the music on (🔊 and ♪, top right).
+- If you have ever run the test suites in your own browser, the game may
+  have stored a fake best time. Run `localStorage.removeItem('ts-best-1')`
+  in the console on the game's page, so the first "NEW BEST" you see is
+  real.
+
+## 1. Play it cold (6 minutes)
+
+Play level 1 once, start to finish, without reading anything else here.
+Both switches are on, as the game ships. Just play.
+
+Afterwards, one thing to note down: **a moment you remember from that
+run.**
+
+## 2. Each switch, off and on (5 minutes)
+
+Press **P** to pause. Two lines under "PAUSED" are the switches. Each takes
+effect from the next start (**R**, or Play again).
+
+- **"Wind runs down" (U).** On: the wind slides slowly toward the quarter
+  mark on the bar, and only keys wind you back up. Off: the wind only falls
+  when you are hit, as before round 8.
+- **"Carousel at the toy box" (C).** On: when the three guards are down,
+  the carousel wakes and you fight its tin spider. Off: the box opens as
+  soon as the guards are down.
+
+Play a stretch with each one off, then on again. **Which stay?** For each:
+keep it, or take it out.
+
+## 3. The boss and its finish (4 minutes)
+
+Both switches on. Play to the toy box and stop the three guards.
+- The carousel wakes, rolls off the bookcase and lands; the spider pops up.
+- **Hit the spider 7 times,** only while it runs across the front with its
+  eyes showing. Jump its low webs. Stand back: close in, the webs are hard.
+- **The 7th hit:** a short freeze, the music cuts out, the carousel grinds
+  to a stop as its tune runs down, a beat of silence, then the clear jingle
+  when you step into the box.
+
+Does the fight feel like the end of level 1?
+
+## 4. Listen (2 minutes)
+
+Do the fight once more, this time listening.
+- **The carousel's tune:** "ding-DONG, ding-DONG" (A up to D, B up to E),
+  one step higher and a bit faster with each hit.
+- **The finish:** the tune winding down, the silence, then the jingle.
+
+## 5. Your open questions, one line each (3 minutes)
+
+1. **Running past toys:** a typical player stops about 5 of the 17 and
+   still clears. Fine for level 1, or give a reason to stop more?
+2. **The boss on a phone:** about 80 px wide, and the spider is small on a
+   phone. Big enough?
+3. **The rusty soldier's hat:** does it look like a cowboy hat to you?
+4. **Touching the carousel** empties your wind in about 3 s. Keep it, or
+   softer?
+5. **The tune at the end:** too shrill or too busy by the last hits? And
+   do the new four notes remind you of any tune?
+6. **The spider's eyes** are the keys' gold. Keep them? And when it runs
+   round the back, does it read as *behind* the carousel?
+7. **The clear screen's faint grey lines** ("not yet" marks and "for a
+   better rank"): hard to read over the brightest bits of the room. Leave
+   them, or a lighter grey / a dark strip behind (a later round)?
+
+## 6. The real test
+
+**Did you start a second run without being asked?** Write yes or no, and
+the moment from your first run you noted in step 1.
+
+Answer in `FAHAD-NOTES.md`, or just tell me.
+
+---
+
+# Record
+
+*Everything below is the history, kept as it was: your answers, and each
+round's notes for you, newest first. The older "The session" section is
+kept below, renamed: the one above replaces it.*
 
 ## Round 12: the cold review's fixes (2026-12-18)
 
@@ -677,7 +771,7 @@ round. The switch still works; this is just what it now does.
   at your word (the "Bloody Tears" resemblance). They start 41 s into the
   track. Is it gone?
 
-## The session
+## The old session (before round 13; replaced by the one at the top)
 
 ### 1. On the laptop, cold (8 minutes)
 

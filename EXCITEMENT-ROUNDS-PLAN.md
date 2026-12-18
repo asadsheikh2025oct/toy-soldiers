@@ -4260,3 +4260,23 @@ nothing else failed. Restored and checked.
 
 **Stills:** `scorecard/ex-r12-hint-{keys,spread,carousel}.png` (640×360,
 headless Edge, `_tools/r12-hint.html`).
+
+### Round 13: verification only (2026-12-18)
+
+A fresh verifier, on `ex-r12`, changed nothing in the game, its tests or
+its map. The full table is in `REVIEW-EX-R13.md`.
+
+| What | Measured | |
+|---|---|---|
+| Suites, twice in one fresh page | **409/409** and **409/409** | met |
+| test-boss; test-audio | 13/13; 62/62 | met |
+| Hashes: drain on / off (carousel on); carousel off, drain on / off | **25bac5e7 / 454f389a / 18b11d7f / 9262c5ef** | met |
+| `node build-level.js --check` | ok | met |
+| The bots' bands, B1–B7, W1–W5 | all met | met |
+| The hard rules | all hold | met |
+| The targets table | 4 of 15 met (toy on camera, decisions, person clears, rank), 11 missed, as on record | missed, carried |
+| The music's L1 share (§8.6, 40–70%) | **74% on touch, 69% desktop, with the carousel on** (off: 67% / 61%). New: no round since 11 recorded it. | **missed (new), for the coordinator** |
+| `draw()` p95 | not measurable: the pane couldn't be shown | open: the coordinator |
+
+`FOR-FAHAD.md` is one session again, with the record kept below it, and
+`EXCITEMENT-REPORT.md` has its summary, its end scorecard and rounds 11–13.
