@@ -1619,6 +1619,58 @@ on the tune goes to the coordinator, and on to Fahad.
 
 ---
 
+## Round 12: the cold review's fixes (written before building, 2026-12-18)
+
+*The cold reviewer's fix list (`REVIEW-EX-R12.md` §3) gives R1–R5 as
+required, with their bands. They are copied here before any code and don't
+change after measuring. A miss is reverted, never re-banded, and there are
+no waivers. S1–S5 are built only on the coordinator's word; S6 is carried.*
+
+**Baselines** (`ex-r11b`, 9d229d0): boss on, drain on **25bac5e7**; boss on,
+drain off **454f389a**; boss off **18b11d7f** / **9262c5ef** (48 runs each).
+Suites 401/404 (only `[sprayer]`, `[rank]`, `[toggle]` missing), test-boss
+12/12, test-audio 62/62, `node build-level.js --check` ok.
+
+**Nothing in this round changes play.** All four hashes must equal
+`ex-r11b`'s; any change at all is a miss.
+
+| # | Band |
+|---|---|
+| **R1** | **The HUD clears the music button at 568×320 (touch):** the HUD's right edge is **≤ 424** (8 px clear of the icons at 432) in every state: no split, and the splits "flag 5  123.4s", "flag 5  −100.0" and "flag 5  +2.4", each with rescued 1/1, the spread gun and a chain showing. At 640×360 and on desktop (1280×720), every HUD node's rectangle is unchanged. Any text that moves meets the HUD contrast rule where it shows (≥ 4.5 : 1 against the median, ≥ 3 : 1 against the brightest 5% of the canvas behind it). Every suite as before. |
+| **R2** | **The pause switches clear the touch pads at 568×320:** paused, every switch's rectangle is ≥ 4 px clear of every `.pad` hit area; `elementFromPoint` at each switch's four corners inset 2 px returns the switch; the switches' text is unchanged; 640×360 and desktop layouts unchanged. |
+| **R3** | **`[toggle]` measured before the guards** (an instrument fix): the sprayer's wind lost to toys while `player.x < guardX`, seeds 1–3, planted against aim=free. **Band unchanged: planted > free** (expected 225 against 100). The detail still prints the whole-run wind, collapses and times. Broken once with the whole-run measure, it must fail. The known-miss note comes off its text; every other check's figures unchanged. |
+| **R4** | **`[sprayer]` and `[rank]` (careful and sprayer) measured with the carousel on, as the game ships** (an instrument fix): for these two checks only, sprayer and careful runs with `settings.boss = true` (drain held off). **Bands unchanged:** `[sprayer]` hurt, shot at, held at the box, collapsing on more than half the seeds; `[rank]` careful all A, the sprayer never above C. Expected: the sprayer collapses 6/6 (2, 2, 2, 8, 2, 3), C 58.2 ×4, D 24.1, C 49.3; careful A 100.0 ×6. The boss-off figures stay as an unjudged "(off: …)" line; the detail counts distinct runs. Every other check keeps its boss-off runs word for word. Broken once each with the carousel off, they must fail at today's figures. Void if Fahad drops the carousel (Q1). **Fahad, 2026-12-18, on Q1: "Yes, it stays"**, so it is measured as the game ships. |
+| **R5** | **The school bag's mark covers its left strap:** `mark()`'s x0 is `bx − 14`. Not one canvas pixel changes (the seeded contact sheet identical); `[coverage]` passes with its bare share the same or lower; every suite as before. |
+| **S** | **Suites 404/404** twice in one fresh page (or every remaining miss explained); test-boss 12/12; test-audio 62/62; `node build-level.js --check` ok; `draw()` unchanged (read from the diff). |
+
+**The suggestions, approved by the coordinator (2026-12-18), with their bands
+written before building.** Each adds words or readability only, with no
+change to play. Every new hint is HUD or speech text; nothing is written in
+the room. Q2–Q5 are with Fahad: the boss's size, its contact damage and
+running past toys are not touched.
+
+"The hint rule" below means all four of these:
+- it shows at most once a run;
+- it never replaces a live hint: it waits until no hint is showing, or the
+  one showing has already been followed and is fading;
+- once followed, it clears within 0.6 s (`HINT_CLEAR`);
+- its words, gold on the hint bar's backing, are ≥ 4.5 : 1 against the
+  median and ≥ 3 : 1 against the brightest 5% of what is behind them.
+
+| # | Band |
+|---|---|
+| **S1** | **Teach the keys** (Fahad's standing direction: level 1 teaches keys). With the drain on, the first time the wind is under half while a key not yet taken is on screen: `KEYS WIND YOU UP`, followed (cleared) when a key is taken. The hint rule. All four play hashes unchanged. test-teach gains a check: it shows in that situation; not with the drain off; not twice; it clears within 0.6 s of a key being taken; it doesn't replace a live hint. Broken once. |
+| **S2** | **A word at first contact with the carousel.** On the first hit from touching the carousel's body: `KEEP CLEAR OF IT`. It has no action to follow, so it stands its 4.5 s, as `OVER YOU GO` does. The hint rule (but the clearing clause). The contact damage itself is unchanged. Hashes unchanged. A test-boss or test-teach check: it shows on that touch, once, and not on a web or a bullet. Broken once. |
+| **S3** | **The clear screen's small lines at the facts' size:** the marks row and the closing line ("for a better rank: …" and its two A forms) go from 13 px to 14 px, the facts' size; the words are unchanged. Every clear-screen line is ≥ 4.5 : 1 against the canvas behind it (measured with the text left out, median and brightest 5%); no two lines' boxes overlap, and every line fits inside the 640 px canvas (the canvas is the same 640×360 at 568×320 and 640×360, only scaled). test-teach's `[marks]` passes with its 600 px limit. |
+| **S4** | **The cushion's hint says what it is:** `SOFT CUSHION!  TAP → →  QUICKLY` (in the device's words for the arrow), in both places it is said. test-teach passes, with only its quoted words updated. |
+| **S5** | **Say what the rescue gives:** on the rescue, `SPREAD GUN · UNTIL YOU ARE HIT`, followed (cleared) when the spread gun is lost. The hint rule; it may follow the rescue's own hint, which the rescue has just answered. Hashes unchanged. A test-teach check, broken once. |
+| **S6** | **The held colour comes back** (review 10b m4). Fixed only if small and contained. If the bar was blue (held) when the drain was switched off, and it is switched on again with the wind still on the quarter, the bar is blue again at once. It is not blue if the wind has moved in between, and not after a hit to exactly 25 that the drain didn't make. A test-game check, broken once. Hashes unchanged. If it can't be made that small, it stays carried, and this row says so. |
+| **S** | All of the above together: the four hashes equal `ex-r11b`'s; the suites pass twice in one fresh page; test-boss and test-audio pass; `draw()`'s only change is the S3 font size. |
+
+**When to revert:** a miss on any band reverts that fix alone to `ex-r11b`.
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -4140,3 +4192,71 @@ picked as the most chime-like. The coordinator's bands for it:
 `[boss-ramp]`'s "with no hits given" clause now pins the new cell at 0 hits
 (880 / 1174.7 / 987.8 / 1318.5 Hz) where it pinned round 11's, as Fahad's
 decision requires; its first notes (A5 … G6) and cap (D7) are unchanged.
+
+### Round 12: the cold review's fixes — built and measured (2026-12-18)
+
+The cold review (`REVIEW-EX-R12.md`) gave five required fixes, R1–R5, all
+changing no play. Their bands were written in the round 12 section above
+before any code. S1–S5 were not built (they wait for the coordinator's
+word); S6 is carried. Fahad answered the review's Q1, "Yes, it stays" (the
+carousel), so R4 stands.
+
+**What changed:**
+- `style.css`: one block under 600 px wide. "spread" moves under the wind bar on the chain's dark backing (R1). With touch, the pause switches go a size smaller (0.7rem, padding 5/10, corners 6 px) and centre on the gap between the pads, 8 px left of the screen's middle (R2).
+- `test-challenge.js`: `run()` also counts the wind lost to toys before the guard line, `byToysPre`, with him read where he stood when hit. Adding it doesn't move a hash: the scorecard copies named fields only. `[toggle]` is judged on it (R3). A second sprayer and careful set runs with the carousel on, judged by `[sprayer]`'s collapse check and `[rank]`'s careful-and-sprayer check only. Both print the carousel-off figures, unjudged, and count distinct runs (R4). The known-miss notes come off all three.
+- `room.js`: the school bag's mark starts at `bx − 14` (R5).
+- `test-teach.js`: a third `[hud-phone]` check (568×320) and a new `[pause-phone]` check (R1, R2).
+
+| Band | Measured | |
+|---|---|---|
+| **Play unchanged** | Four hashes in a fresh page: **25bac5e7 / 454f389a / 18b11d7f / 9262c5ef**, 48 runs each, all equal to `ex-r11b` | met |
+| **R1** | At 568×320 with touch, the HUD's right edge is **397** (no split, and full), **377** ("123.4s"), **380** ("−100.0") and **366** ("+2.4"), against ≤ 424; `ex-r11b` was 447 / 427 / 430 / 416. I loaded both trees' CSS in one page (the same pixel ratio) at 640×360 and 1280×720, with and without touch, in all five HUD states. Every HUD node, icon, pad and switch rectangle is identical. "spread" sits at x 30–76, y 26–42, under the wind bar. Its contrast, over every camera place across the level (419 places, its 0.7 black backing counted): **13.1 : 1** against the median, **10.2 : 1** against the brightest 5%, **7.6 : 1** at the brightest pixel. | met |
+| **R2** | At 568×320 with touch, paused: the switches are **33.4 / 27.5 / 10.1 px** clear of the nearest pad's hit area (`ex-r11b`: 13.2 / 6.5 / **−13.5**). Every inset corner returns its switch, 4/4 each. At `ex-r11b`, the 16 px round corners let every corner tap fall through to `#options` or the fire pad. The text is unchanged; 640×360 and desktop are identical (R1's comparison). | met |
+| **R3** | `[toggle]`, before the guards (x < 5762): planted **225** (75 × 3), aim=free **25** (0 / 25 / 0). planted > free. Whole run still printed: 375 against 1450. | met (band); see the note |
+| **R4** | Carousel on: the sprayer collapses **6/6** (2, 2, 2, 8, 2, 3), 3 distinct runs; ranks **58.2 C ×4, 24.1 D, 49.3 C**; careful **100.0 A ×6**, 1 distinct run. Exactly the review's figures. | met |
+| **R5** | The seeded contact sheet is identical on both trees (**922e7be4**, every cell the same, the bag's included). `[coverage]`: 0.0% bare, the same as before. The strap's reach is `bx + 4 − round(18 · sin)`, and its middle row reaches 18, so `bx − 14`. | met |
+| **S** | Suites twice in one fresh page: **406/406** both passes (404 + the two new checks; no known miss left). test-boss 12/12, test-audio 62/62 (in the suites), `node build-level.js --check` ok. `draw()` is untouched (read from the diff). | met |
+
+**Every other challenge line is unchanged:** 33 of the 36 lines are byte-equal
+to `ex-r11b`'s. Only `[sprayer]`'s collapse check, `[rank]`'s
+careful-and-sprayer check and `[toggle]` differ.
+
+**Broken on purpose, once each:**
+- **R3 and R4**, in one run: the whole-run measure, and `settings.boss = false` for the new set. Result 33/36. `[sprayer]` fails at 2/6. `[rank]` fails at the sprayer's 77.5 B ×4, 30.0 D, 38.5 D. `[toggle]` fails at 375 against 1450.
+- **R1 and R2:** the narrow block switched off (`max-width: 1px`) gives test-teach 27/29. The new `[hud-phone]` fails at 447 / 427 / 430 (416 passes alone). `[pause-phone]` fails at 13.2 / 6.4 / −13.5 px clear, with corners 0/4 each. Restored.
+
+**R3's figure, a note for the reviewer:** the review expected 100 for
+aim=free (25 / 50 / 25); I get 25 (0 / 25 / 0). A trace of every toy hit
+(where he stood, where he ended, the wind):
+- aim=free, seeds 1 and 3: the first hit lands at x 5944, past the line at 5762;
+- aim=free, seed 2: one hit before the line, at x 5723, then 5925 and 5995;
+- planted: hits at 4461, 5188 and 5445 before the line, then 5947.
+
+The reviewer's 100 would follow from the guards' own x (5962, without the
+200 px), counted only until he first passes it. The band holds on either
+line. The check uses the line the review named, the suite's `guardX`.
+
+**The reviewer's OK on R1–R5** (REVIEW-EX-R12.md, addendum): R3's 225 against
+25 is right. The review's 100 had counted a tack's hit.
+
+**The suggestions, S1–S6, built and measured (2026-12-18)**, on the
+coordinator's word, against the bands written above before building:
+
+| Band | Measured | |
+|---|---|---|
+| **S1** `KEYS WIND YOU UP` | `[keys-hint]` passes. It is said with the drain on, the wind under half and a key in view. It is not said over half, with the drain off, or over a live hint, and not twice in a run. After the key is taken it is gone in **0.617 s**, timed from the action, as `[hints]` times its hints (HINT_CLEAR, plus a frame for the game to see the key taken, within its 4-frame slack). Contrast over 200 camera places: **11.3 : 1** against the median, **7.5 : 1** against the brightest 5%. | met |
+| **S2** `KEEP CLEAR OF IT` | `[boss-hint]` (test-boss) passes. The first touch costs 25 wind and says it; 1.5 s more of touching doesn't say it again; a web costs 25 and says nothing. The contact damage is unchanged. The same contrast as S1. | met |
+| **S3** the clear screen's small lines at 14 px | **Missed; reverted to 13 px.** At 14 px every line's median contrast is 6.2 : 1 or more, nothing overlaps, and everything fits. But at the brightest 5% behind it, the marks row's dim "every toy: not yet" reads **2.88 : 1** and the closing line **4.31 : 1**, against my band of 4.5 at both. The size doesn't cause this: the same colours sit on the same spot at 13 px. Raised with the coordinator as a finding (a colour or backing change would need a band of its own). | missed, reverted |
+| **S4** `SOFT CUSHION!` | Both places say `SOFT CUSHION!  TAP  → →  QUICKLY` (in the device's words). No test quoted the old words. test-teach passes. | met |
+| **S5** `SPREAD GUN  ·  UNTIL YOU ARE HIT` | `[spread-hint]` passes. It comes 2 frames after the rescue, once the rescue's own hint is answered. It waits behind a live hint and is dropped if the gun goes first. It is said once a run. It is gone 0.617 s after the gun is lost (as S1). | met |
+| **S6** the held colour comes back | Small and contained: a `change` on the drain switch, and one flag (`drainOffHeld`), cleared when the wind moves. `[drain-held]`'s new S6 check passes. Held again at once when switched back on; not if the wind moved while it was off; not after a hit onto 25. test-game 88/88. test-teach's `[drain-switch]` re-adds the switch the way the game does, so it now keeps the switch's `change` (without that, every later check in the page ran without it). | met |
+| **S** | The four hashes with S1–S6 in: **25bac5e7 / 454f389a / 18b11d7f / 9262c5ef**, equal to `ex-r11b`. Suites **409/409 twice** in one fresh page (404 + `[hud-phone]` 568, `[pause-phone]`, `[keys-hint]`, `[spread-hint]`, S6's `[drain-held]`; audio 62/62 within). test-boss **13/13**. `node build-level.js --check` ok. `draw()` is unchanged (S3 reverted). | met |
+
+**Broken on purpose, once each** (one copy, four separate breaks): S1's
+condition never true, S2 on a kind that doesn't exist, S5's flag not set, S6's
+`change` a no-op. test-teach 29/31 (`[keys-hint]`, `[spread-hint]`),
+test-boss 12/13 (`[boss-hint]`), test-game 87/88 (S6's `[drain-held]`), and
+nothing else failed. Restored and checked.
+
+**Stills:** `scorecard/ex-r12-hint-{keys,spread,carousel}.png` (640×360,
+headless Edge, `_tools/r12-hint.html`).

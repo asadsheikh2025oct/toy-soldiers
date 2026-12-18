@@ -1126,6 +1126,26 @@ function runTestsAsWas() {
             `after a hit ${afterHit}; a hit 50 to ${hitTo25.wind.toFixed(2)}: ${hitTo25.held}; switch off ever ${offEver}; a key: ${beforeKey} -> ${afterKey.held} (taken ${afterKey.taken})`);
       }
 
+      // ROUND 12 (REVIEW-EX-R12 S6, review 10b m4): switched off and on again
+      // by its own switch while held, with the wind still on 25, the bar is
+      // held again at once; not if the wind moved while it was off, and not
+      // after a hit onto 25 that the drain didn't make.
+      {
+        const held = () => { paintHud(); const b = hudEl && hudEl.querySelector('.wind i'); return b ? b.classList.contains('held') : 'NO HUD'; };
+        const sw = switches.find(s => s.id === 'drain'), kept = localStorage.getItem('ts-sw-drain');
+        const toHeld = () => { settings.drain = true; asleep(); atStart(); player.wind = 26; player.invuln = 0; let n = 0; while (player.wind > 25 + 1e-6 && n < 200) { step(1); n++; } return held(); };
+        const r = {};
+        try {
+          r.held0 = toHeld(); toggleSwitch(sw); r.off = held(); toggleSwitch(sw); r.back = held(); step(30); r.stays = held();
+          toHeld(); toggleSwitch(sw); step(1); player.wind = 50; step(1); player.wind = 25; toggleSwitch(sw); r.moved = held();
+          settings.drain = true; asleep(); atStart(); player.wind = 50; player.invuln = 0; step(1); unwind(player.wind - 25);
+          toggleSwitch(sw); toggleSwitch(sw); r.hit = held(); r.hitWind = player.wind;
+        } finally { settings.drain = true; if (kept === null) localStorage.removeItem('ts-sw-drain'); else localStorage.setItem('ts-sw-drain', kept); paintSwitch(sw); }
+        rec('drain-held', 'S6: switched off and on again while held on 25, the bar is held again at once and stays; not if the wind moved while it was off, nor after a hit onto 25',
+            r.held0 === true && r.off === false && r.back === true && r.stays === true && r.moved === false && r.hit === false && near(r.hitWind, 25, 1e-6),
+            `held ${r.held0}; off ${r.off}; on again ${r.back}, half a second on ${r.stays}; moved while off, then on: ${r.moved}; a hit onto ${r.hitWind}, off and on: ${r.hit}`);
+      }
+
       // THE QUARTER NOTCH (round 10c, Fahad): a fixed mark at a quarter of
       // the bar, where the drain stops - level 1 only, drain on only. Read
       // from the HUD after a paint: where it sits, what it looks like, and

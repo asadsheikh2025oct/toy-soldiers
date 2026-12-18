@@ -751,7 +751,9 @@ async function runTeachTestsAsWas() {
         // Back in its own place in the list after, not at the end of it
         // (REVIEW-EX-R8 m4).
         const box = sw.btn.parentNode, after = sw.btn.nextSibling, at = [...box.children].indexOf(sw.btn);
-        dropSwitch('drain'); sw = addSwitch('drain', 'Wind runs down', 'KeyU');
+        // ...with its own change (round 12, S6), or every check after this one
+        // would run a game whose drain switch had lost it.
+        const ch = sw.change; dropSwitch('drain'); sw = addSwitch('drain', 'Wind runs down', 'KeyU', ch ? { change: ch } : {});
         if (box) box.insertBefore(sw.btn, after);
         r.inPlace = [...box.children].indexOf(sw.btn) === at;
         r.onUnlessOff = settings.drain === true;
@@ -898,6 +900,62 @@ async function runTeachTestsAsWas() {
       } finally { localStorage.removeItem('ts-test-best'); BEST_KEY = keepKey10; clear(); reset(); paintHud(); }
     }
 
+    // ROUND 12 (REVIEW-EX-R12 S1 and S5): two hints that wait their turn.
+    //  - [keys-hint]: with the drain on, wind under half and a key in view:
+    //    KEYS WIND YOU UP; not over half, not with the drain off, not over a
+    //    live hint, once a run; it clears within 0.6 s of a key being taken.
+    //  - [spread-hint]: after the rescue, SPREAD GUN  ·  UNTIL YOU ARE HIT,
+    //    once the rescue's own hint is answered, never over a live one; it
+    //    clears within 0.6 s of the gun being lost.
+    {
+      const KEYS = 'KEYS WIND YOU UP', SPREAD = 'SPREAD GUN  \u00b7  UNTIL YOU ARE HIT';
+      const keepD = settings.drain, r = {}, s = {};
+      const shown = () => hint && stats.time < hint.until ? hint.text : null;
+      // Timed from the action, as [hints] times it, with its slack: the game
+      // sees a key taken or the gun lost on the frame after.
+      // (A key away from the run-down toy: its own hint, said on sight, would take the bar.)
+      const SLACK = 4 / 60 + 1e-9, clearTime = () => { let n = 0; while (shown() && n < 120) { steps(1); n++; } return n / 60; };
+      try {
+        const nearKey = (drain, wind) => {
+          settings.drain = drain; calm(); hint = null;
+          const k = pickups.find(q => q.y >= 0 && q.y + q.h <= floorY && Math.abs(q.x - rescues[0].x) > W);
+          player.x = k.x - 120; player.y = k.y + k.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+          steps(2); player.wind = wind; steps(3);
+          return { said: shown(), inView: onScreen(k), k };
+        };
+        const a = nearKey(true, 40); r.under = a.said; r.inView = a.inView;
+        hint = null; player.wind = 40; steps(30); r.twice = shown();
+        r.over = nearKey(true, 60).said; r.off = nearKey(false, 40).said;
+        settings.drain = true; calm(); say('LIVE', () => false);
+        { const k = pickups.find(q => q.y >= 0 && q.y + q.h <= floorY && Math.abs(q.x - rescues[0].x) > W); player.x = k.x - 120; player.y = k.y + k.h - player.h; player.invuln = 99; steps(2); player.wind = 40; steps(5); }
+        r.live = shown();
+        const b = nearKey(true, 40);
+        b.k.taken = false; player.x = b.k.x + b.k.w / 2 - player.w / 2; player.y = b.k.y + b.k.h - player.h; player.vx = player.vy = 0;
+        steps(1); r.taken = b.k.taken; r.clear = clearTime();
+      } finally { settings.drain = keepD; clear(); reset(); }
+      rec('keys-hint', 'S1: with the drain on, wind under half and a key in view: KEYS WIND YOU UP; not over half, not with the drain off, not over a live hint, once a run; clear within 0.6 s of a key taken',
+          r.under === KEYS && r.inView && !r.twice && !r.over && !r.off && r.live === 'LIVE' && r.taken && r.clear > 0 && r.clear <= HINT_CLEAR + SLACK,
+          `under half with a key in view (${r.inView}): ${r.under ? '"' + r.under + '"' : 'nothing'}; again: ${r.twice || 'nothing'}; over half: ${r.over || 'nothing'}; drain off: ${r.off || 'nothing'}; ` +
+          `with a live hint up: "${r.live}"; key taken ${r.taken}, gone in ${r.clear.toFixed(3)} s`);
+      try {
+        const atToy = () => { calm(); hint = null; const t = rescues[0]; t.freed = false; player.x = t.x + t.w / 2 - player.w / 2; player.y = t.y + t.h - player.h; player.vx = player.vy = 0; player.invuln = 0; return t; };
+        // after the rescue's own hint, answered by the rescue
+        let t = atToy(); player.x -= 60; say('A TOY ON THE RULER HAS RUN DOWN  \u00b7  BUMP INTO IT', () => t.freed); player.x += 60;
+        let n = 0; while (shown() !== SPREAD && n < 10) { steps(1); n++; }
+        s.after = shown(); s.frames = n; s.freed = t.freed;
+        player.invuln = 0; unwind(25, player.x + 60); s.lost = player.spread <= 0; s.clear = clearTime();
+        hint = null; steps(30); s.twice = shown();
+        // never over a live hint: it waits, and is dropped if the gun goes first
+        t = atToy(); say('LIVE', () => false); steps(20); s.live = shown();
+        hint = null; steps(2); s.late = shown();
+        t = atToy(); say('LIVE', () => false); steps(2); player.invuln = 0; unwind(25, player.x + 60); hint = null; steps(5); s.dropped = shown();
+      } finally { clear(); reset(); }
+      rec('spread-hint', 'S5: on the rescue, SPREAD GUN  ·  UNTIL YOU ARE HIT once the rescue\'s hint is answered, never over a live hint, once a run, dropped if the gun goes first; clear within 0.6 s of the gun being lost',
+          s.after === SPREAD && s.frames <= 3 && s.freed && s.lost && s.clear <= HINT_CLEAR + SLACK && !s.twice && s.live === 'LIVE' && s.late === SPREAD && !s.dropped,
+          `after the rescue: "${s.after}" in ${s.frames} frames (freed ${s.freed}); gun lost ${s.lost}, gone in ${s.clear.toFixed(3)} s; again: ${s.twice || 'nothing'}; ` +
+          `with a live hint up: "${s.live}", once it goes: ${s.late || 'nothing'}; gun lost behind a live hint: ${s.dropped || 'nothing'}`);
+    }
+
     // [hud-phone]: the real page on two phones, touch, the HUD at its widest.
     {
       const rows = []; let ok = true;
@@ -929,6 +987,71 @@ async function runTeachTestsAsWas() {
       }
       rec('hud-phone', 'on two phones, touch, the HUD at its widest (x8, spread, a split up) ends 8 px or more left of the icons, every word 11 px or more',
           ok, rows.join('; '));
+    }
+
+    // ROUND 12 (REVIEW-EX-R12 R1 and R2): a 568x320 phone, touch.
+    //  - [hud-phone]: in every state (no split, and the three split widths,
+    //    each with rescued 1/1, spread and a chain) the HUD ends 8 px or more
+    //    left of the icons; "spread" sits under the wind bar there, and stays
+    //    in the row at 640x360.
+    //  - [pause-phone]: paused, every switch is 4 px or more clear of every
+    //    pad's hit area, and a tap 2 px inside each of its corners lands on it.
+    {
+      const rows = [], prow = []; let ok = true, pok = true, rowAt640 = false;
+      {
+        const { f, d, w: win } = await page(640, 360, true);
+        try {
+          await new Promise(res => setTimeout(res, 300));
+          win.eval('(() => { paintHud(); return true; })()');
+          const hud = d.getElementById('hud'), hot = hud.querySelector('.hot'), name = hud.querySelector('.name');
+          hot.textContent = 'spread';
+          rowAt640 = Math.abs(hot.getBoundingClientRect().top - name.getBoundingClientRect().top) < 0.5;
+        } finally { f.remove(); }
+      }
+      const { f, d, w: win } = await page(568, 320, true);
+      try {
+        await new Promise(res => setTimeout(res, 300));
+        const sp = d.getElementById('splash'); if (sp) sp.remove();
+        win.eval('(() => { input.touch = true; switches.forEach(paintSwitch); paintShake(); paintHud(); return true; })()');
+        const hud = d.getElementById('hud');
+        const set = (sel, t, cls) => { const n = hud.querySelector(sel); if (n) { n.textContent = t; if (cls) n.className = cls; } return !!n; };
+        const icons = [...d.querySelectorAll('.icon')].map(n => n.getBoundingClientRect()).filter(r => r.width > 0);
+        const iconLeft = Math.min(...icons.map(r => r.left));
+        const has = set('.chain', '\u00d73') && set('.hot', 'spread') && set('.res', 'rescued 1/1');
+        if (!has) { ok = false; rows.push('NO HUD NODES'); }
+        const wind = hud.querySelector('.wind').getBoundingClientRect(), hotR = () => hud.querySelector('.hot').getBoundingClientRect();
+        for (const [label, t, cls] of [['no split', 'The Bedroom Floor', 'name'], ['123.4s', 'flag 5  123.4s', 'name split faster'],
+                                       ['\u2212100.0', 'flag 5  \u2212100.0', 'name split slower'], ['+2.4', 'flag 5  +2.4', 'name split level']]) {
+          set('.name', t, cls);
+          const right = Math.max(...[...hud.children].map(n => n.getBoundingClientRect()).filter(q => q.width > 0).map(q => q.right));
+          const good = right <= iconLeft - 8;
+          ok = ok && good;
+          rows.push(`${label}: right ${right.toFixed(0)}${good ? '' : ' — FAILS'}`);
+        }
+        const h = hotR(), under = h.top >= wind.bottom && h.left >= wind.left - 1 && h.right <= wind.right;
+        ok = ok && under && rowAt640;
+        rows.push(`spread at ${h.left.toFixed(0)}-${h.right.toFixed(0)}, y ${h.top.toFixed(0)} (wind bar ${wind.left.toFixed(0)}-${wind.right.toFixed(0)}, ends y ${wind.bottom.toFixed(0)}); in the row at 640x360 ${rowAt640}`);
+        rows.push('icons from ' + iconLeft.toFixed(0));
+        // paused
+        d.body.classList.add('paused');
+        await new Promise(res => setTimeout(res, 50));
+        const pads = [...d.querySelectorAll('.pad')].map(n => n.getBoundingClientRect()).filter(r => r.width > 0);
+        const opts = [...d.querySelectorAll('.option')];
+        if (!opts.length || pads.length !== 4) { pok = false; prow.push(`${opts.length} switches, ${pads.length} pads`); }
+        for (const n of opts) {
+          const r = n.getBoundingClientRect();
+          const clear = Math.min(...pads.map(q => Math.max(q.left - r.right, r.left - q.right, q.top - r.bottom, r.top - q.bottom)));
+          const pts = [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]];
+          const lands = pts.filter(([x, y]) => d.elementFromPoint(x, y) === n).length;
+          const good = clear >= 4 && lands === 4;
+          pok = pok && good;
+          prow.push(`"${n.textContent}" ${r.left.toFixed(0)}-${r.right.toFixed(0)}: ${clear.toFixed(1)} px clear, corners ${lands}/4${good ? '' : ' — FAILS'}`);
+        }
+      } finally { f.remove(); }
+      rec('hud-phone', 'on a 568x320 phone, touch, the HUD ends 8 px or more left of the icons with no split and each split width (rescued 1/1, spread, a chain); spread sits under the wind bar there and in the row at 640x360',
+          ok, rows.join('; '));
+      rec('pause-phone', 'on a 568x320 phone, touch, paused: every switch is 4 px or more clear of every pad, and a tap 2 px inside each corner lands on it',
+          pok, prow.join('; '));
     }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;

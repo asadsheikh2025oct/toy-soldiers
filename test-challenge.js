@@ -197,11 +197,16 @@ function runChallengeTestsAsWas() {
       // Split by source: a tack calls unwind with no fromX, a toy (its
       // bullet or its body) with one. "Hurt by the toys" is the measure;
       // a tack is the level, not the enemies.
-      let hurt = 0, byToys = 0;
+      // Round 12 (R3): also the part taken before the guard line, where the
+      // guards start less 200 px (the line `heldAtBox` uses), with him read
+      // where he stood when hit.
+      let hurt = 0, byToys = 0, byToysPre = 0;
+      const guardLine = Math.min(...enemies.filter(e => e.guard).map(e => e.x)) - 200;
       // eslint-disable-next-line no-global-assign
       unwind = function (...a) {
-        const w = player.wind; const r = realUnwind.apply(this, a);
-        const lost = Math.max(0, w - player.wind); hurt += lost; if (a[1] != null) byToys += lost;
+        const w = player.wind, x = player.x; const r = realUnwind.apply(this, a);
+        const lost = Math.max(0, w - player.wind); hurt += lost;
+        if (a[1] != null) { byToys += lost; if (x < guardLine) byToysPre += lost; }
         return r;
       };
       while (t < maxSecs && state === 'play') {
@@ -349,7 +354,7 @@ function runChallengeTestsAsWas() {
         if (bb && bb.hits > bossHitsSeen) { bossHitsSeen = bb.hits; lastProgress = t; }
         if (t - lastProgress > 15) break;
       }
-      return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, score: runScore(),
+      return { kind, seed, cleared: state === 'clear', secs: t, deaths: stats.deaths, hurt, byToys, byToysPre, score: runScore(),
                far, stalled: state !== 'clear' && t < maxSecs, toysSaw: seen.size,
                firedAt: firedAt.n, offScreen: firedAt.offScreen, kills: stats.kills, firstDeathX, empties,
                keys: pickups.map(p => p.taken), dodges, declined, wmean: frames ? wsum / frames : 0 };
@@ -884,6 +889,19 @@ function runChallengeTestsAsWas() {
     const spray = SEEDS.map(s => run('sprayer', s));
     const care = SEEDS.map(s => run('careful', s, 180));
     const people = SEEDS.map(s => run('person', s, 180));
+    // ROUND 12 (REVIEW-EX-R12 R4): the sprayer and the careful bot again,
+    // with the carousel on, as the game ships (the drain still held off).
+    // Only `[sprayer]`'s collapse check and `[rank]`'s careful-and-sprayer
+    // check judge these; every other check keeps the runs above. With the
+    // carousel off, the sprayer clears with a B and no collapse (the review's
+    // §2.1): those figures are printed beside, not judged.
+    let sprayB, careB;
+    {
+      const keepB = settings.boss;
+      try { settings.boss = true; sprayB = SEEDS.map(s => run('sprayer', s)); careB = SEEDS.map(s => run('careful', s, 180)); }
+      finally { settings.boss = keepB; }
+    }
+    const runsIn = rs => new Set(rs.map(r => r.secs.toFixed(1) + '/' + r.deaths + '/' + Math.round(r.byToys))).size;
 
     // Where the guards start: a bot that stops there has reached the toy
     // box and been held at it, which is the level working. Stalled anywhere
@@ -907,10 +925,12 @@ function runChallengeTestsAsWas() {
     // guards. (A first version of this check said it could not get out at
     // all. That was a bug: knocked into the back wall, it was lifted onto
     // the top of it and stood there. See the physics check above.)
-    const sprayDown = spray.filter(r => r.deaths > 0).length;
-    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
-        spray.every(r => r.byToys > 0 && r.firedAt > 0 && heldAtBox(r)) && sprayDown * 2 > spray.length,
-        `${sprayDown}/${spray.length} collapsed — ` + spray.map(fmt).join(' | '));
+    // Round 12 (R4): judged with the carousel on (sprayB, above).
+    const sprayDown = sprayB.filter(r => r.deaths > 0).length, sprayDownOff = spray.filter(r => r.deaths > 0).length;
+    rec('sprayer', 'a bot that runs and holds fire is hurt, and collapses on most seeds (the carousel on, as the game ships)',
+        sprayB.every(r => r.byToys > 0 && r.firedAt > 0 && heldAtBox(r)) && sprayDown * 2 > sprayB.length,
+        `${sprayDown}/${sprayB.length} collapsed, ${runsIn(sprayB)} different runs from ${sprayB.length} seeds — ` + sprayB.map(fmt).join(' | ') +
+        ` (off, not judged: ${sprayDownOff}/${spray.length} collapsed, ${runsIn(spray)} different runs — ` + spray.map(fmt).join(' | ') + ')');
 
     // The careful bot: always gets through. If it cannot, the level is not
     // hard, it is unfair.
@@ -1019,9 +1039,11 @@ function runChallengeTestsAsWas() {
       rec('rank', 'the person bot\'s median run is a C (a known miss until the re-scale: Fahad kept the desk mouse)',
           rankOf(med(p)) === 'C',
           `person ${show(people)} (median ${med(p).toFixed(1)}, ${rankOf(med(p))})`);
-      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
-          care.length === 6 && spray.length === 6 && care.every(r => r.score.rank === 'A') && spray.every(r => 'CD'.includes(r.score.rank)),
-          `careful ${show(care)}; sprayer ${show(spray)}`);
+      // Round 12 (R4): judged with the carousel on (careB and sprayB, above).
+      rec('rank', 'every careful run is an A, and the sprayer never ranks above a C (the carousel on, as the game ships)',
+          careB.length === 6 && sprayB.length === 6 && careB.every(r => r.score.rank === 'A') && sprayB.every(r => 'CD'.includes(r.score.rank)),
+          `careful ${show(careB)} (${runsIn(careB)} different runs); sprayer ${show(sprayB)} (${runsIn(sprayB)} different runs)` +
+          ` (off, not judged: careful ${show(care)}; sprayer ${show(spray)})`);
     }
 
     // THE AIM TOGGLE DOES SOMETHING at the scale of the level: the sprayer
@@ -1040,15 +1062,22 @@ function runChallengeTestsAsWas() {
     // collapse once per seed, at the guarded toy box at the very end - where
     // the bot arrives is timing, not what the aim costs it. The collapses are
     // still printed.
+    //
+    // ROUND 12 (REVIEW-EX-R12 R3): and judged BEFORE THE GUARDS. The wind lost
+    // at the toy box has the same flaw: cornered there with aim=free, the
+    // sprayer loses wind until the time cap, so its whole-run figure follows
+    // the cap (675 at 120 s, 1125 at 180 s), not the aim. Before the guard
+    // line the aim decides it. The whole-run figures are still printed.
     {
       const keep = settings.planted;
       let free;
       try { settings.planted = false; free = SEEDS.slice(0, 3).map(s => run('sprayer', s)); }
       finally { settings.planted = keep; }
       const sum = (rs, k) => rs.reduce((n, r) => n + r[k], 0), pl = spray.slice(0, 3);
-      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free (seeds 1-3) (a known miss under layout C2: the sprayer keeps the spread gun to the jacks; route: round 6, then round 9, now the round 12 cold review)',
-          keep === true && sum(pl, 'byToys') > sum(free, 'byToys'),
-          `planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
+      rec('toggle', 'planted aim costs the sprayer more wind to the toys than aim=free, before the guards (seeds 1-3)',
+          keep === true && sum(pl, 'byToysPre') > sum(free, 'byToysPre'),
+          `before the guards: planted ${Math.round(sum(pl, 'byToysPre'))}, aim=free ${Math.round(sum(free, 'byToysPre'))} wind to toys; ` +
+          `whole run: planted: collapses ${sum(pl, 'deaths')}, ${Math.round(sum(pl, 'byToys'))} wind to toys, ${sum(pl, 'secs').toFixed(1)}s; ` +
           `aim=free: collapses ${sum(free, 'deaths')}, ${Math.round(sum(free, 'byToys'))}, ${sum(free, 'secs').toFixed(1)}s`);
     }
 

@@ -167,3 +167,19 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 .wind .quarter { position: absolute; top: 0; left: 21px; width: 1px; height: 100%; background: #1c1a26;
   box-shadow: 1px 0 0 #f4ead2; }
 .wind .quarter[hidden] { display: none; }
+
+/* ===== A narrow phone (568 wide) ===== (round 12, REVIEW-EX-R12 R1 and R2)
+   Only under 600 px wide: 640x360 and the desktop are as before.
+   R1: the HUD's row ran into the music button (447 against the icons at
+   432). "spread" leaves the row and sits under the wind bar, as the chain
+   sits under the spring, on the chain's dark backing.
+   R2: paused, "Carousel at the toy box: on" ran under the fire pad's hit
+   area (x 364-448, from y 200). The switches go a size smaller and centre
+   on the gap between the pads (188-364, its middle 8 px left of the
+   screen's), with corners tight enough that a tap at each one lands on it. */
+@media (max-width: 600px) {
+  .hud .hot { position: absolute; top: 16px; left: 18px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,0.7); }
+  .hud .hot:empty { display: none; }
+  .touch-ui .options { transform: translateX(calc(-50% - 8px)); }
+  .touch-ui .option { padding: 5px 10px; font-size: 0.7rem; border-radius: 6px; }
+}

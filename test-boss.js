@@ -503,6 +503,32 @@ async function runBossTestsAsWas() {
     }
   }
 
+  // ----------------------------------------------------------- hint ------
+  // ROUND 12 (REVIEW-EX-R12 S2): the first touch of the carousel that costs
+  // wind says KEEP CLEAR OF IT, once a run; a web costs wind and says nothing.
+  // The damage is the same as without the words.
+  if (want('boss-hint')) {
+    const r = {};
+    const touch = b => { player.x = b.x + Math.round(b.w / 2) - Math.round(player.w / 2); player.y = floorY - player.h; player.vx = player.vy = 0; player.invuln = 0; player.down = 0; };
+    {
+      const b = toFight(); touch(b); r.overlaps = hit(player, b); hint = null; const w0 = player.wind;
+      steps(1); r.first = hint && hint.text; r.cost = w0 - player.wind;
+      hint = null; r.again = null; for (let i = 0; i < 90; i++) { touch(b); steps(1); if (hint && hint.text === 'KEEP CLEAR OF IT') { r.again = hint.text; break; } }
+    }
+    {
+      const b = toFight(); stand(290); player.invuln = 0; hint = null; r.apart = !hit(player, b);
+      const w0 = player.wind;
+      ebullets.push({ x: player.x + 2, y: player.y + player.h - 9, w: 9, h: 9, vx: 0, vy: 0, life: 1, web: true });
+      for (let i = 0; i < 3; i++) { stand(290); steps(1); }
+      r.webCost = w0 - player.wind; r.webSaid = hint && hint.text;
+    }
+    clear();
+    rec('boss-hint', 'S2: the first touch of the carousel that costs wind says KEEP CLEAR OF IT, and never again that run; a web costs wind and says nothing',
+        r.overlaps && r.first === 'KEEP CLEAR OF IT' && r.cost > 0 && !r.again && r.apart && r.webCost > 0 && !r.webSaid,
+        `touching it: overlaps ${r.overlaps}, cost ${r.cost}, said "${r.first}"; said again in 1.5 s more of touching: ${r.again ? 'yes' : 'no'}; ` +
+        `a web at col 290 (clear of it ${r.apart}): cost ${r.webCost}, said ${r.webSaid ? '"' + r.webSaid + '"' : 'nothing'}`);
+  }
+
   const passed = out.filter(r => r.pass).length;
   return { passed, of: out.length, failures: out.filter(r => !r.pass), results: out };
 }

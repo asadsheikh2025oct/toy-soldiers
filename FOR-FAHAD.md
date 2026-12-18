@@ -9,6 +9,69 @@ browser (before round 9), the game may have stored a fake best time of
 0.1 s. Run `localStorage.removeItem('ts-best-1')` in the console on the
 game's page, so the first "NEW BEST" you see is real.
 
+## Round 12: the cold review's fixes (2026-12-18)
+
+A fresh reviewer played the whole level cold, with every switch on, on a
+desktop and on a small phone. It found nothing wrong with how the level
+plays. It asked for five small fixes, and none of them changes how the game
+plays: the bots play exactly as before, run for run.
+
+**What you might see, and only on a small phone (568 wide, like an iPhone SE
+on its side):**
+- **"spread" now sits under the wind bar,** on a small dark label like the
+  chain's. On that phone it used to run in under the music button.
+- **The pause screen's switches are a size smaller,** and sit between the
+  pads. "Carousel at the toy box" used to run under the fire pad, so a tap
+  on its end paused nothing and fired instead. Now every corner of every
+  switch can be tapped.
+- On a bigger phone or a computer, nothing has moved by even a pixel.
+
+Before and after, at 568 wide: `scorecard/ex-r12-hud-*`,
+`ex-r12-split-*` and `ex-r12-pause-*`.
+
+**The three tests that always failed now pass, and the game didn't change:**
+- **Two of them** asked whether a player who just runs and holds fire gets
+  punished. They measured with the carousel off, and then that player gets
+  through with a B. You said the carousel stays ("Yes, it stays", 2026-12-18), so they
+  now measure the game as it ships. With the carousel, that player never gets out: he
+  collapses on every try and ranks C or D. With the carousel off, they would still fail: that runner
+  gets through with a B. Those figures are printed beside them, as a fact
+  about the level, not counted as a pass.
+- **The third** asked whether your aim switch matters. It counted the wind
+  lost over the whole run, and most of that is lost at the toy box, for as
+  long as the test lets the run go on. It now counts the wind lost before
+  the guards, where the aim decides it. Planted aim (yours) costs the
+  runner 225 there, free aim 25.
+- **And the school bag:** its record for the coverage test now reaches as
+  far as its left strap really does. Not one pixel of it changed.
+
+**And a few words, on every screen size.** None of them changes play:
+- **"KEYS WIND YOU UP"**, once a run: the first time your wind drops under
+  half while a key you haven't taken is in view. It is the one thing the
+  game never said in words. It goes when you take a key.
+- **"SPREAD GUN · UNTIL YOU ARE HIT"**, once, just after you wind up the
+  toy on the ruler. It goes when a hit takes the gun.
+- **"KEEP CLEAR OF IT"**, the first time touching the carousel costs you
+  wind. Touching it still costs the same.
+- **The cushion's hint** now says "SOFT CUSHION!" instead of "SOFT!".
+- **The wind bar's blue** (held by the wind running down) now comes back at
+  once if you switch "Wind runs down" off and on again on the pause screen.
+  Before, it stayed gold until the wind moved.
+
+Each waits for any other hint to finish. Stills:
+`scorecard/ex-r12-hint-keys.png`, `-spread` and `-carousel`.
+
+**One thing tried and taken back:** the reviewer suggested making the clear
+screen's two small lines (your marks, and "for a better rank") the same size
+as the lines above them. At the bigger size the dim grey "not yet" marks
+don't stand out enough from the brightest bits of the room behind them, so
+it went back as it was. It may need a lighter grey or a dark strip behind
+it. That is for a later round, if you'd like it.
+
+Nothing here needs you. The reviewer's other questions (Q2 to Q5 in
+`REVIEW-EX-R12.md`: running past toys, the carousel's size on a phone, the
+rusty soldier's hat, touching the carousel) are still yours.
+
 ## Round 11b: the boss's big finish (2026-12-17)
 
 Built from idea #1 you approved and reviewed, with the new carousel tune you
@@ -212,6 +275,9 @@ designer is redrawing it on paper; nothing is built.
   theme's second line (round 11b review, Q1). Fahad, 2026-12-17: "Yes,
   replace it". Round 11b wrote the new cell, A5 D6 B5 E6 (A up to D, B up to E); the freeze, cut-out,
   wind-down and jingle stay.
+- **The carousel stays** (round 12 review, Q1), 2026-12-18: "Yes, it
+  stays". So `[sprayer]` and `[rank]` are measured with it on, as the game
+  ships.
 
 ## Round 10b: your six answers, built (2026-12-17)
 

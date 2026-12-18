@@ -245,7 +245,8 @@ const Room = (() => {
       }
       // the right strap's loose end, slumped out along the floor
       F(bx + bw - 6, floorY - 4, 50, 4, strap); F(bx + bw - 6, floorY - 4, 50, 1, strapLit);
-      mark('furniture', bx - 10, bx + bw + 44, 'the school bag');
+      // its left strap loops out to bx + 4 - 18 (round 12, R5: the mark was 4 px short)
+      mark('furniture', bx - 14, bx + bw + 44, 'the school bag');
     }
 
     // THE DESK is no longer drawn here. Rule 5, one depth per object: since

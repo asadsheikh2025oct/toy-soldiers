@@ -278,6 +278,10 @@ let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, s
 // over the screen for 4.5 s after it was followed.
 const HINT_CLEAR = 0.6;
 function say(text, done = null) { hint = { text, until: stats.time + 4.5, done }; }
+// ROUND 12 (REVIEW-EX-R12 S1, S2, S5): a hint that is not answering the
+// moment's question waits for this: no hint showing, or the one showing
+// already followed and fading. It never replaces a live hint.
+const hintFree = () => !hint || stats.time >= hint.until || (!!hint.done && hint.until <= stats.time + HINT_CLEAR + 1e-9);
 
 // A moment's peace after arriving, so nothing can shoot you while you work out
 // which button is which.
@@ -404,6 +408,7 @@ let splitShown = null;
 // a collapse, or the switch off turns it off. Never a pulse, never red: it
 // must not read as a hit. Play reads nothing of it.
 let drainHeld = false;
+let drainOffHeld = false;   // round 12 (S6): held when the drain was switched off
 const drainHeldNow = () => drainHeld && settings.drain && state === 'play' && player.down <= 0 && Math.abs(player.wind - DRAIN_FLOOR) < 1e-6;
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
 // climbs a notch every RATCHET_STEP seconds of game time, with a click and
@@ -1000,7 +1005,7 @@ function reset() {
   // however many of its pellets land. shots / hits stay as they were.
   stats = { shots: 0, hits: 0, aimed: 0, aimedHits: 0, kills: 0, rescued: 0, deaths: 0, rescues: 0, time: 0, drained: 0, wound: 0,
             chain: 0, chainAt: -99, chains3: 0, chainBest: 0, splits: [], splitToys: [] };
-  splitShown = null; drainHeld = false;
+  splitShown = null; drainHeld = false; drainOffHeld = false;
   // The art block is state too, and it used to outlive this. See ART_CLEAR.
   Object.assign(art, ART_CLEAR);
   if (art.anim) art.anim.set('idle', true);
@@ -1213,6 +1218,7 @@ function update(dt) {
   if (state === 'play') stepBoxLid(dt);
   if (state !== 'play') return;
   if (drainHeld && !drainHeldNow()) drainHeld = false;   // round 10b: off the floor (or down), the held colour goes
+  if (drainOffHeld && (Math.abs(player.wind - DRAIN_FLOOR) >= 1e-6 || player.down > 0)) drainOffHeld = false;   // round 12 (S6): the wind moved
   stats.time += dt;
   if (hint && hint.done && hint.until > stats.time + HINT_CLEAR && hint.done()) hint.until = stats.time + HINT_CLEAR;
   if (grace > 0) grace -= dt;
@@ -1301,7 +1307,7 @@ function update(dt) {
     if (player.wade > 0) { player.wade -= dt; if (sunk) player.vx = player.wadeDir * WADE; }
     else if (sunk) player.vx = 0;
     player.strain = sunk && (dir || player.wade > 0) ? 0.15 : Math.max(0, player.strain - dt);
-    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT!  TAP  ${d} ${d}  QUICKLY`, () => !onCushion(player)); }
+    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT CUSHION!  TAP  ${d} ${d}  QUICKLY`, () => !onCushion(player)); }
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
     if (!keys.jump) player.climbHeld = player.rollHeld = false;
@@ -1374,6 +1380,20 @@ function update(dt) {
       // "Touch" read as "tap" on a phone, and two yellow things were on the
       // screen for "it" (REVIEW-L1-R7): where it is, and what to do.
       if (t) { told.rescue = true; say('A TOY ON THE RULER HAS RUN DOWN  ·  BUMP INTO IT', () => t.freed); }
+    }
+    // ROUND 12 (S5): what the rescue gave, and for how long. Dropped if the
+    // gun is lost before there is room to say it.
+    if (told.spread === 'due') {
+      if (player.spread <= 0) told.spread = 'dropped';
+      else if (hintFree()) { told.spread = 'said'; say('SPREAD GUN  ·  UNTIL YOU ARE HIT', () => player.spread <= 0); }
+    }
+    // ROUND 12 (S1): KEYS, the one system the game didn't teach in words
+    // (REVIEW-EX-R12 §1; Fahad: level 1 teaches keys). With the drain on, the
+    // first time the wind is under half and a key not yet taken is in view.
+    if (!told.keys && settings.drain && player.wind < 50 && player.down <= 0 && hintFree() && pickups.some(k => !k.taken && onScreen(k))) {
+      told.keys = true;
+      const had = pickups.filter(k => k.taken).length;
+      say('KEYS WIND YOU UP', () => pickups.filter(k => k.taken).length > had);
     }
     if (player.invuln > 0) player.invuln -= dt;
   }
@@ -1502,7 +1522,7 @@ function update(dt) {
       // Done when he climbs, or is out of the cushion or off the pencil, or
       // gets two tiles further on than he had.
       const moved = () => !!player.climb || player.bestX > from + 2 * TILE;
-      say(onCushion(player) ? `SOFT!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
+      say(onCushion(player) ? `SOFT CUSHION!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
         : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`, moved);
       player.stuck = 0;
     }
@@ -1960,7 +1980,13 @@ function update(dt) {
 
   // ---- touching things ----
   if (player.down <= 0) {
-    for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) unwind(25, cx(e));
+    for (const e of enemies) if (e.alive && !sealed(e) && hit(player, e)) {
+      const w = player.wind; unwind(25, cx(e));
+      // ROUND 12 (S2): the first time touching the carousel costs wind, say
+      // so; touching it empties a full wind in about 3 s. Nothing to follow,
+      // so it stands its 4.5 s. The damage is unchanged.
+      if (e.kind === 'b' && player.wind < w && !told.carousel && hintFree()) { told.carousel = true; say('KEEP CLEAR OF IT'); }
+    }
     for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + KEY_WIND); Sfx.key(); keyTaken(); Fx.sparkle(p.x + p.w / 2, p.y + p.h / 2); }
     // The gun arrives on the TOUCH, not at the end of the animation. The
     // winding, the spring-up and the salute take 76 ticks between them -
@@ -1971,6 +1997,7 @@ function update(dt) {
     // you are already running.
     for (const t of rescues) if (!t.freed && hit(player, t)) {
       t.freed = true; player.spread = 1; stats.rescued++; Sfx.rescue();
+      if (!told.spread) told.spread = 'due';   // ROUND 12 (S5): said once the rescue's own hint has cleared
       t.anim.set('wind', true);
     }
   }
@@ -4509,7 +4536,15 @@ function dropSwitch(id) {
   const [sw] = switches.splice(i, 1); if (sw.btn) sw.btn.remove(); delete settings[id];
 }
 // The first of the three bold changes (excitement round 8): see DRAIN.
-addSwitch('drain', 'Wind runs down', 'KeyU');
+// ROUND 12 (S6, review 10b m4): switched off and on again while the drain
+// held him, with the wind still on the quarter, the bar is held (blue) again
+// at once, instead of waiting for the wind to move. Only then: not if the
+// wind moved in between, and never for a hit that left him on 25.
+addSwitch('drain', 'Wind runs down', 'KeyU', { change(on) {
+  if (!on) { drainOffHeld = drainHeld; return; }
+  if (drainOffHeld && state === 'play' && player.down <= 0 && Math.abs(player.wind - DRAIN_FLOOR) < 1e-6) drainHeld = true;
+  drainOffHeld = false;
+} });
 // Round 11: the carousel and its tin spider at the toy box (ROUND-11-DESIGN.md).
 // Read when the level next starts; off, the level is exactly as before.
 addSwitch('boss', 'Carousel at the toy box', 'KeyC');
