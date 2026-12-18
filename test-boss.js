@@ -452,7 +452,9 @@ async function runBossTestsAsWas() {
     // A2: each state seen in its drawing, every tick of the running loop.
     {
       const pix = name => { const c = Pose.canvas(Carousel.sframe.w, Carousel.sframe.h); Carousel.spider.blitFrame(c.getContext('2d'), name, 1, 0, 0, 1); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
-      const eyes = d => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] === 0xe0 && d[i + 1] === 0xb8 && d[i + 2] === 0x4a) n++; return n; };
+      // ROUND 13b: the eye colour read from the palette (it was typed as the old gold)
+      const eyeRGB = [1, 3, 5].map(i => parseInt(Carousel.palette.eye.slice(i, i + 2), 16));
+      const eyes = d => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] === eyeRGB[0] && d[i + 1] === eyeRGB[1] && d[i + 2] === eyeRGB[2]) n++; return n; };
       const luma = d => { let s = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && !(d[i] === 0x14 && d[i + 1] === 0x16)) { s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; } return s / n; };
       const lowest = d => { let y = -1; for (let i = 0; i < d.length; i += 4) if (d[i + 3]) y = Math.max(y, Math.floor(i / 4 / Carousel.sframe.w)); return y; };
       const F = pix('front1'), Bh = pix('behind1'), Hd = pix('hide');
@@ -527,6 +529,43 @@ async function runBossTestsAsWas() {
         r.overlaps && r.first === 'KEEP CLEAR OF IT' && r.cost > 0 && !r.again && r.apart && r.webCost > 0 && !r.webSaid,
         `touching it: overlaps ${r.overlaps}, cost ${r.cost}, said "${r.first}"; said again in 1.5 s more of touching: ${r.again ? 'yes' : 'no'}; ` +
         `a web at col 290 (clear of it ${r.apart}): cost ${r.webCost}, said ${r.webSaid ? '"' + r.webSaid + '"' : 'nothing'}`);
+  }
+
+  // ----------------------------------------------------------- eyes ------
+  // ROUND 13b (Fahad: "make the eyes red"; the plan's C2a, C2d): the eyes are
+  // a red far from coral (the "this hurts" colour) and from every gold, and
+  // they are the only pixels that changed. Each spider frame, with its eye
+  // pixels painted back in round 13's gold, must hash as round 13's frame did
+  // (FNV-1a of the RGBA bytes joined with commas): the same two pixels in the
+  // front frames, none anywhere else.
+  if (want('boss-eyes')) {
+    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const toLab = (r, g, b) => {
+      const f2 = v => { v /= 255; v = v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; return v * 100; };
+      const R2 = f2(r), G = f2(g), B = f2(b);
+      let X = (R2 * 0.4124 + G * 0.3576 + B * 0.1805) / 95.047, Y = (R2 * 0.2126 + G * 0.7152 + B * 0.0722) / 100,
+          Z = (R2 * 0.0193 + G * 0.1192 + B * 0.9505) / 108.883;
+      const k = v => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+      X = k(X); Y = k(Y); Z = k(Z);
+      return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+    };
+    const dE = (a, b) => { const A = toLab(...hex(a)), B = toLab(...hex(b)); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+    const eye = Carousel.palette.eye, E = hex(eye), OLD = [0xe0, 0xb8, 0x4a];
+    const far = { '#ff7a5e': 20, '#ffd36e': 40, '#e3c04a': 40, '#fff0a8': 40, '#e0b84a': 40 };
+    const dist = Object.entries(far).map(([c, min]) => ({ c, d: dE(eye, c), min }));
+    const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+    // round 13's frames (ex-r13, 1df5fe8), hashed
+    const WAS = { front1: '65534114', front2: 'e28e12f4', front1Hit: 'af1aa70f', front2Hit: '3dd39f3f', behind1: 'b62e9880', behind2: '3d9faa64', hide: 'e835111b', hop: 'd2d33a7d', back: '63e8f685' };
+    const frames = Object.keys(WAS).map(name => {
+      const c = Pose.canvas(Carousel.sframe.w, Carousel.sframe.h); Carousel.spider.blitFrame(c.getContext('2d'), name, 1, 0, 0, 1);
+      const d = Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] === E[0] && d[i + 1] === E[1] && d[i + 2] === E[2]) { n++; d[i] = OLD[0]; d[i + 1] = OLD[1]; d[i + 2] = OLD[2]; }
+      return { name, n, same: fnv(d.join(',')) === WAS[name], front: /^front/.test(name) };
+    });
+    rec('boss-eyes', 'C2: the bead eyes are a red at least 20 (CIE76) from coral and 40 from every gold; each spider frame is round 13\'s with only its eye pixels changed, two in each front frame and none in the others',
+        dist.every(x => x.d >= x.min) && frames.every(f => f.same && f.n === (f.front ? 2 : 0)),
+        `eye ${eye}: ` + dist.map(x => `${x.c} ${x.d.toFixed(1)} (${x.min}+)`).join(', ') + '; frames: ' + frames.map(f => `${f.name} ${f.n} eye px, ${f.same ? 'as round 13' : 'DIFFERS'}`).join(', '));
   }
 
   const passed = out.filter(r => r.pass).length;

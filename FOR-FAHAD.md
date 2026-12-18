@@ -95,6 +95,48 @@ Answer in `FAHAD-NOTES.md`, or just tell me.
 round's notes for you, newest first. The older "The session" section is
 kept below, renamed: the one above replaces it.*
 
+## Round 13b: your three changes (2026-12-18)
+
+You asked for three things after round 13. Two are in; one was built and
+then taken back out.
+
+**The spider's eyes are red now** (you: "make the eyes red"). They are a
+deep red, `#c81e2e`, instead of the keys' gold. They are clearly darker than
+the coral on a web's knot (which means "this hurts"), and nothing like the
+gold. As before, they show only while it faces you, which is when you can
+hit it. The two eye pixels are the only change to the drawing. See
+`scorecard/ex-r13b-eyes-before.png` and `-after.png`.
+
+**The clear screen's faint lines have a dark strip behind them** (you:
+"yes"). These are the marks row ("every toy: not yet …") and the last line
+("for a better rank: …"). Each now sits on the same dark band the hints
+use, so the grey reads over the brightest bit of the room behind it. The
+words, size and colours are the same. See `scorecard/ex-r13b-clear-before.png`
+and `-after.png`.
+
+**Touching the carousel is NOT softer yet** (you: "make it softer").
+The softer touch was built and met every target set for it:
+- one knock, then he is pushed clear of it, then 2.5 s before it can hurt
+  him again;
+- walking into it from full wind left 75 wind instead of 50, and standing
+  in it no longer empties you;
+- the test player still clears 6 of 6, with the same rank.
+
+It was taken back out because it let a reckless player rank higher. A
+player who only holds fire and runs never beats the carousel, but with the
+softer touch it collapses once instead of twice before getting stuck, so
+its score rose from a C to a B. The game's own rule is that such a player
+never rates above C. The rule is kept, so the change is out.
+
+**The choice is yours:** keep the carousel's touch as it is, or have the
+softer touch anyway and let that reckless run score a B. It is ready to go
+back in if you want it.
+
+**The "Play again" button has moved down a little, on every screen.** On a
+phone it used to cover the bottom of that last line (it had done so since
+before this round). It now sits lower, clear of the words, and still
+fully on screen. See `scorecard/ex-r13b-again-before.png` and `-after.png`.
+
 ## Answered (2026-12-18, after round 13): the session's open questions
 
 In your words, relayed by the coordinator:

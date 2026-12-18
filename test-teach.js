@@ -900,6 +900,76 @@ async function runTeachTestsAsWas() {
       } finally { localStorage.removeItem('ts-test-best'); BEST_KEY = keepKey10; clear(); reset(); paintHud(); }
     }
 
+    // ROUND 13b (round 12's S3; the plan's C3a, C3b): [clear-lines]. At the
+    // clear screen, carousel on and off, each line in each form here (the
+    // marks not yet and earned, the closing line's "better rank" and A
+    // forms) reads 4.5 : 1 or more against the median and against the
+    // brightest 5% of the canvas behind its text, drawn with every word left
+    // out (the strips and the dim counted). No line's box overlaps another's
+    // or another line's strip; every box fits the 640 x 360 canvas.
+    {
+      const keepKey13 = BEST_KEY, keepBoss = settings.boss, keepDrain = settings.drain, rows = [], bad = [];
+      const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const lum = (r2, g, b) => 0.2126 * lin(r2) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      // To the box, as a run ends there: `kills` toys stopped (the guards
+      // first), `deaths` collapses; then the clear screen to its end.
+      const toClear = (boss, kills, deaths) => {
+        settings.boss = boss; reset(); clear(); Fx.clear(); state = 'play'; grace = 0; hint = null; localStorage.removeItem(BEST_KEY);
+        let n = 0; for (const e of enemies) if (e.guard || n < kills) { e.alive = false; n++; }
+        stats.kills = n; stats.deaths = deaths; stats.rescued = 1; stats.time = 98.4; stats.chainBest = 3;
+        const g = spawn.goal; player.x = g.x + g.w / 2 - player.w / 2; player.y = g.y + g.h - player.h; player.vx = player.vy = 0; player.invuln = 99;
+        for (let i = 0; i < 5 && state !== 'clear'; i++) steps(1);
+        if (state === 'clear') outroStep(OUTRO.end);
+        return state === 'clear';
+      };
+      const measure = label => {
+        const calls = [], strips = [], realT = ctx.fillText, realR = ctx.fillRect;
+        ctx.fillText = function (t, x, y) { const m = ctx.measureText(t); calls.push({ t: String(t), col: String(ctx.fillStyle), l: x - m.actualBoundingBoxLeft, r: x + m.actualBoundingBoxRight, top: y - m.actualBoundingBoxAscent, bot: y + m.actualBoundingBoxDescent }); return realT.apply(this, arguments); };
+        ctx.fillRect = function (x, y, w2, h2) { if (String(ctx.fillStyle).startsWith('rgba(10, 12, 28')) strips.push({ l: x, top: y, r: x + w2, bot: y + h2 }); return realR.apply(this, arguments); };
+        try { draw(); } finally { ctx.fillText = realT; ctx.fillRect = realR; }
+        ctx.fillText = () => {}; try { draw(); } finally { ctx.fillText = realT; }
+        const k = ctx.canvas.width / W, CW = ctx.canvas.width, img = ctx.getImageData(0, 0, CW, ctx.canvas.height).data;
+        const lines = calls.filter(c => c.t.trim() && /^#/.test(c.col));
+        for (const c of lines) {
+          const ls = [];
+          for (let y = Math.floor(c.top * k); y < Math.ceil(c.bot * k); y++) for (let x = Math.floor(c.l * k); x < Math.ceil(c.r * k); x++) { const i = (y * CW + x) * 4; ls.push(lum(img[i], img[i + 1], img[i + 2])); }
+          ls.sort((a, b) => a - b);
+          const L = lum(...[1, 3, 5].map(i => parseInt(c.col.slice(i, i + 2), 16)));
+          const med = ratio(L, ls[Math.floor(ls.length / 2)]), hi = ratio(L, ls[Math.floor(ls.length * 0.95)]);
+          rows.push({ label, t: c.t, med, hi });
+          if (!(med >= 4.5 && hi >= 4.5)) bad.push(`${label} "${c.t}" ${med.toFixed(2)}/${hi.toFixed(2)}`);
+          if (c.l < 0 || c.top < 0 || c.r > W || c.bot > H) bad.push(`${label} "${c.t}" off the canvas`);
+        }
+        // a line's own strip is the one that holds its box; any other strip or line must not touch it
+        const meet = (a, b) => a.l < b.r && b.l < a.r && a.top < b.bot && b.top < a.bot;
+        const owns = (s, c) => s.l <= c.l && s.r >= c.r && s.top <= c.top && s.bot >= c.bot;
+        for (const a of lines) {
+          for (const b of lines) if (a !== b && meet(a, b)) bad.push(`${label} "${a.t}" overlaps "${b.t}"`);
+          for (const s of strips) if (!owns(s, a) && meet(a, s)) bad.push(`${label} "${a.t}" overlaps another line's strip`);
+        }
+        for (const s of strips) if (s.l < 0 || s.top < 0 || s.r > W || s.bot > H) bad.push(`${label} a strip off the canvas`);
+        return { lines: lines.length, strips: strips.length };
+      };
+      const seen = [];
+      try {
+        BEST_KEY = 'ts-test-best-13b'; settings.drain = false;
+        for (const boss of [true, false]) {
+          for (const [kills, deaths, what] of [[6, 2, 'not yet, better rank'], [99, 0, 'every mark, an A']]) {
+            const label = `${boss ? 'on' : 'off'}, ${what}`;
+            if (!toClear(boss, kills, deaths)) { bad.push(`${label}: no clear`); continue; }
+            seen.push(`${label}: ${JSON.stringify(measure(label))}`);
+          }
+        }
+      } finally { localStorage.removeItem('ts-test-best-13b'); BEST_KEY = keepKey13; settings.boss = keepBoss; settings.drain = keepDrain; outro = null; state = 'play'; clear(); reset(); paintHud(); }
+      const worst = re => rows.filter(x => re.test(x.t)).reduce((a, x) => ({ med: Math.min(a.med, x.med), hi: Math.min(a.hi, x.hi) }), { med: Infinity, hi: Infinity });
+      const f2 = o => `${o.med.toFixed(2)} / ${o.hi.toFixed(2)}`;
+      rec('clear-lines', 'C3: every clear-screen line reads 4.5 : 1 or more against the median and the brightest 5% behind it, carousel on and off, the marks not yet and earned, the closing line in its forms; no line overlaps another or another\'s strip; all on the canvas',
+          rows.length >= 30 && bad.length === 0 && seen.length === 4,
+          `${rows.length} lines in ${seen.length} screens (${seen.join('; ')}); worst, median / brightest 5%: "not yet" ${f2(worst(/not yet/))}, closing ${f2(worst(/^Level 1 of 1/))}, gold marks ${f2(worst(/^(EVERY TOY|NO COLLAPSE)$/))}, every line ${f2(worst(/./))}` +
+          (bad.length ? ` — MISSES: ${bad.join('; ')}` : ''));
+    }
+
     // ROUND 12 (REVIEW-EX-R12 S1 and S5): two hints that wait their turn.
     //  - [keys-hint]: with the drain on, wind under half and a key in view:
     //    KEYS WIND YOU UP; not over half, not with the drain off, not over a
@@ -1052,6 +1122,59 @@ async function runTeachTestsAsWas() {
           ok, rows.join('; '));
       rec('pause-phone', 'on a 568x320 phone, touch, paused: every switch is 4 px or more clear of every pad, and a tap 2 px inside each corner lands on it',
           pok, prow.join('; '));
+    }
+
+    // ROUND 13b (the plan's C3g): [again-clear]. On the clear screen at
+    // 568x320 (touch), 640x360 (touch and not) and 1280x720, the Play again
+    // button is 2 px or more clear of every line's text and every strip (in
+    // canvas units), wholly inside the canvas and the window, a tap 2 px
+    // inside each corner lands on it, and it is 4 px or more clear of any
+    // pad or HUD button showing there.
+    {
+      const arow = []; let aok = true;
+      for (const [w0, h0, touch] of [[568, 320, true], [640, 360, true], [640, 360, false], [1280, 720, false]]) {
+        const { f, d, w: win } = await page(w0, h0, touch);
+        try {
+          await new Promise(res => setTimeout(res, 300));
+          const sp = d.getElementById('splash'); if (sp) sp.remove();
+          const g = win.eval(`(() => {
+            input.touch = ${touch}; const keepKey = BEST_KEY; BEST_KEY = 'ts-test-again-13b'; localStorage.removeItem(BEST_KEY);
+            settings.boss = true; reset(); state = 'play'; grace = 0; hint = null;
+            let n = 0; for (const e of enemies) if (e.guard || n < 6) { e.alive = false; n++; }
+            stats.kills = n; stats.deaths = 2; stats.rescued = 1; stats.time = 98.4; stats.chainBest = 3;
+            const gl = spawn.goal; player.x = gl.x + gl.w / 2 - player.w / 2; player.y = gl.y + gl.h - player.h; player.vx = player.vy = 0;
+            for (let i = 0; i < 5 && state !== 'clear'; i++) update(1 / 60);
+            const cleared = state === 'clear'; if (cleared) outroStep(OUTRO.end);
+            const boxes = [], realT = ctx.fillText, realR = ctx.fillRect;
+            ctx.fillText = function (t, x, y) { const m = ctx.measureText(t); if (String(t).trim()) boxes.push({ t: String(t), l: x - m.actualBoundingBoxLeft, r: x + m.actualBoundingBoxRight, top: y - m.actualBoundingBoxAscent, bot: y + m.actualBoundingBoxDescent }); return realT.apply(this, arguments); };
+            ctx.fillRect = function (x, y, ww, hh) { if (String(ctx.fillStyle).startsWith('rgba(10, 12, 28')) boxes.push({ t: 'a strip', l: x, r: x + ww, top: y, bot: y + hh }); return realR.apply(this, arguments); };
+            try { draw(); } finally { ctx.fillText = realT; ctx.fillRect = realR; }
+            localStorage.removeItem(BEST_KEY); BEST_KEY = keepKey;
+            const cr = ctx.canvas.getBoundingClientRect();
+            return { cleared, boxes, cr: { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom, width: cr.width }, W };
+          })()`);
+          const btn = d.querySelector('.again'), b = btn.getBoundingClientRect(), s = g.W / g.cr.width;
+          const cb = { l: (b.left - g.cr.left) * s, r: (b.right - g.cr.left) * s, top: (b.top - g.cr.top) * s, bot: (b.bottom - g.cr.top) * s };
+          const gap = (p, q) => Math.max(p.l - q.r, q.l - p.r, p.top - q.bot, q.top - p.bot);
+          const nearLine = g.boxes.reduce((a, x) => { const v = gap(cb, x); return v < a.v ? { v, t: x.t } : a; }, { v: Infinity, t: '' });
+          const inside = b.left >= g.cr.left && b.right <= g.cr.right && b.top >= g.cr.top && b.bottom <= g.cr.bottom && b.left >= 0 && b.top >= 0 && b.right <= w0 && b.bottom <= h0;
+          // 2 px inside its ROUNDED outline (the coordinator's ruling, 2026-12-18):
+          // it is a pill, so its bounding box's corners are not the button.
+          // Its two ends, top, bottom, and the four corner arcs.
+          const rad = Math.min(parseFloat(getComputedStyle(btn).borderTopLeftRadius) || 0, b.height / 2), kk = rad * (1 - Math.SQRT1_2) + 2;
+          const mx = (b.left + b.right) / 2, my = (b.top + b.bottom) / 2;
+          const pts = [[b.left + 2, my], [b.right - 2, my], [mx, b.top + 2], [mx, b.bottom - 2],
+                       [b.left + kk, b.top + kk], [b.right - kk, b.top + kk], [b.left + kk, b.bottom - kk], [b.right - kk, b.bottom - kk]];
+          const lands = pts.filter(([x, y]) => { const e = d.elementFromPoint(x, y); return e === btn || btn.contains(e); }).length;
+          const others = [...d.querySelectorAll('.pad, .touch, .icon, button')].filter(n => n !== btn && !btn.contains(n)).map(n => n.getBoundingClientRect()).filter(q => q.width > 0 && q.height > 0);
+          const nearUi = others.reduce((a, q) => Math.min(a, Math.max(q.left - b.right, b.left - q.right, q.top - b.bottom, b.top - q.bottom)), Infinity);
+          const good = g.cleared && getComputedStyle(btn).display !== 'none' && nearLine.v >= 2 && inside && lands === 8 && nearUi >= 4;
+          aok = aok && good;
+          arow.push(`${w0}x${h0}${touch ? ' touch' : ''}: button ${cb.l.toFixed(0)}-${cb.r.toFixed(0)} x ${cb.top.toFixed(1)}-${cb.bot.toFixed(1)}, ${nearLine.v.toFixed(1)} px from "${nearLine.t.slice(0, 24)}", inside ${inside}, taps inside its outline ${lands}/8, ${nearUi === Infinity ? 'no other button showing' : nearUi.toFixed(0) + ' px from the nearest other button'}${good ? '' : ' — FAILS'}`);
+        } finally { f.remove(); }
+      }
+      rec('again-clear', 'C3g: on the clear screen at 568x320, 640x360 (touch and not) and 1280x720, Play again is 2 px or more clear of every line and strip, wholly on the canvas, a tap 2 px inside its rounded outline (ends, top, bottom, corner arcs) lands on it, and 4 px or more clear of any pad or HUD button',
+          aok, arow.join('; '));
     }
   } finally {
     input.touch = keepTouch; Object.assign(input.keys, keepNames); clear(); reset(); Sfx.muted = wasMuted;

@@ -4175,6 +4175,7 @@ function drawOutro() {
   // best, and the longest chain.
   if (t >= OUTRO.best && outro.best) {
     const line = marksLine(), segs = line.segs;
+    clearStrip(line.width, 188);
     ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left';
     let x = W / 2 - line.width / 2;
     for (const s of segs) { ctx.fillStyle = s.gold ? '#ffd36e' : '#9aa3b8'; ctx.fillText(s.text, x, 188); x += ctx.measureText(s.text).width; }
@@ -4182,13 +4183,25 @@ function drawOutro() {
   // What comes after: there is no level 2 yet, so say so, and say what is
   // left to do on this one.
   if (t >= OUTRO.end) {
-    ctx.textAlign = 'center'; ctx.font = '13px system-ui'; ctx.fillStyle = '#c9d2e3';
+    ctx.textAlign = 'center'; ctx.font = '13px system-ui';
     const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
-    ctx.fillText(r.rank === 'A' && !left ? 'Level 1 of 1 - every toy stopped, at an A: the bedroom floor at its best.'
-               : r.rank === 'A' ? `Level 1 of 1 - an A, with ${going}.`
-               : `Level 1 of 1 - for a better rank: ${rankLever(r)}.`, W / 2, 234);
+    const closing = r.rank === 'A' && !left ? 'Level 1 of 1 - every toy stopped, at an A: the bedroom floor at its best.'
+                  : r.rank === 'A' ? `Level 1 of 1 - an A, with ${going}.`
+                  : `Level 1 of 1 - for a better rank: ${rankLever(r)}.`;
+    clearStrip(ctx.measureText(closing).width, 234);
+    ctx.fillStyle = '#c9d2e3'; ctx.fillText(closing, W / 2, 234);
   }
   ctx.textAlign = 'left';
+}
+
+// ROUND 13b (round 12's S3; Fahad: "yes"): a dark strip behind the clear
+// screen's two small lines, the marks and the closing line, the hint bar's
+// backing, so their greys read over the brightest of the room behind. The
+// line's width and 14 px each side, 20 px tall round a 13 px line whose
+// baseline is `y`. The words, sizes and colours are unchanged.
+function clearStrip(width, y) {
+  ctx.fillStyle = 'rgba(10,12,28,0.6)';
+  ctx.fillRect(Math.round(W / 2 - width / 2 - 14), y - 14, Math.round(width + 28), 20);
 }
 
 // The clear screen's marks line, in pieces, gold where this run earned it.

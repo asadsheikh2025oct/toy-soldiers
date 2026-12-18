@@ -1671,6 +1671,105 @@ running past toys are not touched.
 
 ---
 
+## Round 13b: Fahad's three changes (written before building, 2026-12-18)
+
+*Fahad's answers after round 13 (`FOR-FAHAD.md`, "Answered"): the
+carousel's touch "make it softer"; the spider's eyes "make the eyes red";
+the clear screen's faint grey lines "yes" (a lighter grey or a dark strip:
+round 12's reverted S3). The bands are written here before any code and
+don't change after measuring. A miss reverts that change alone to `ex-r13`;
+nothing is re-banded, and there are no waivers.*
+
+**Baselines** (`ex-r13`, 1df5fe8; the coordinator, shown pane): boss on,
+drain on **25bac5e7**; boss on, drain off **454f389a**; boss off
+**18b11d7f** / **9262c5ef** (48 runs each). `draw()` p95 0.6–1.0 ms over
+the eight spots, boss on and off. Suites 409/409, test-boss 13/13.
+
+### C1. The carousel's touch, softer
+
+**Today:** touching the carousel's body is `unwind(25)`, as any toy, with
+its 6 px shove and 0.9 s of safety. The carousel is 64 px wide, so the shove
+leaves him inside it, and he is knocked again every 0.9 s: a full wind is
+gone in about 2.7 s (REVIEW-EX-R12 §1 item 7).
+
+**The rule (approved by the coordinator, 2026-12-18):**
+- A touch of the carousel's body is **one knock**, as other toys hurt: the
+  same `unwind(25)` (its shake, sound, stagger and hop), and the spread gun
+  lost, as now.
+- **He is pushed clear of it** at once, to the nearer side, 2 px past its
+  edge (as `bossLand()` moves him), and out of any wall sideways, as
+  `unwind()` already does for its shove.
+- **Then its body can't hurt for 2.5 s** (`BOSS.bump`), however he
+  touches it. The 0.9 s safety still applies to everything else; the webs
+  hurt as now.
+- Nothing else changes: no web, timer, spider, hit or camera rule. Only
+  `game.js` (the touch and one timer on the boss) and `test-boss.js`.
+
+**What that gives, worked out before measuring:** walking into it from full
+wind and holding toward it, he is knocked at once (75) and again 2.5 s later
+(50): about 4 knocks to empty, in about 7.5 s, against 2.7 s.
+
+| # | Band |
+|---|---|
+| **C1a** | **The walk:** from full wind, the drain off, walking into the carousel in the fight and holding toward it for 3.0 s leaves **≥ 50 wind**, from either side. Also written down, not banded: the time to empty holding toward it, and the same walk with the drain on. |
+| **C1b** | **Clear at once:** the frame after a body knock he doesn't overlap the carousel, on either side; and a second touch within 2.5 s costs nothing. A web inside those 2.5 s (after the 0.9 s safety) still costs 25. |
+| **C1c** | **The person bot clears 6/6** on desktop and touch, carousel on, drain on and off. |
+| **C1d** | **Its median rank holds: C desktop, B touch, or better** (B2's re-scale unchanged). |
+| **C1e** | **B3 and B7 hold:** per seed, no more than 2 extra collapses with the carousel on than off, either camera; outside the arena (cols < 288), collapses and their 20-column spread no worse than `ex-r10c`'s. |
+| **C1f** | **`[boss-window]` and `[boss-webs]` pass unchanged**, and with them every test-boss check; the webs' figures in their detail lines are word for word `ex-r13`'s. |
+| **C1g** | **Carousel off, play is unchanged:** **18b11d7f / 9262c5ef**, all 48 runs. (Carousel on, the two hashes may move; they are written down.) |
+| **C1h** | **`KEEP CLEAR OF IT` still shows** on the first body knock, once a run, and not on a web: `[boss-hint]` passes unchanged. |
+| **C1i** | A new test-boss check, **`[boss-touch]`**, pins C1a and C1b. Broken once with the old touch (no push, no 2.5 s): it must fail. |
+
+### C2. The spider's eyes, red
+
+**The colour:** `#c81e2e`, a deep red, in place of the keys' gold
+`#e0b84a`. Only the palette entry changes; the two bead pixels stay where
+they are, in the front poses only. Worked out before building (CIE76 ΔE, the
+measure `[readable]` uses): **27.7** from coral `#ff7a5e` (and darker:
+2.2 : 1 in luminance), **76** from his gold `#ffd36e`, **77** from the keys'
+`#e3c04a`; 2.9 : 1 against the tin `#b3bac3` round it.
+
+| # | Band |
+|---|---|
+| **C2a** | **Distinct:** the eye colour is ΔE ≥ 20 from coral `#ff7a5e`, and ΔE ≥ 40 from his gold `#ffd36e` and the keys' `#e3c04a` / `#fff0a8` and from `#e0b84a`. |
+| **C2b** | **`[boss-readable]`** (test-room's `[readable]` measure) holds: the spider in front at the worst of its 8 lap points **≥ 70%**, and no row lower than at `ex-r13` by more than 2 points. |
+| **C2c** | **Eyes only facing him:** `[boss-states]` passes with its eye colour read from the palette, not typed: the front poses show 2 eye pixels, the behind, hide, hop and back poses none. |
+| **C2d** | **Only the eye pixels change:** the seeded contact sheet with the carousel off equals `ex-r13`'s; a front-pose spider frame differs from `ex-r13`'s in exactly its 2 eye pixels and those are `#c81e2e`; every other spider frame is identical. |
+| **C2e** | **Play unchanged:** all four hashes equal those after C1 (the eyes are art only). |
+| **C2f** | A new check, **`[boss-eyes]`**, pins C2a and C2d's frame test. Broken once with the old gold: it must fail. |
+
+### C3. The clear screen's faint lines (round 12's S3)
+
+**The change:** **a dark strip behind each of the two lines**, the marks row
+("every toy: not yet …") and the closing line ("for a better rank: …" and
+its two A forms). The strip is the hint bar's backing, `rgba(10,12,28,0.6)`,
+the line's width plus 14 px each side, 20 px tall around its text. It fades
+in with its line. The words, sizes (13 px) and colours are unchanged. A
+lighter grey alone was weighed and not chosen: the closing line is already
+the light grey `#c9d2e3` and reads 4.31 : 1 at the brightest 5%.
+
+| # | Band |
+|---|---|
+| **C3a** | **Every clear-screen line ≥ 4.5 : 1** against the median **and** the brightest 5% of the canvas pixels behind its text (the text left out, the strips and the 0.62 dim counted), at the clear screen as each bot run ends it: person and careful, seeds 1–6, carousel on and off, with the lines' every form that shows (the "not yet" and gold marks, the closing line's forms). For the dim marks that means `#9aa3b8` on the strip. |
+| **C3b** | **Nothing overlaps:** no line's text box overlaps another line's box or strip, and every strip and line fits inside the 640 px canvas (the same 640×360 canvas at 568×320 and 640×360, only scaled); measured at the longest form of each line. |
+| **C3c** | **`[marks]`** passes with its 600 px limit; the words are byte-equal. |
+| **C3d** | **Play unchanged:** all four hashes equal those after C1. |
+| **C3e** | A new test-teach check, **`[clear-lines]`**, pins C3a (at one clear screen, carousel on and off) and C3b. Broken once without the strips: it must fail. |
+| **C3f** | **`draw()` p95 ≤ 1 ms** at the eight spots, measured in a shown pane, or said that it couldn't be. |
+| **C3g** | *(Added 2026-12-18 on the coordinator's word, after the strips were built and before the button is touched. Found while measuring C3's baseline: at `ex-r13` the Play again button already covers the closing line, its top at 229.4 at 568×320 and 234.8 at 640×360 against the line's text at 224–237, in canvas units; 1280×720 is clear at 257.8. Not a C3 result, so not a re-band.)* **The Play again button clears the clear screen's lines.** At 568×320 (touch), 640×360 (touch and not) and 1280×720, on the clear screen: the button's box is **≥ 2 px clear** of every line's text box and every strip (canvas units); its whole box is **inside the canvas** and the viewport (its full tap area on screen); a tap 2 px inside each of its corners lands on it *(instrument correction, the coordinator's ruling, 2026-12-18: read as "2 px inside its rounded outline, at its ends, top, bottom and the four corner arcs". The button is a pill, 24 px corners on a 47 px button, so a point 2 px inside its bounding-box corner is outside it at any position: it failed at the old 22% just as at 10%, so it couldn't tell a good position from a bad one. The new wording keeps the intent, that the whole tap area lands)*; it is **≥ 4 px clear** of every touch pad and HUD button that shows there. **Only `.again`'s position changes** in `style.css` (`bottom`, read from the diff). A new test-teach check, **`[again-clear]`**, broken once with the old `bottom: 22%`: it must fail. Hashes unchanged. Stills before and after at 568×320. |
+
+### All three together
+
+| # | Band |
+|---|---|
+| **S** | Suites **409 + the new checks** twice in one fresh page, all passing; test-boss passes; `node build-level.js --check` ok; the map byte-equal. Stills `scorecard/ex-r13b-*` before and after each change. |
+
+**When to revert:** a miss on any C1 band reverts the touch; on any C2
+band, the eye colour; on any C3 band, the strips. Each to `ex-r13`.
+
+---
+
 ## The bot rules for the rounds ahead (written at round 0, 2026-12-15)
 
 The bots are `run()` in `test-challenge.js`; the scorecard
@@ -4280,3 +4379,65 @@ its map. The full table is in `REVIEW-EX-R13.md`.
 
 `FOR-FAHAD.md` is one session again, with the record kept below it, and
 `EXCITEMENT-REPORT.md` has its summary, its end scorecard and rounds 11–13.
+
+### Round 13b: Fahad's three changes — built and measured (2026-12-18)
+
+Built against the bands in the round 13b section above, written before any
+code. **C2 (red eyes) and C3 (the strips) are kept. C1 (the softer touch)
+met every one of its own bands but broke a suite check, `[rank]`, so it was
+reverted, as the keep rule asks.**
+
+**C1, the softer touch: built, measured, reverted.**
+
+| Band | Measured | |
+|---|---|---|
+| **C1a** the walk | From full wind, the drain off, holding toward it for 3 s: **75** from the left, **75** from the right (one knock; he walks through it inside the 2.5 s). At `ex-r13` the same walk left **50** (two knocks, then he walked out the far side). The 2.7 s figure is standing in it: knocked every 0.9 s. | met |
+| **C1b** clear at once | Each knock put him clear, to his own side, both sides; touching it at 1.0 s and 2.4 s cost 0; a web at 1.2 s cost 25; touching at 3.2 s cost 25. | met |
+| **C1c** person 6/6 | 6/6 desktop and touch, drain on and off; careful 6/6. | met |
+| **C1d** rank | 54.7 C desktop / 71.6 B touch: the same as `ex-r13`. | met |
+| **C1e** B3, B7 | Person collapses, carousel on against off, per seed: desktop 0,2,0,2,0,2 against 0,2,0,2,0,2; touch 2,2,0,0,0,0 against 2,2,0,0,0,0 (0 extra). None before col 288 either way. | met |
+| **C1g** carousel off | **18b11d7f / 9262c5ef**. Carousel on moved to 697f8b2c (drain on) / 86f7ec9a (drain off). | met |
+| **C1h** the hint | `[boss-hint]` passes unchanged. | met |
+| **C1i** `[boss-touch]` | Passes. Broken with the old touch (no push, no 2.5 s): it fails at 50 / 50, not clear, 25 for the touch inside the pause. | met |
+| **S** suites | **`[rank]` fails** (test-challenge 35/36). With the carousel on, the sprayer scores **70.1 B** on seeds 1, 2, 3 and 5 (`ex-r13`: 58.2 C), against "the sprayer never above C". | **missed** |
+
+**Why `[rank]` moved.** Only the sprayer's runs changed; the person, careful
+and walker runs are the same, field for field. The sprayer never stops the
+carousel and never clears: it runs into it, gets stuck, and its run ends at
+the 15 s stall cut. With the old touch it collapsed there (two collapses,
+78.8 s); with the softer touch it collapses once and stalls sooner (one
+collapse, 64.5 s). Its run score rises from 58.2 to 70.1 with the shorter
+time and the collapse it avoided. The patch is kept in the shared notes
+folder (`ex-r13b-c1-touch-and-all.patch`). Whether that check should judge a
+run that never clears was put to the reviewer (the coordinator's ruling). **The reviewer ruled it a re-band, not an instrument fix** (REVIEW-EX-R13B.md, Part 1): 0 of 12 sprayer runs clear with the carousel on, so a clear-only clause would judge nothing, and round 12's R4 banded it on exactly those runs. C1 stays reverted, and goes to Fahad as a plain question.
+
+**C2, the red eyes: kept.**
+
+| Band | Measured | |
+|---|---|---|
+| **C2a** distinct | `#c81e2e`: ΔE **27.7** from coral `#ff7a5e`; **75.8** from `#ffd36e`, **77.1** from `#e3c04a`, **85.6** from `#fff0a8`, **72.8** from `#e0b84a`. | met |
+| **C2b** `[boss-readable]` | The spider in front, at its worst lap point (sin 0.2): **89%**, the same as `ex-r13`; every row the same. | met |
+| **C2c** facing only | `[boss-states]` passes, its eye colour now read from the palette: 2 eye pixels in front, 0 behind. | met |
+| **C2d** only the eyes | Every spider frame, with its red pixels painted back in the old gold, hashes as `ex-r13`'s: 2 eye pixels in each of the four front frames, none in the five others. The seeded contact sheet, both trees served side by side and each taken first in a fresh page: carousel off **962b2a63**, every cell equal to `ex-r13`'s; carousel on, every cell equal too (in the toy-box cell the spider is not facing out). (A first try, taken in a page that had already run other probes, differed in every cell: the sheet depends on the page's state, so only same-way comparisons count.) | met |
+| **C2e** play | The four hashes equal `ex-r13`'s (with C1 reverted): **25bac5e7 / 454f389a / 18b11d7f / 9262c5ef**. | met |
+| **C2f** `[boss-eyes]` | Passes. Broken with the old gold: it fails (ΔE 4.5 from the keys' gold, 0 from its own). | met |
+
+**C3, the strips: kept.**
+
+| Band | Measured | |
+|---|---|---|
+| **C3a** contrast | Over 24 bot clears (person and careful, seeds 1–6, carousel on and off), every clear-screen line: at least **7.28 : 1** against the median and **6.79 : 1** against the brightest 5%. "every toy: not yet" **7.39 / 7.27** (`ex-r13` at the same clears: 6.72 / 6.43); the closing line **10.3 / 9.1** (6.18 / **4.31**). | met |
+| **C3b** overlaps | At 568×320 and 640×360 (touch and not) and 1280×720, in canvas units: the marks strip 131–509 × 174–194, the closing strip 101–538 × 220–240. No line touches another line or another line's strip; all on the canvas. **Not in the band, found while measuring:** the Play again button already overlaps the closing line at `ex-r13` (its top at **229.4** at 568×320 and **234.8** at 640×360, against the text's 224–237); 1280×720 is clear (257.8). Raised with the coordinator, who approved a band of its own, C3g (below). | met |
+| **C3c** `[marks]` | Passes; the words byte-equal; 277 px wide. | met |
+| **C3d** play | The four hashes as above. | met |
+| **C3e** `[clear-lines]` | Passes (48 lines in 4 screens). Without the strips it fails: "not yet" 3.71 and the closing line 4.31 against the brightest 5%. | met |
+| **C3g** the button | `style.css`: `.again` `bottom: 22%` → **`10%`**, nothing else. On the clear screen, in canvas units: at **568×320** (touch) the button spans 271.9–324.5 (`ex-r13`: 229.4–281.3), **31.9 px** clear of the closing strip; at **640×360** (touch and not) 277.3–324.0, **37.3 px** clear; at **1280×720** 300.7–324.0, **60.7 px** clear. Wholly on the canvas at all four; taps 2 px inside its rounded outline **8/8** at all four (the corrected clause); **197 px** or more from any other button (the pads are hidden on the clear screen). `[again-clear]` passes; broken with the old 22% it fails at 568×320 (**−11.3 px**) and 640×360 (**−5.9 px**). Hashes: `.again` is DOM only, read by no bot. | met |
+| **C3f** `draw()` p95 | **Not measurable as the band asks:** this session isn't open in any window, so the pane couldn't be shown. Indicative only, in the hidden page: p95 **0.8 ms** at the eight spots (median 0.3), and **0.7 ms** on the clear screen with the strips (median 0.4). The only `draw()` change is two `fillRect`s on the clear screen. | not measured (said) |
+
+**All together (C2 and C3):** suites **411/411 twice** in one fresh page after C3g (409 + `[clear-lines]` + `[again-clear]`; 410/410 twice before C3g; test-challenge 36/36 with C1 reverted, audio 62/62 within); test-boss **14/14** (13 + `[boss-eyes]`), with `[boss-window]` and `[boss-webs]` word for word as at `ex-r13`; `node build-level.js --check`
+ok; the map unchanged (no map edit).
+
+**Stills:** `scorecard/ex-r13b-eyes-{before,after}.png` (the spider's
+frames close up, and in the fight), `scorecard/ex-r13b-clear-{before,after}.png`
+(the clear screen), `scorecard/ex-r13b-again-{before,after}.png` (the clear screen at 568×320, touch: the button), `scorecard/ex-r13b-touch-before.png` (him standing in the
+carousel after the first knock; C1 has no after, since it is reverted).

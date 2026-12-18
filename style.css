@@ -111,8 +111,10 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
 .touch-ui .touch { display: flex; }
 .touch.away { display: none !important; }   /* nothing to press on the clear screen */
 
-/* Play again, on the clear screen. A keyboard shortcut is no use on a phone. */
-.again { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22%;
+/* Play again, on the clear screen. A keyboard shortcut is no use on a phone.
+   Round 13b (C3g): 10% from the bottom, not 22%, so on a phone it sits below
+   the clear screen's closing line instead of over it. */
+.again { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10%;
   padding: 12px 26px; border-radius: 24px; font-size: 1rem; font-weight: 600;
   border: 2px solid #ffd36e; background: rgba(10,12,40,0.75); color: #ffd36e;
   touch-action: none; -webkit-tap-highlight-color: transparent; }

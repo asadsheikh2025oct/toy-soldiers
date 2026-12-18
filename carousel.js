@@ -10,7 +10,7 @@
 //  insignia, no top view; drawn side-on only.
 //
 //  The spider is a plain wind-up tin spider: one round tin body, eight thin
-//  jointed tin legs drawn as a fan, a brass key on its back, and two brass
+//  jointed tin legs drawn as a fan, a brass key on its back, and two red
 //  bead eyes that show only when it faces you (the sign that it can be hit).
 //  It has no mouth, no expression and nothing borrowed from any other toy.
 //
@@ -47,7 +47,9 @@ const Carousel = (() => {
     // the spider's tin, lit from the left
     tinL: '#e4e8ec', tin: '#b3bac3', tinS: '#828a95', tinD: '#565d68',
     leg: '#c9cfd6', legS: '#8d959f',
-    eye: '#e0b84a',
+    // ROUND 13b (Fahad: "make the eyes red"): a deep red, not the keys' gold
+    // it was (#e0b84a), and darker than the coral that means "this hurts".
+    eye: '#c81e2e',
     outline: '#14161c',
     // the web
     thread: '#dfe3ea', threadS: '#aab0ba', knot: '#ff7a5e', webEdge: '#1a1c22',
