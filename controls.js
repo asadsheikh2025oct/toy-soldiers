@@ -28,14 +28,55 @@
   });
 
   // ------------------------------------------------------ the title screen --
-  // He marches on the spot while the key in his back turns.
-  const art = document.getElementById('hero-art');
+  // The bedroom at night behind the title, like a title card. The sides carry
+  // the picture: the middle belongs to the map of the house.
+  const art = document.getElementById('title-art');
   if (art) {
-    const g = art.getContext('2d');
-    (function march(t) {
+    const g = art.getContext('2d'), W = 480, FLOOR = 214;
+    const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    function paint(t) {
+      box(0, 0, W, FLOOR, '#3b3a5c');
+      for (let x = 0; x < W; x += 22) box(x, 0, 9, FLOOR, '#42416a');
+      // the window: moon, a few stars, curtains breathing
+      box(20, 40, 82, 96, '#2a2a40'); box(24, 44, 74, 88, '#1c2a55');
+      disc(76, 66, 12, '#f1e9c8'); disc(70, 62, 10, '#1c2a55');
+      for (const [x, y] of [[34, 56], [48, 88], [88, 104], [40, 116]]) box(x, y, 2, 2, '#c9d2e3');
+      box(60, 44, 2, 88, '#2a2a40'); box(24, 86, 74, 2, '#2a2a40'); box(12, 34, 98, 3, '#c59a30'); box(18, 136, 86, 4, '#6a5670');
+      for (let y = 37; y < 146; y += 4) {
+        const sway = Math.sin(t * 1.1 + y / 30) * (y / 146) * 3, w = y > 96 && y < 108 ? 10 : 16 + Math.abs(y - 102) / 9;
+        box(12 + sway, y, w, 4, '#7c567e'); box(16 + sway, y, 3, 4, '#6d4a70'); box(110 - w + sway, y, w, 4, '#7c567e'); box(104 - w / 2 + sway, y, 3, 4, '#6d4a70');
+      }
+      // paper stars on their threads
+      [[392, 46, '#ffd36e'], [420, 66, '#8fd0c8'], [448, 52, '#ff9a80']].forEach(([x, y, c], i) => {
+        const dx = Math.sin(t * 1.5 + i * 2) * 3;
+        box(x, 0, 1, y - 4, 'rgba(230,225,245,0.3)'); box(x + dx - 1, y - 4, 3, 9, c); box(x + dx - 4, y - 1, 9, 3, c); box(x + dx - 2, y - 2, 5, 5, c);
+      });
+      // the bed, and what is under it
+      box(352, 130, 128, 34, '#7a4a66'); box(352, 162, 128, 5, '#8e5c78'); box(440, 106, 40, 28, '#4a2e38'); box(408, 118, 40, 14, '#e8dcc2');
+      box(352, 167, 128, 7, '#4a2e38'); box(358, 174, 122, FLOOR - 174, '#0d0a14'); box(352, 174, 8, FLOOR - 174, '#4a2e38');
+      if (t % 2.6 > 0.14) for (const x of [392, 414]) { box(x - 3, 188, 12, 8, 'rgba(200,30,46,0.28)'); box(x, 190, 5, 4, '#ff3348'); }
+      // the boards
+      box(0, FLOOR, W, 270 - FLOOR, '#8a5c36'); box(0, FLOOR, W, 2, '#b07c4c');
+      for (let y = FLOOR + 14; y < 270; y += 14) box(0, y, W, 1, '#6b4628');
+      for (let x = 30; x < W; x += 76) box(x, FLOOR + 2, 1, 270 - FLOOR, '#6b4628');
+      // the toy box, lid back
+      box(108, FLOOR - 32, 46, 32, '#a8433a'); box(111, FLOOR - 29, 40, 26, '#c2564a'); box(123, FLOOR - 21, 16, 12, '#e8d6ae');
+      box(104, FLOOR - 58, 7, 28, '#8a332b');
+      // a warm pool of lamplight, then the soldier marching in it
+      const lamp = g.createRadialGradient(64, FLOOR - 20, 6, 64, FLOOR - 20, 90);
+      lamp.addColorStop(0, 'rgba(255,200,110,0.30)'); lamp.addColorStop(1, 'rgba(255,200,110,0)');
+      g.fillStyle = lamp; g.fillRect(0, FLOOR - 110, 180, 140);
+      g.fillStyle = 'rgba(10,6,16,0.35)'; g.beginPath(); g.ellipse(68, FLOOR, 24, 4, 0, 0, 7); g.fill();
+      g.save(); g.imageSmoothingEnabled = false; g.translate(68, FLOOR); g.scale(2, 2);
+      Soldier.sheet.blit(g, 'run' + (1 + Math.floor(t * 11) % 6), 1, -Math.round(Soldier.box.w / 2), -Soldier.box.h);
+      g.restore();
+      box(0, 0, W, 270, 'rgba(8,8,22,0.16)');
+    }
+    paint(0);
+    (function march(ms) {
       if (!art.isConnected) return;
-      g.clearRect(0, 0, art.width, art.height);
-      Soldier.sheet.blit(g, 'run' + (1 + Math.floor((t || 0) / 90) % 6), 1, 27, 14);
+      paint((ms || 0) / 1000);
       requestAnimationFrame(march);
     })(0);
   }
@@ -148,15 +189,23 @@
 (() => {
   const next = document.getElementById('next-btn'), again = document.getElementById('again-btn');
   if (typeof CLASSIC !== 'undefined' && CLASSIC) { return; }
-  levelMap(document.querySelector('.splash .chips'), 'index');
-  // the pause screen offers what the other levels' does
+  const chips = document.querySelector('.splash .chips');
+  if (chips) chips.appendChild(HouseMap.build('bedroom'));
+  // the pause screen, laid out as the other levels' is: the buttons they
+  // have, then level 1's own switches
   const menu = document.createElement('div'); menu.className = 'l1-menu';
-  menu.innerHTML = '<button class="option" data-do="again">Restart level</button><button class="option" data-do="map">Level map</button>';
+  menu.innerHTML = '<h2>PAUSED</h2><div class="l1-row"><button class="main" data-do="on">Resume</button><button data-do="again">Restart level</button><button data-do="map">Level map</button></div>';
+  const options = document.getElementById('options');
+  if (options) menu.appendChild(options);
   document.querySelector('.stage').appendChild(menu);
   for (const ev of ['pointerdown', 'touchstart', 'keydown']) menu.addEventListener(ev, e => e.stopPropagation());
+  // only a tap that began on the dark itself goes on
+  let onDark = false;
+  menu.addEventListener('pointerdown', e => { onDark = e.target === menu; });
   menu.addEventListener('click', e => {
     const what = e.target.dataset.do;
-    if (what === 'again') { unpause(); reset(); resumeMusic(); document.querySelectorAll('.touch.away').forEach(t => t.classList.remove('away')); }
+    if (what === 'on' || (e.target === menu && onDark)) unpause();
+    else if (what === 'again') { unpause(); reset(); resumeMusic(); document.querySelectorAll('.touch.away').forEach(t => t.classList.remove('away')); }
     else if (what === 'map') location.reload();               // level 1's title card is the map
   });
   for (const a of document.querySelectorAll('#next-btn')) for (const ev of ['pointerdown', 'touchstart', 'keydown']) a.addEventListener(ev, e => e.stopPropagation());

@@ -9,7 +9,7 @@
 
 const W = 640, H = 360, TILE = 20;
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');   // swapped for the sharp layer on the clear screen
 if (!CLASSIC) setView(true);
 const hudEl = document.getElementById('hud');
 
@@ -4247,6 +4247,106 @@ function drawOutro() {
   ctx.textAlign = 'left';
 }
 
+// THE CLEAR SCREEN, as the other levels draw theirs: sharp words on a layer of
+// their own, a deep navy dim, three stars stamped in, him cheering on the left,
+// and (level 1's own) the rank on the right. Laid out in 640 x 360.
+let sharpOver = null;
+function clearLayer() {
+  const stage = document.querySelector('.stage');
+  const on = state === 'clear' && !Scenes.scene;
+  stage.classList.toggle('done', on);
+  if (!sharpOver) {
+    if (!on) return;
+    sharpOver = document.createElement('canvas');
+    sharpOver.id = 'clear-art'; sharpOver.setAttribute('aria-hidden', 'true');
+    sharpOver.style.cssText = 'position:absolute;pointer-events:none';
+    canvas.after(sharpOver);
+  }
+  sharpOver.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  const fit = Math.min(canvas.clientWidth / View.w, canvas.clientHeight / View.h) || 1;
+  const k = Math.min(3, (devicePixelRatio || 1) * fit || 1);
+  const w = Math.round(View.w * k), h = Math.round(View.h * k);
+  if (sharpOver.width !== w || sharpOver.height !== h) { sharpOver.width = w; sharpOver.height = h; }
+  Object.assign(sharpOver.style, { left: canvas.offsetLeft + (canvas.clientWidth - View.w * fit) / 2 + 'px', top: canvas.offsetTop + (canvas.clientHeight - View.h * fit) / 2 + 'px', width: View.w * fit + 'px', height: View.h * fit + 'px' });
+  const art = ctx;
+  ctx = sharpOver.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  const s = View.h / H * k;
+  ctx.setTransform(s, 0, 0, s, (View.w - W * View.h / H) / 2 * k, 0);
+  ctx.imageSmoothingEnabled = false;
+  drawClearCard();
+  ctx = art;
+}
+function starShape(x, y, r, colour) {
+  ctx.fillStyle = colour; ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+  ctx.fill();
+}
+function drawClearCard() {
+  if (!outro) beginOutro();
+  const t = outro.t, r = runScore();
+  const fade = Math.max(0, Math.min(1, (t - OUTRO.panel) / 0.3));
+  if (fade <= 0) return;
+  ctx.fillStyle = `rgba(8,10,26,${(0.86 * fade).toFixed(3)})`; ctx.fillRect(-W, 0, 3 * W, H);
+  More.ending(t);
+  ctx.globalAlpha = fade;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 32px system-ui';
+  ctx.fillText('LEVEL CLEAR', W / 2, 50);
+  // the stars the map keeps: cleared, without a collapse, all three buttons
+  const earned = 1 + (stats.deaths === 0 ? 1 : 0) + (Over.found().length >= 3 ? 1 : 0);
+  for (let i = 0; i < 3; i++) {
+    const x = W / 2 + (i - 1) * 40, u = Math.max(0, Math.min(1, (t - OUTRO.panel - i * 0.35) / 0.25));
+    starShape(x, 75, 15, 'rgba(255,255,255,0.14)');
+    if (i < earned && u > 0) {
+      starShape(x, 75, 15 * (1 + (1 - u) * 1.6), '#ffd36e');
+      if (u < 1) { ctx.strokeStyle = `rgba(255,230,150,${1 - u})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, 75, 16 + u * 21, 0, 7); ctx.stroke(); }
+    }
+  }
+  // him, cheering, drawn at the other levels' size
+  ctx.save(); ctx.scale(4 / 3, 4 / 3);
+  Soldier.sheet.blit(ctx, 'cheer' + (1 + Math.floor(performance.now() / 125) % 5), 1, Math.round(W * 0.075), 130 - Soldier.box.h);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  const toys = enemies.length;
+  const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
+  const lines = [
+    `toys stopped ${stats.kills}/${toys}`,
+    `rescued ${stats.rescued}/${rescues.length}`,
+    `time ${stats.time.toFixed(1)}s`,
+    `collapses ${stats.deaths}` + (stats.rescues ? `   helping hands ${stats.rescues}` : '') + acc,
+  ];
+  ctx.textAlign = 'center'; ctx.font = '16px system-ui'; ctx.fillStyle = '#f4ecd8';
+  lines.forEach((l, i) => { if (t >= OUTRO.lines + i * OUTRO.line) ctx.fillText(l, W / 2, 108 + i * 20); });
+  if (t >= OUTRO.rank) {
+    ctx.fillStyle = '#c9d2e3'; ctx.font = 'bold 13px system-ui'; ctx.fillText('RANK', W * 0.85, 108);
+    ctx.fillStyle = r.colour; ctx.font = 'bold 60px system-ui'; ctx.fillText(r.rank, W * 0.85, 166);
+  }
+  if (t >= OUTRO.best && outro.best) {
+    const b = outro.best, nw = outro.stored ? [outro.newTime && 'TIME', outro.newRank && 'RANK'].filter(Boolean) : [];
+    ctx.font = 'bold 15px system-ui';
+    ctx.fillStyle = nw.length || (!outro.was && outro.stored) ? '#ffd36e' : '#c9d2e3';
+    ctx.fillText(!outro.stored ? 'your best cannot be kept on this device'
+      : !outro.was ? `first clear!  beat ${b.time.toFixed(1)}s next time`
+      : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s · best rank ${b.rank}`, W / 2, 194);
+    const line = marksLine();
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left';
+    let x = W / 2 - line.width / 2;
+    for (const s of line.segs) { ctx.fillStyle = s.gold ? '#ffd36e' : '#9aa3b8'; ctx.fillText(s.text, x, 213); x += ctx.measureText(s.text).width; }
+    ctx.textAlign = 'center';
+  }
+  if (t >= OUTRO.end) {
+    const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
+    ctx.font = '13px system-ui'; ctx.fillStyle = '#c9d2e3';
+    ctx.fillText(r.rank === 'A' && !left ? 'Level 1 of 6 - every toy stopped, at an A: the bedroom floor at its best.'
+      : r.rank === 'A' ? `Level 1 of 6 - an A, with ${going}.`
+      : `Level 1 of 6 - for a better rank: ${rankLever(r)}.`, W / 2, 232);
+  }
+  if (t >= OUTRO.best) Over.strip(254);
+  ctx.textAlign = 'left';
+}
+
 // ROUND 13b (round 12's S3; Fahad: "yes"): a dark strip behind the clear
 // screen's two small lines, the marks and the closing line, the hint bar's
 // backing, so their greys read over the brightest of the room behind. The
@@ -4272,6 +4372,7 @@ function marksLine() {
 // A tall pencil standing on the floor, with a flag of paper on it.
 
 function drawHud() {
+  if (!CLASSIC) clearLayer();
   ctx.save();
   if (View.h !== H) ctx.setTransform(View.h / H, 0, 0, View.h / H, (View.w - W * View.h / H) / 2, 0);
   drawOverlays();
@@ -4279,7 +4380,7 @@ function drawHud() {
   paintHud();
 }
 function drawOverlays() {
-  if (state === 'clear') drawOutro();
+  if (state === 'clear' && CLASSIC) drawOutro();
   // a short line of advice, when the game has decided you need one
   if (hint && stats.time < hint.until && state === 'play') {
     const fade = Math.min(1, (hint.until - stats.time) / 0.6);
@@ -4295,7 +4396,7 @@ function drawOverlays() {
     ctx.restore();
   }
   // PAUSED: the world dimmed, and how to go on, in the device's words.
-  if (paused) {
+  if (paused && CLASSIC) {   // the shipped build's pause screen is real buttons (controls.js)
     ctx.fillStyle = 'rgba(16,18,28,0.62)'; ctx.fillRect(-W, 0, 3 * W, H);
     ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
     ctx.fillText('PAUSED', W / 2, H / 2 - (CLASSIC ? 8 : 52));
@@ -4349,7 +4450,7 @@ function paintHud() {
   // The bar is the ratchet's, which follows the wind down at once and up a
   // notch at a time.
   const wind = ratchetWind();
-  if (wind !== hudShown.wind) { hudNodes.bar.style.width = wind + '%'; hudShown.wind = wind; }
+  if (wind !== hudShown.wind) { hudNodes.bar.style.width = wind + '%'; hudNodes.bar.classList.toggle('low', wind <= 30); hudShown.wind = wind; }
   // Once the wind has moved off the floor, the state is gone for good
   // until the drain brings him back down to it.
   if (drainHeld && !drainHeldNow()) drainHeld = false;
@@ -4488,6 +4589,7 @@ addEventListener('keydown', e => {
 // A tap on a switch or a sound button switches it; a tap anywhere else goes on.
 addEventListener('pointerdown', e => { if (paused && !(e.target && e.target.closest && e.target.closest('.option, #pause-btn, #mute-btn, #music-btn'))) unpause(); });
 function frame(t) {
+  requestAnimationFrame(frame);             // first, so one bad drawing cannot stop the game
   // Never below zero: a timestamp behind the last one (a test driving its
   // own clock left `last` a second ahead) ran the art backwards and held
   // him in a collapse pose (REVIEW-L1-R8, S3).
@@ -4496,7 +4598,6 @@ function frame(t) {
   const held = started && !paused ? tick(dt) : false;
   draw();
   if (!paused) afterDraw(dt, held);           // a toy going over stops going over too (REVIEW-L1-R1, finding 3)
-  requestAnimationFrame(frame);
 }
 
 // Play again: a real button, because a keyboard shortcut is no use on a phone.

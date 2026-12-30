@@ -23,3 +23,11 @@
 .pausemenu button:first-of-type { border-color: #ffd36e; color: #ffd36e; }
 .touch-ui .splash .keys { display: none; }
 @media (max-height: 430px) { .tank-secret { top: 6px; bottom: auto; left: auto; right: 8px; transform: none; padding: 6px 12px; font-size: 12px; } }
+
+/* the title card sits over its own room */
+.stage.over .splash { background: rgba(9,11,28,0.46); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+/* the map: rooms of one house, the thread running from each to the next */
+/* the house takes whatever room the words leave */
+.stage .splash .chips { flex: 1 1 0; min-height: 64px; width: 100%; margin: 2px 0 4px; border: 0; justify-content: center; align-items: flex-end; }
+.stage .splash .chips .housemap { height: 100%; max-height: 150px; }
+@media (max-height: 420px) { .stage.over .splash .chips { margin-top: 2px; } .stage .splash p { margin: 2px 12px; } .stage.over .splash h1 { font-size: 1.45rem; } }

@@ -52,6 +52,19 @@ const RunV2 = (() => {
   over('land2', 'land2', { tail: 5 });
   over('land3', 'land3', { tail: 2 });
   // the turn: heels in, leaning back against the way he was going
+  // the dash: flat out, legs trailing, everything streaming behind
+  over('dash1', 'run1', { squash: 2, tors: 12, lean: 11, thigh: 6, shin: 6, tail: 11, plumeX: -9, brace: false,
+                          gun: { x: 36, y: 34, ang: 2 }, back: { hx: -9, hy: -1 }, legF: long(-2, 6, 1), legB: long(-10, 9, 1) });
+  // the swim: a slow scissor kick, the free arm stroking
+  over('swim1', 'run1', { squash: 0, tors: 12, lean: 7, thigh: 6, shin: 6, tail: 8, plumeX: -5, brace: false,
+                          gun: { x: 34, y: 37, ang: 16 }, back: { hx: 9, hy: -5 }, legF: long(5, 5, 1), legB: long(-9, 9, 1) });
+  over('swim2', 'run1', { squash: 0, tors: 12, lean: 7, thigh: 6, shin: 6, tail: 6, plumeX: -3, brace: false,
+                          gun: { x: 33, y: 38, ang: 22 }, back: { hx: -8, hy: 6 }, legF: long(-7, 10, 1), legB: long(4, 3) });
+  // the climb: hand over hand up the thread, rifle slung
+  over('climb1', 'run1', { squash: 0, tors: 12, lean: 1, thigh: 6, shin: 6, tail: 5, plumeX: -2, brace: false,
+                           gun: { x: 20, y: 33, ang: 82 }, back: { hx: 6, hy: -10 }, legF: long(3, 9, 1), legB: long(-2, 1) });
+  over('climb2', 'run1', { squash: 1, tors: 12, lean: 1, thigh: 6, shin: 6, tail: 3, plumeX: -2, brace: false,
+                           gun: { x: 20, y: 34, ang: 86 }, back: { hx: 4, hy: 2 }, legF: long(2, 2), legB: long(-3, 10, 1) });
   over('skid1', 'run1', { squash: 3, tors: 12, lean: -5, thigh: 6, shin: 6, tail: 0, plumeX: 6, capX: 1,
                           brace: false, gun: { x: 36, y: 37, ang: -30 }, back: { hx: -7, hy: 1 },
                           legF: long(9, 0, -1), legB: long(1, 0) });

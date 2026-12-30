@@ -225,11 +225,10 @@ body { overscroll-behavior: none; }
   .touch-ui .over .option { padding: 5px 10px; font-size: 0.72rem; border-radius: 8px; }
 }
 
-/* The title screen: the hero, large, and the level's name. */
-.splash #hero-art { width: auto; height: min(30vh, 150px); image-rendering: pixelated; }
+/* The title screen. */
 .splash .lvl { opacity: 1; animation: none; color: #c9d2e3; }
-.stage:not(.over) #hero-art, .stage:not(.over) .lvl { display: none; }
-@media (max-height: 420px) { .splash #hero-art { height: 24vh; } .controls { margin: 4px 0; } }
+.stage:not(.over) .lvl { display: none; }
+@media (max-height: 420px) { .controls { margin: 4px 0; } }
 .stage:has(#splash:not(.go)) .stick-ring, .stage:has(#splash:not(.go)) .stick-zone { display: none !important; }
 .stage.over .again { bottom: 4%; }
 .paused .over .options { top: 57%; max-height: 43%; }
@@ -259,11 +258,73 @@ a.again.next { transform: translateX(8%); text-decoration: none; white-space: no
 .splash .lv.secret b { border-color: #8fe0ff; color: #8fe0ff; }
 .splash button.lv { color: #6c7191; cursor: pointer; }
 
-/* level 1's pause buttons */
-.l1-menu { position: absolute; top: 44%; left: 50%; transform: translateX(-50%); display: none; gap: 8px; z-index: 6; }
-body.paused .l1-menu { display: flex; }
-.l1-menu button { padding: 6px 14px; border-radius: 18px; border: 1px solid #c9d2e3; background: #14183a; color: #f4ecd8; font: bold 12px system-ui; white-space: nowrap; }
-.stick-ring:not(.live) { opacity: 0.4; }
+/* ===== Level 1 in the look of levels 2 to 6 =====
+   Their bars are drawn on a 270-high picture; --u is one of its pixels. */
+.stage.over { --u: calc(var(--ch) / 270); }
+.stage.over .hud { display: block; gap: 0; width: calc(190 * var(--u)); height: calc(29 * var(--u));
+  top: calc((100vh - var(--ch)) / 2 + 4 * var(--u)); left: calc((100vw - var(--ch) * var(--aspect)) / 2 + 4 * var(--u));
+  font-size: calc(8 * var(--u)); font-weight: bold; letter-spacing: 0; line-height: calc(12 * var(--u)); white-space: nowrap; text-shadow: none; color: #f4ecd8; }
+.stage.over .hud::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: calc(15 * var(--u)); background: rgba(8,10,26,0.55); }
+.stage.over .hud:not(:has(.spring.long))::before { width: calc(146 * var(--u)); }
+/* the wind key: two rings, a shaft and two teeth */
+.stage.over .bkey { position: absolute; margin: 0; left: calc(4 * var(--u)); top: calc(2 * var(--u)); width: calc(20 * var(--u)); height: calc(12 * var(--u));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cg fill='none' stroke='%23ffd36e' stroke-width='1.7'%3E%3Ccircle cx='3.2' cy='2.8' r='2.3'/%3E%3Ccircle cx='3.2' cy='9' r='2.3'/%3E%3C/g%3E%3Cpath fill='%23ffd36e' d='M5 5h12v2h-1v2h-2v-2h-1v3h-2v-3H5z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.stage.over .bkey::before { display: none; }
+.stage.over .bkey.turn { transform: scaleY(-1); }
+.stage.over .wind { position: absolute; left: calc(28 * var(--u)); top: calc(4 * var(--u)); width: calc(70 * var(--u)); height: calc(7 * var(--u));
+  border: 0; border-radius: 0; background: #14101e; padding: var(--u); }
+.stage.over .wind i { background: #7fd06a; }
+.stage.over .wind i.low { background: #ff8a6e; }
+.stage.over .wind i.held { background: #a8bde0; }
+.stage.over .wind .quarter { left: calc(18 * var(--u)); }
+.stage.over .spring { position: absolute; margin: 0; gap: var(--u); left: calc(108 * var(--u)); top: calc(4 * var(--u)); }
+.stage.over .spring b { width: calc(2 * var(--u)); height: calc(7 * var(--u)); background: #ffd36e; box-shadow: none; }
+.stage.over .spring b.off { background: rgba(255,255,255,0.18); }
+/* the second line: where he is and who he has wound, as "BOOKMARKS 0/3" is */
+.stage.over .hud .name, .stage.over .hud .res, .stage.over .hud .hot { display: inline-block; position: static; vertical-align: top;
+  margin: calc(17 * var(--u)) 0 0; padding: 0 calc(4 * var(--u)); border-radius: 0; background: rgba(8,10,26,0.55); text-transform: uppercase; }
+.stage.over .hud .hot:empty { display: none; }
+.stage.over .hud .chain { top: calc(31 * var(--u)); }
 
-/* very short phones: the pause switches go smaller so the last row shows */
-@media (max-height: 340px) { .paused .over .options, .over.paused .options { top: 55%; gap: 3px 6px; } .touch-ui .over .option { padding: 3px 8px; font-size: 0.66rem; } .l1-menu { top: 16%; } .l1-menu button { padding: 4px 10px; } }
+/* sound and pause: their round buttons, in their places */
+.stage.over .icon { width: 40px; height: 40px; top: max(8px, env(safe-area-inset-top)); border-color: #c9d2e3aa; background-color: #0a0c1c66; color: #fff; }
+body.paused .stage.over .icon { z-index: 7; }
+.stage.over .rotate { z-index: 8; }
+.stage.over .icon.pause { right: 10px; }
+.stage.over .icon.sfx { right: 58px; }
+.stage.over .icon.music { right: 106px; }
+.stage.over .icon.off { background: linear-gradient(135deg, transparent 46%, #e8e8ea 46%, #e8e8ea 54%, transparent 54%), #0a0c1c66; }
+.stage.over .icon.pause.on { border-color: #ffd36e; }
+.stage.over.done .icon, .stage.over.done .hud, .stage.over.done .pad, .stage.over.done .stick-zone, .stage.over.done .stick-ring { visibility: hidden; }
+
+/* the pause screen */
+.l1-menu { position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: rgba(8,10,26,0.86); }
+body.paused .l1-menu { display: flex; }
+.l1-menu h2 { margin: 0 0 2px; color: #ffd36e; font: bold 18px system-ui; letter-spacing: 3px; pointer-events: none; }
+.l1-row { display: flex; gap: 8px; }
+.stage.over .stick-ring:not(.live) { opacity: 0.4; }
+.l1-menu button { border-radius: 20px; border: 1px solid #c9d2e3; background: #14183a; color: #f4ecd8; font: bold 13px system-ui; white-space: nowrap; }
+.stage.over .l1-row button { min-width: 120px; padding: 8px 12px; }
+.stage.over .l1-menu button.main { border-color: #ffd36e; color: #ffd36e; }
+.stage.over .l1-menu .options { position: static; transform: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; max-height: none; overflow: visible; }
+.stage.over .l1-menu .option { padding: 5px 12px; font-size: 12px; font-weight: 600; }
+
+/* Play again and Next level, as theirs */
+.stage.over .again { bottom: 6%; padding: 10px 24px; border: 2px solid #c9d2e3; background: #0f1230; color: #f4ecd8; font: bold 15px system-ui; white-space: nowrap; z-index: 3; }
+.stage.over a.again.next { border-color: #ffd36e; color: #ffd36e; }
+
+/* ===== Level 1's title card: the bedroom behind it ===== */
+.stage.over .splash { z-index: 1; gap: 5px; padding-bottom: 6vh; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+#title-art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.stage:not(.over) #title-art { display: none; }
+.stage.over .splash .controls { margin: 2px 0; padding: 3px 12px; border-radius: 14px; background: rgba(9,11,28,0.6); }
+.stage.over .splash .go { padding: 2px 10px; border-radius: 10px; background: rgba(9,11,28,0.6); animation: none; opacity: 1; }
+/* short phones: the map stays above the thumbs, the controls go to the foot */
+@media (max-height: 400px) {
+  .stage.over .splash { justify-content: flex-start; padding: 6px 0 0; }
+  .stage.over .splash h1 { font-size: 1.7rem; }
+  .stage.over .splash .go { order: 1; }
+  /* on the taller phones the house sits lower, leaving open wall under the title to tap */
+  .stage.over .splash .chips { margin-top: max(2px, calc(100vh - 340px)); }
+  .stage.over .splash .controls { order: 2; margin: auto 0 6px; }
+}

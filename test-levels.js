@@ -223,6 +223,18 @@ async function runLevelTests() {
       rec('the set piece can be got through with damage on', ok >= (L.tide ? 2 : 4) && !/room [1-9]/.test(notes), `${ok} of 6 start times${notes}`);
     }
 
+    // the boss can come apart, every frame of it drawn, without an error
+    {
+      let bad = '', n = 0;
+      for (let go = 0; go < 4 && !bad; go++) {
+        A.reset(); A.start(); A.god = true; A.noAmbush = true; A.warp(L.boss.arena + 100, L.boss.floor);
+        for (let i = 0; i < 150; i++) A.update(1 / 60);
+        A.boss.hp = 0; A.boss.mode = 'dead'; A.boss.m = 2.4; A.boss.ticked = false;
+        try { for (let i = 0; i < 200; i++, n++) { A.update(1 / 60); A.draw(); } } catch (e) { bad = String(e); }
+      }
+      rec('the boss comes apart without an error', !bad && A.state === 'clear', bad || `${n} frames drawn, ${A.state}`);
+    }
+
     // an ambush cannot be dropped out of
     if (L.ambush && L.ambush.length && L.ambush[0].waves[0].some(d => L.kinds[d[0]].base !== 'flyer')) {
       A.reset(); A.start(); A.god = true; A.noAmbush = false;
