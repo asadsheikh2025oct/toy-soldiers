@@ -1,0 +1,25 @@
+/* Levels 2 to 7: the title card and the few buttons of their own. */
+.splash p { font-size: 12px; margin: 6px 12px; text-align: center; }
+.splash .keys { color: #8a90ad; }
+.tank-pause { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #c9d2e3aa; background: #0a0c1c66; color: #fff; font-size: 14px; }
+.tank-again { position: absolute; left: 50%; bottom: 6%; transform: translateX(-115%); padding: 10px 24px; border-radius: 24px; border: 2px solid #c9d2e3; background: #0f1230; color: #f4ecd8; font: bold 15px system-ui; text-decoration: none; white-space: nowrap; z-index: 3; }
+.tank-onward { transform: translateX(10%); border-color: #ffd36e; color: #ffd36e; }
+.tank-again[hidden] { display: none; }
+.stage.scene .tank-pause, .stage.scene .pad { visibility: hidden; }
+.stage.done .pad, .stage.done .stick-ring, .stage.done .stick-zone, .stage.done .tank-pause { visibility: hidden; }
+.tank-sound { right: 58px; font-size: 18px; }
+.tank-sound.off { opacity: 0.45; text-decoration: line-through; }
+.stage.done .tank-sound, .stage.scene .tank-sound { visibility: hidden; }
+.tank-secret { bottom: 19%; transform: translateX(-50%); border-color: #8fe0ff; color: #8fe0ff; }
+
+/* The level cards hold still; the locked "?" stays readable. */
+.stage .splash p { animation: none; opacity: 1; }
+.splash .lv.secret.on b { color: #1d2033; }
+/* Pause */
+.pausemenu { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; background: rgba(8,10,26,0.86); }
+.pausemenu[hidden] { display: none; }
+.pausemenu h2 { margin: 0 0 4px; color: #ffd36e; font: bold 18px system-ui; letter-spacing: 3px; }
+.pausemenu button, .pausemenu a { width: 190px; padding: 8px 0; border-radius: 20px; border: 1px solid #c9d2e3; background: #14183a; color: #f4ecd8; font: bold 14px system-ui; text-align: center; text-decoration: none; }
+.pausemenu button:first-of-type { border-color: #ffd36e; color: #ffd36e; }
+.touch-ui .splash .keys { display: none; }
+@media (max-height: 430px) { .tank-secret { top: 6px; bottom: auto; left: auto; right: 8px; transform: none; padding: 6px 12px; font-size: 12px; } }

@@ -10,6 +10,7 @@
 const W = 640, H = 360, TILE = 20;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+if (!CLASSIC) setView(true);
 const hudEl = document.getElementById('hud');
 
 const GRAV = 1500, RUN = 190, JUMP = 430;
@@ -74,6 +75,7 @@ const LEVEL = {
   ],
 };
 
+Over.shapeLevel(LEVEL.map);                 // the three high roads (not in ?classic)
 const COLS = LEVEL.map[0].length, ROWS = LEVEL.map.length;
 const WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE;
 // ROWS ABOVE THE SCREEN (room plan, stage R3a). LEVEL.upper holds rows -1,
@@ -277,7 +279,7 @@ let player, enemies, bullets, ebullets, pickups, rescues, corpses, cam, stats, s
 // frame it is true the hint starts its HINT_CLEAR fade, instead of standing
 // over the screen for 4.5 s after it was followed.
 const HINT_CLEAR = 0.6;
-function say(text, done = null) { hint = { text, until: stats.time + 4.5, done }; }
+function say(text, done = null) { if (!CLASSIC && done && More.hushed(text)) return; hint = { text, until: stats.time + 4.5, done }; }
 // ROUND 12 (REVIEW-EX-R12 S1, S2, S5): a hint that is not answering the
 // moment's question waits for this: no hint showing, or the one showing
 // already followed and fading. It never replaces a live hint.
@@ -327,7 +329,7 @@ const btn = k => (input.touch ? WORDS.pads : input.keys)[k];
 // grab, then jump HELD to go up: a tap lifts him 13 px and he slides back
 // (REVIEW-L1-R7), and jump held from before never grabs at all (REVIEW-L1-R8,
 // S1). So every climb hint names both, and the arrow to let go of.
-const climbWords = () => `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  PRESS AND HOLD  ${btn('jump')}  TO CLIMB`;
+const climbWords = () => settings.stick && input.touch ? 'PUSH THE STICK UP TO CLIMB' : `LET GO OF  ${btn(player && player.facing < 0 ? 'left' : 'right')}  ·  PRESS AND HOLD  ${btn('jump')}  TO CLIMB`;
 if (settings.touch) document.documentElement.classList.add('touch-ui');
 // THE SPRING (challenge stage B, decision 5). The pop gun is clockwork like
 // everything else in the room: SPRING shots, then it is empty, and it winds
@@ -336,8 +338,12 @@ if (settings.touch) document.documentElement.classList.add('touch-ui');
 // a player who holds it through a quiet stretch meets the next toy empty.
 // 12, not 8 (excitement round 2; Fahad's yes to REVIEW-L1-EXCITEMENT §8.4
 // #3): a held trigger runs 1.8 s, not 1.2 s. The rewind rule is unchanged.
-const SPRING = 12;
-const REWIND_STEP = 0.3;
+let SPRING = 12;
+let REWIND_STEP = 0.3;
+// The long spring (overhaul): twice the shots and a quicker rewind.
+function setSpring(long) { SPRING = long ? 24 : 12; REWIND_STEP = long ? 0.13 : 0.3; if (player) player.spring = SPRING; paintSpring(); }
+const RUN_AIM = 200;             // aiming on the run reaches less far than standing still
+let QUICK_STAGGER = 0.4;           // shorter than this, the play bot ran into the toy box wall and stayed there
 const GROUND_ROW = 15;         // first solid row of the floor, matching build-level.js
 // Quiet assist: how many falls in one place before help arrives, how many free
 // passes it gives before it stops, and how long the whole thing lasts.
@@ -409,7 +415,7 @@ let splitShown = null;
 // must not read as a hit. Play reads nothing of it.
 let drainHeld = false;
 let drainOffHeld = false;   // round 12 (S6): held when the drain was switched off
-const drainHeldNow = () => drainHeld && settings.drain && state === 'play' && player.down <= 0 && Math.abs(player.wind - DRAIN_FLOOR) < 1e-6;
+const drainHeldNow = () => drainHeld && settings.drain && !settings.easy && state === 'play' && player.down <= 0 && Math.abs(player.wind - DRAIN_FLOOR) < 1e-6;
 // THE RATCHET (stage D). A key winds the bar where you can see it: the bar
 // climbs a notch every RATCHET_STEP seconds of game time, with a click and
 // a turn of the brass key at its end, instead of jumping. Only the drawing
@@ -984,7 +990,7 @@ function reset() {
   Object.assign(cable, { amp: 0, phase: 0, c: -1 });
   Object.assign(sink, { k: 0, k0: 0, t: 0, on: false });
   bullets = []; ebullets = []; corpses = [];
-  cam = { x: Math.max(0, Math.min(WORLD_W - W, L.start.x - W / 2)), look: 0, y: 0, ty: 0 };
+  cam = { x: Math.max(0, Math.min(WORLD_W - View.w, L.start.x - View.w / 2)), look: 0, y: 0, ty: 0 };
   Fx.clear();
   // Debris lands on floorboards and on shelves. Injected rather than
   // imported: fx.js has no idea this game has tiles.
@@ -992,6 +998,7 @@ function reset() {
     const ch = tileAt(Math.floor(x / TILE), Math.floor(y / TILE));
     return solidTile(ch) || shelfTile(ch);
   };
+  Over.reset();
   grace = GRACE;
   trouble = { gap: null, x: null, falls: 0, rescues: 0, assist: false, until: 0 };
   hint = null;
@@ -1030,8 +1037,8 @@ function clearShot(ax, ay, bx, by) {
 // challenge bots in test-challenge.js stop for exactly the toys the gun can
 // hit, rather than for a second opinion about which ones those are.
 // On screen, in both axes - the screen as the camera holds it this frame.
-const onScreen = (o, m = 0) => o.x + o.w >= cam.x - m && o.x <= cam.x + W + m && o.y + o.h >= cam.y - m && o.y <= cam.y + H + m;
-function aimTarget() {
+const onScreen = (o, m = 0) => o.x + o.w >= cam.x - m && o.x <= cam.x + View.w + m && o.y + o.h >= cam.y + View.top - m && o.y <= cam.y + View.top + View.h + m;
+function aimTarget(range = AIM_RANGE) {
   let best = null, bestD = 1e9;
   for (const e of enemies) {
     if (!e.alive || sealed(e)) continue;
@@ -1041,8 +1048,8 @@ function aimTarget() {
     // At the toy's middle; at the carousel, its spider (or the hatch it hides in).
     const at = aimPoint(e);
     const dx = at.x - cx(player), dy = at.y - cy(player), d = Math.hypot(dx, dy);
-    if (d > AIM_RANGE) continue;
-    if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30) continue;
+    if (d > range) continue;
+    if (Math.sign(dx) !== player.facing && Math.abs(dx) > 30 && !(!CLASSIC && Over.fight.on)) continue;     // shut in: he turns on whichever is nearest
     if (!clearShot(cx(player), cy(player) - 2, at.x, at.y)) continue;
     if (d < bestD) { bestD = d; best = e; }
   }
@@ -1050,7 +1057,7 @@ function aimTarget() {
 }
 function aimAt() {
   // Running (vx set by the stick this frame), the gun points where he faces.
-  const best = settings.planted && player.vx ? null : aimTarget();
+  const best = player.vx && settings.runaim ? aimTarget(RUN_AIM) : settings.planted && player.vx ? null : aimTarget();
   if (!best) return { x: player.facing, y: 0 };
   const at = aimPoint(best);
   const dx = at.x - cx(player), dy = at.y - cy(player), d = Math.hypot(dx, dy) || 1;
@@ -1104,13 +1111,13 @@ function shoot() {
 // top of you and chip you to pieces while you push uselessly into it.
 function unwind(amount, fromX = null) {
   if (player.invuln > 0 || player.down > 0) return;
-  player.wind -= amount;
+  player.wind -= settings.easy ? amount / 2 : amount;
   player.invuln = 0.9;
   // The spread gun lasts until you are hit (stage B, decision 6), not ten
   // seconds - so keeping the rescue toy's reward is a skill, not a timer.
   player.spread = 0;
   player.climb = false;                 // a hit on a climb makes him let go
-  if (settings.stagger) player.stagger = STAGGER_SECS;
+  if (settings.stagger) player.stagger = settings.quick ? QUICK_STAGGER : STAGGER_SECS;
   const knock = fromX === null ? 0 : (cx(player) < fromX ? -1 : 1);
   Fx.shake(4, 0.2, knock, 0.35);
   Fx.hold(HOLD);
@@ -1220,7 +1227,7 @@ function update(dt) {
   if (drainHeld && !drainHeldNow()) drainHeld = false;   // round 10b: off the floor (or down), the held colour goes
   if (drainOffHeld && (Math.abs(player.wind - DRAIN_FLOOR) >= 1e-6 || player.down > 0)) drainOffHeld = false;   // round 12 (S6): the wind moved
   stats.time += dt;
-  if (hint && hint.done && hint.until > stats.time + HINT_CLEAR && hint.done()) hint.until = stats.time + HINT_CLEAR;
+  if (hint && hint.done && hint.until > stats.time + HINT_CLEAR && hint.done()) { hint.until = stats.time + HINT_CLEAR; if (!CLASSIC) More.learned(hint.text); }
   if (grace > 0) grace -= dt;
   let firing = false;
   // The music's lift (audio.js, the layers): a live toy within AIM_RANGE
@@ -1307,7 +1314,7 @@ function update(dt) {
     if (player.wade > 0) { player.wade -= dt; if (sunk) player.vx = player.wadeDir * WADE; }
     else if (sunk) player.vx = 0;
     player.strain = sunk && (dir || player.wade > 0) ? 0.15 : Math.max(0, player.strain - dt);
-    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT CUSHION!  TAP  ${d} ${d}  QUICKLY`, () => !onCushion(player)); }
+    if (sunk && !trouble.toldSoft) { trouble.toldSoft = true; const d = btn(player.facing < 0 ? 'left' : 'right'); say(`SOFT CUSHION!  ${settings.stick && input.touch ? 'FLICK THE STICK' : 'TAP'}  ${d} ${d}  QUICKLY`, () => !onCushion(player)); }
 
     player.coyote  = player.onGround ? 0.10 : Math.max(0, player.coyote - dt);
     if (!keys.jump) player.climbHeld = player.rollHeld = false;
@@ -1522,13 +1529,13 @@ function update(dt) {
       // Done when he climbs, or is out of the cushion or off the pencil, or
       // gets two tiles further on than he had.
       const moved = () => !!player.climb || player.bestX > from + 2 * TILE;
-      say(onCushion(player) ? `SOFT CUSHION!  TAP  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
+      say(onCushion(player) ? `SOFT CUSHION!  ${settings.stick && input.touch ? 'FLICK THE STICK' : 'TAP'}  ${way(player.facing)} ${way(player.facing)}  QUICKLY` : player.onRoller ? `IT ROLLS!  PRESS  ${J}  TO JUMP OFF` : climbAt(player) ? climbWords()
         : back ? (back.ch === 'u' ? `${way(back.dir)}  ONTO THE CUSHION` : `${way(back.dir)}  PRESS AND HOLD  ${J}  ON THE ${back.ch === 'L' ? 'CABLE' : 'LEG'}`) : `HOLD  ${J}  TO JUMP`, moved);
       player.stuck = 0;
     }
     // THE DRAIN (round 8, see DRAIN). What it takes is counted apart from
     // the hits, so "hurt" still means hurt (scorecard-ex.js).
-    if (settings.drain && !player.climb && !onCushion(player) && !(player.fresh > 0) && player.wind > DRAIN_FLOOR) {
+    if (settings.drain && !settings.easy && !player.climb && !onCushion(player) && !(player.fresh > 0) && player.wind > DRAIN_FLOOR) {
       const d = Math.min(DRAIN * dt, player.wind - DRAIN_FLOOR);
       player.wind -= d; stats.drained += d;
       // The drain's own slide reached the floor: the bar says so (round 10b).
@@ -1612,6 +1619,8 @@ function update(dt) {
     // already plays at the touch below. This line used to call it here too,
     // so the level ended on the same sound as freeing a toy halfway through.
     state = 'clear'; Sfx.levelClear();
+    // stars for the level map: cleared, without a collapse, all three buttons
+    if (!CLASSIC) try { const s = 1 + (stats.deaths === 0 ? 1 : 0) + ((JSON.parse(localStorage.getItem('ts-buttons-1') || '[]')).length >= 3 ? 1 : 0); localStorage.setItem('ts-bedroom-stars', Math.max(s, +localStorage.getItem('ts-bedroom-stars') || 0)); } catch (e) { /* blocked */ }
     // The sting is the music's full stop; it comes back with the next run
     // (REVIEW-L1-R5, N7).
     Music.stop();
@@ -1620,11 +1629,13 @@ function update(dt) {
     document.querySelectorAll('.touch').forEach(t => t.classList.add('away'));
   }
 
+  Over.step(dt);
   // ---- enemies ----
   for (const e of enemies) {
     // The carousel keeps its own clock, culled or not, and grinds on stopped.
     if (e.kind === 'b') { stepBoss(e, dt); continue; }
     if (!e.alive) continue;
+    if (e.kind === 'v') { Over.stepBird(e, dt); continue; }
     // Toys wake only when they are on screen, so nothing is already running at
     // you when you arrive, and nothing is fighting you out of sight.
     // ...in BOTH axes (stage R3a): the camera now goes up a desk, and toys on
@@ -1910,7 +1921,8 @@ function update(dt) {
         // and since they land exactly on the highlight rows, they read as
         // tape across the toy's cap and chest. A rusty soldier has 2hp, so
         // a third of the visible life of a dying toy was spent striped.
-        b.life = 0; e.hp--; e.hurt = 0.065; stats.hits++;
+        b.life = 0; e.hp--; e.hurt = CLASSIC ? 0.065 : 0.13; stats.hits++;
+        Over.struck(e, Math.sign(b.vx) || 1);
         if (b.shot && b.shot.aimed && !b.shot.hit) { b.shot.hit = true; stats.aimedHits++; }
         // The lethal hit is kill()'s to voice. Both on the same frame was two
         // struck tins a fifth apart, which is a chord, not an impact. So the
@@ -1987,7 +1999,7 @@ function update(dt) {
       // so it stands its 4.5 s. The damage is unchanged.
       if (e.kind === 'b' && player.wind < w && !told.carousel && hintFree()) { told.carousel = true; say('KEEP CLEAR OF IT'); }
     }
-    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + KEY_WIND); Sfx.key(); keyTaken(); Fx.sparkle(p.x + p.w / 2, p.y + p.h / 2); }
+    for (const p of pickups) if (!p.taken && hit(player, p)) { p.taken = true; player.wind = Math.min(100, player.wind + (settings.easy ? KEY_WIND * 1.5 : KEY_WIND)); Sfx.key(); keyTaken(); Fx.sparkle(p.x + p.w / 2, p.y + p.h / 2); }
     // The gun arrives on the TOUCH, not at the end of the animation. The
     // winding, the spring-up and the salute take 76 ticks between them -
     // measured, by the check in test-rescue.js that was written to catch
@@ -2022,7 +2034,7 @@ function update(dt) {
   // than the anti-aliasing it replaced. A toy coming apart does not need
   // to stand to attention while it does it.
   for (const c of corpses) {
-    c.life -= dt;
+    if (CLASSIC || !c.down) c.life -= dt;          // a broken toy stays where it fell
     c.flash = Math.max(0, c.flash - dt);
     if (c.down) continue;
     const f = FALLEN[c.kind];
@@ -2071,7 +2083,7 @@ function update(dt) {
   const want = Math.sign(player.vx) * LOOK;
   const wrongWay = want !== 0 && cam.look !== 0 && Math.sign(cam.look) !== Math.sign(want);
   cam.look += (want - cam.look) * Math.min(1, (wrongWay ? LOOK_BACK : LOOK_EASE) * dt);
-  cam.x = Math.max(0, Math.min(WORLD_W - W, cx(player) + cam.look - W * CAM_ANCHOR()));
+  cam.x = Math.max(0, Math.min(WORLD_W - View.w, cx(player) + cam.look - View.w * CAM_ANCHOR()));
   // UP AND DOWN (stage R3a). His feet are kept between a line 120 px from
   // the top of the screen and the floor line, 300: on the floor, the camera
   // never moves in y, exactly as before. Up the desk it rises with him.
@@ -2080,10 +2092,11 @@ function update(dt) {
   // land - is on screen as soon as it can be. Trailing a 556 px drop at the
   // easing rate, the floor came into view as he reached it.
   const feet = player.y + player.h, falling = player.vy > 300 && !player.climb && !player.onGround;
-  if (feet < cam.ty + 120) cam.ty = feet - 120;
+  const high = View.top ? View.top + 90 : 120;
+  if (feet < cam.ty + high) cam.ty = feet - high;
   if (feet > cam.ty + 300) cam.ty = feet - 300;
-  if (falling) cam.ty = Math.max(cam.ty, feet - 60);
-  cam.ty = Math.max(WORLD_TOP, Math.min(0, cam.ty));
+  if (falling) cam.ty = Math.max(cam.ty, feet - (View.top ? View.top + 45 : 60));
+  cam.ty = Math.max(WORLD_TOP - View.top, Math.min(0, cam.ty));
   if (falling) cam.y = cam.ty;
   else cam.y += (cam.ty - cam.y) * Math.min(1, 10 * dt);
   if (Math.abs(cam.ty - cam.y) < 0.5) cam.y = cam.ty;
@@ -2100,6 +2113,7 @@ const TIN = {
   t: ['#9a6b4f', '#6d4833', '#bb8a6a', '#c9a98f', '#5f4a39'],
   r: ['#b3abc4', '#6f6882', '#d3cde0', '#241f2c'],
   s: ['#5c6ea8', '#3c4a74', '#8fa0d4', '#d8d2e4', '#c0533f'],
+  v: ['#2f6f8a', '#4fa9bd', '#c59a30', '#f3d47e'],
 };
 function kill(e, fromX) {
   e.alive = false; stats.kills++;
@@ -2153,6 +2167,8 @@ function kill(e, fromX) {
   // where it stood.
   // Seated so the fallen footprint starts where the standing one ended:
   // centred on it, feet on the same row. No jump on the frame it dies.
+  if (!CLASSIC) More.death(e, away);
+  if (e.kind === 'v') { Over.birdFall(e, away); return; }
   const f = FALLEN[e.kind];
   corpses.push({ kind: e.kind, x: e.x + (e.w - f.w) / 2, y: e.y + e.h - f.h,
                  // No lift. A thing that has come apart goes down; if it
@@ -2200,6 +2216,7 @@ function muzzleOf(e) {
 }
 
 function fireAt(e, dx, dy, speed) {
+  if (settings.easy) speed *= 0.75;
   // THE CAROUSEL'S WEB (round 11): low only, 16 x 9, sliding along the floor
   // at his feet from the carousel's edge on his side. An ordinary enemy shot
   // (a web costs 25), drawn as a web; no flash and no tell before it.
@@ -2299,9 +2316,14 @@ function draw() {
   // with image-rendering: pixelated smears every pixel on the screen for as
   // long as it lasts - the one effect that makes the art look worse.
   const k = shakeOffset(), sx = k.x, sy = k.y;
+  // the camera's look at the carousel is drawing only: put back before the end
+  const camX = cam.x;
+  if (!CLASSIC) cam.x += Scenes.pan();
   drawRoom(sy);
+  Over.back();
+  if (!CLASSIC) Scenes.back();
   ctx.save();
-  ctx.translate(-Math.round(cam.x) + sx, -Math.round(cam.y) + sy);
+  ctx.translate(-Math.round(cam.x) + sx, -Math.round(cam.y) - View.top + sy);
 
   drawLamplight();
   drawDeskLamp();
@@ -2318,7 +2340,11 @@ function draw() {
   if (spawn.goal) drawToyBox(spawn.goal);
   spawn.checks.forEach((c, i) => drawFlag(c, i <= spawn.at));
   for (const c of corpses) drawCorpse(c);
+  if (!CLASSIC) Scenes.shadows();
+  Over.props();
   for (const e of enemies) if (e.alive || e.kind === 'b') drawEnemy(e);
+  Over.tells();
+  Over.drawGhost();
 
   // A trail behind it and a hot tip in front. It was a flat 5x3 brick in one
   // colour - the least-drawn object in the game, and the one the player
@@ -2337,12 +2363,16 @@ function draw() {
   for (const b of ebullets) {
     if (b.web) { ctx.drawImage(Carousel.webs[Math.floor(b.x / 6) & 1], Math.round(b.x), Math.round(b.y)); continue; }
     const bx = Math.round(b.x + b.w / 2), by = Math.round(b.y + b.h / 2);
+    if (!CLASSIC) { Over.shot(bx, by); continue; }
     ctx.fillRect(bx - 2, by - 1, 5, 3); ctx.fillRect(bx - 1, by - 2, 3, 5);
   }
 
   {
     const sx = player.climb && cable.c >= 0 && climbAt(player) && climbAt(player).ch === 'L' ? cableSway(player.y + player.h / 2) : 0;
-    ctx.save(); ctx.translate(Math.round(sx), 0); clipToBox(); drawPlayer(); ctx.restore();
+    ctx.save(); ctx.translate(Math.round(sx), 0); clipToBox();
+    const shape = Over.heroShape();
+    if (shape.sx !== 1 || shape.sy !== 1) { const ax = Math.round(cx(player)), ay = Math.round(player.y + player.h); ctx.translate(ax, ay); ctx.scale(shape.sx, shape.sy); ctx.translate(-ax, -ay); }
+    drawPlayer(); ctx.restore();
   }
   // Sunk in the cushion: its near edge in front of his boots. It rises with
   // the sag as he sinks in and goes as he leaves, and it is the cushion's own
@@ -2363,7 +2393,11 @@ function draw() {
   // spark is in front of the toy it came off.
   Fx.draw(ctx);
   ctx.restore();
+  Over.motes();
+  More.opening();
   drawHud();
+  if (!CLASSIC) Scenes.overlay();
+  cam.x = camX;
 }
 
 // Bedroom: striped wallpaper, a skirting board, a soft pool of lamplight.
@@ -2385,7 +2419,7 @@ let wallGrad = null, lampGrad = null;
 let roomLayers = null;
 function roomSlice(layer, f) {
   // Whole pixels, and never past either end of the layer.
-  return Math.max(0, Math.min(layer.width - W, Math.round(cam.x * f)));
+  return Math.max(0, Math.min(layer.width - View.w, Math.round(cam.x * f)));
 }
 function drawRoom(sy = 0) {
   if (!roomLayers) {
@@ -2401,13 +2435,13 @@ function drawRoom(sy = 0) {
   // Up the desk the room's layers slide down the screen, each by its own
   // parallax; above them is the same evening paint, plain, as decision 9
   // asks of the wall above the desk.
-  if (cam.y < 0) { ctx.fillStyle = '#363b58'; ctx.fillRect(0, 0, W, H); }   // the wall's paint at its top (room.js)
+  if (cam.y < 0) { ctx.fillStyle = '#363b58'; ctx.fillRect(0, 0, View.w, View.h); }   // the wall's paint at its top (room.js)
   room.layers.forEach((L, i) => {
-    const x = roomSlice(L.canvas, L.f), dy = Math.round(-cam.y * L.f);
-    ctx.drawImage(L.canvas, x, 0, W, H, 0, dy + (i === 0 ? 0 : sy), W, H);
+    const x = roomSlice(L.canvas, L.f), dy = Math.round(-cam.y * L.f) - View.top;
+    ctx.drawImage(L.canvas, x, 0, View.w, H, 0, dy + (i === 0 ? 0 : sy), View.w, H);
     if (i === 0 && sy) {
       const st = room.skirtTop, sh = GROUND_ROW * TILE - st;
-      ctx.drawImage(L.canvas, x, st, W, sh, 0, dy + st + sy, W, sh);
+      ctx.drawImage(L.canvas, x, st, View.w, sh, 0, dy + st + sy, View.w, sh);
     }
   });
 }
@@ -3285,7 +3319,7 @@ const art = {
 // pressing Play again within a fifth of a second of a shot spawn him
 // mid-recoil, and art.fellAt surviving would have produced a spurious land.
 const ART_CLEAR = { lock: 0, fire: 0, kick: 0, shots: 0, wasDown: false,
-                    wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0, stepI: -1 };
+                    wasGrounded: true, wasInvuln: 0, air: 0, fellAt: 0, stepI: -1, face: 0 };
 const LAND_VY = 190;      // slower than this and he just steps down
 const COYOTE = 0.06;      // see playerArt: onGround is not a steady signal
 
@@ -3363,6 +3397,7 @@ function playerArt(dt) {
     else a.set(name, false, keepPhase);
   };
 
+  if (s.anim.name === 'brake' && Math.abs(p.vx) > 1) s.lock = 0;       // never in the way of running off
   if (s.lock <= 0) {
     const moving = Math.abs(p.vx) > 1;
     if (!grounded) s.anim.set(p.vy < -20 ? 'rise' : 'fall');
@@ -3372,8 +3407,15 @@ function playerArt(dt) {
     // to the contact pose - once going in and once coming out, twice a
     // burst, in the commonest thing anyone does in this game.
     else if (s.fire > 0) go(moving ? 'runShoot' : 'shoot', true);
-    else go(moving ? 'run' : 'idle', true);
+    else if (!CLASSIC && !moving && /^run(Tired)?$/.test(s.anim.name)) { s.anim.set('brake', true); s.lock = 10 / 60; }
+    else if (!CLASSIC && !moving && s.anim.name === 'brake') { /* settling: it hands on to rest by itself */ }
+    else go(moving ? (!CLASSIC && p.wind < 30 ? 'runTired' : 'run') : 'idle', true);
   }
+  // He digs his heels in when he turns at a run (drawing only).
+  if (!CLASSIC && s.lock <= 0 && grounded && s.fire <= 0 && s.face && s.face !== p.facing && /^run(Tired)?$/.test(s.anim.name)) {
+    s.anim.set('skid', true); s.lock = 9 / 60;
+  }
+  s.face = p.facing;
   s.anim.advance(dt);
 
   // FOOTSTEPS, hung on the run's two contact frames, where the STRIDE table
@@ -3386,7 +3428,7 @@ function playerArt(dt) {
   // `grounded` here holds by construction rather than by this test: in the
   // air the clip is rise or fall (above), never a run clip. It stays as the
   // statement of intent; test-audio.js checks the construction.
-  const a = s.anim, onRun = a.name === 'run' || a.name === 'runShoot';
+  const a = s.anim, onRun = a.name === 'run' || a.name === 'runShoot' || a.name === 'runTired';
   const foot = Soldier.runContacts.indexOf(a.i);
   if (onRun && grounded && a.i !== s.stepI && foot >= 0) Sfx.step(foot);
   s.stepI = onRun ? a.i : -1;
@@ -3511,8 +3553,10 @@ function mouseArt(e) {
 
 function drawEnemy(e) {
   if (e.kind === 'b') return drawBoss(e);
+  if (e.kind === 'v') return Over.drawBird(e);
   const flash = e.hurt > 0;
-  const kx = e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
+  let kx = e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
+  if (!CLASSIC && (e.wind > 0 || e.gather > 0 || e.state === 'judder')) kx += Math.floor(stats.time * 30) % 2 ? 1 : -1;   // it shakes as it winds up
   if (e.kind === 't') {
     rustyArt(e);
     // The hit flash is a BAKED pose, not a composite: every pose has a
@@ -3566,7 +3610,8 @@ function drawBoss(e) {
   const open = e.alive && e.phase === 'fight';
   const out = open && spiderOut(e);
   const kx = e.alive && e.knock > 0 ? Math.sign(e.kx) * (e.knock > 0.0333 ? 2 : 1) : 0;
-  S.blit(ctx, pose, 1, x, y);
+  const worn = CLASSIC ? 0 : Scenes.carousel(e, x, y);
+  if (worn) Carousel.damaged().blit(ctx, `${pose}d${worn}`, 1, x, y); else S.blit(ctx, pose, 1, x, y);
   // The spider behind is drawn over the carousel too, and reads as behind by
   // being dimmer, eyeless and higher on the base: drawn under it, the centre
   // pole cut it in two at the back (47% readable; the designer's ruling,
@@ -4076,6 +4121,7 @@ function keepBest() {
   o.kept = true;
   o.newTime = !w || stats.time < w.time;
   o.newScore = !w || r.score > w.score;
+  Over.keep(o.newTime);
   o.best = { time: o.newTime ? stats.time : w.time, score: o.newScore ? r.score : w.score, rank: o.newScore ? r.rank : w.rank };
   // The splits of the run that set the best time (round 10), and the marks,
   // kept once earned.
@@ -4128,16 +4174,18 @@ function drawOutro() {
   // brightness, the one thing on the clear screen that is not dimmed (round 6
   // of phase 3: a cheer under a panel is a cheer nobody sees). Clipped at the
   // box's rim like the first time, and moved with any shake still in flight.
-  ctx.fillStyle = `rgba(16,18,28,${(0.62 * fade).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(16,18,28,${((CLASSIC ? 0.62 : 0.78) * fade).toFixed(3)})`; ctx.fillRect(-W, 0, 3 * W, H);
   const kk = shakeOffset();
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, -View.top);        // he stands in the world's own pixels, not the panel's
   if (spawn.goal && t >= OUTRO.hop * 0.6) {
     const g = spawn.goal;
-    ctx.beginPath(); ctx.rect(0, 0, W, Math.round(g.y - cam.y) + 3 + kk.y); ctx.clip();
+    ctx.beginPath(); ctx.rect(0, 0, View.w, Math.round(g.y - cam.y) + 3 + kk.y); ctx.clip();
   }
   Soldier.sheet.blit(ctx, art.anim.pose(), player.facing,
                      Math.round(player.x) - Math.round(cam.x) + kk.x, Math.round(player.y) - Math.round(cam.y) + kk.y);
   ctx.restore();
+  if (!CLASSIC) More.ending(t);
   ctx.globalAlpha = fade;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui';
@@ -4167,9 +4215,12 @@ function drawOutro() {
   if (t >= OUTRO.best && outro.best) {
     const b = outro.best, nw = outro.stored ? [outro.newTime && 'TIME', outro.newRank && 'RANK'].filter(Boolean) : [];
     ctx.textAlign = 'center'; ctx.font = 'bold 14px system-ui';
+    if (!CLASSIC && !outro.was && outro.stored) { ctx.fillStyle = '#ffd36e'; ctx.fillText(`first clear!  beat ${b.time.toFixed(1)}s next time`, W / 2, 210); }
+    else {
     ctx.fillStyle = nw.length ? '#ffd36e' : '#c9d2e3';
     ctx.fillText(!outro.stored ? 'your best cannot be kept on this device'
       : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s · best rank ${b.rank}`, W / 2, 210);
+    }
   }
   // The marks (round 10): two goals that aren't the rank, kept with your
   // best, and the longest chain.
@@ -4180,14 +4231,16 @@ function drawOutro() {
     let x = W / 2 - line.width / 2;
     for (const s of segs) { ctx.fillStyle = s.gold ? '#ffd36e' : '#9aa3b8'; ctx.fillText(s.text, x, 188); x += ctx.measureText(s.text).width; }
   }
+  if (t >= OUTRO.best && !CLASSIC) Over.strip(256);
   // What comes after: there is no level 2 yet, so say so, and say what is
   // left to do on this one.
   if (t >= OUTRO.end) {
     ctx.textAlign = 'center'; ctx.font = '13px system-ui';
     const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
-    const closing = r.rank === 'A' && !left ? 'Level 1 of 1 - every toy stopped, at an A: the bedroom floor at its best.'
-                  : r.rank === 'A' ? `Level 1 of 1 - an A, with ${going}.`
-                  : `Level 1 of 1 - for a better rank: ${rankLever(r)}.`;
+    const of = CLASSIC ? 'Level 1 of 1' : 'Level 1 of 6';
+    const closing = r.rank === 'A' && !left ? `${of} - every toy stopped, at an A: the bedroom floor at its best.`
+                  : r.rank === 'A' ? `${of} - an A, with ${going}.`
+                  : `${of} - for a better rank: ${rankLever(r)}.`;
     clearStrip(ctx.measureText(closing).width, 234);
     ctx.fillStyle = '#c9d2e3'; ctx.fillText(closing, W / 2, 234);
   }
@@ -4219,6 +4272,13 @@ function marksLine() {
 // A tall pencil standing on the floor, with a flag of paper on it.
 
 function drawHud() {
+  ctx.save();
+  if (View.h !== H) ctx.setTransform(View.h / H, 0, 0, View.h / H, (View.w - W * View.h / H) / 2, 0);
+  drawOverlays();
+  ctx.restore();
+  paintHud();
+}
+function drawOverlays() {
   if (state === 'clear') drawOutro();
   // a short line of advice, when the game has decided you need one
   if (hint && stats.time < hint.until && state === 'play') {
@@ -4236,14 +4296,13 @@ function drawHud() {
   }
   // PAUSED: the world dimmed, and how to go on, in the device's words.
   if (paused) {
-    ctx.fillStyle = 'rgba(16,18,28,0.62)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(16,18,28,0.62)'; ctx.fillRect(-W, 0, 3 * W, H);
     ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 26px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('PAUSED', W / 2, H / 2 - 8);
+    ctx.fillText('PAUSED', W / 2, H / 2 - (CLASSIC ? 8 : 52));
     ctx.fillStyle = '#fff'; ctx.font = '14px system-ui';
-    ctx.fillText(input.touch ? 'tap to go on' : 'press any key to go on', W / 2, H / 2 + 20);
+    ctx.fillText(input.touch ? 'tap to go on' : 'press any key to go on', W / 2, H / 2 + (CLASSIC ? 20 : -26));
     ctx.textAlign = 'left';
   }
-  paintHud();
 }
 
 // The HUD is real DOM. Rebuilding it from a string every frame forces a layout
@@ -4251,11 +4310,16 @@ function drawHud() {
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
 const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null, held: null, quarter: null };
+// The spring's length changed: build the HUD's pips again.
+function paintSpring() {
+  hudNodes = null;
+  for (const k in hudShown) hudShown[k] = k === 'name' || k === 'held' || k === 'quarter' ? null : -1;
+}
 function paintHud() {
   if (!hudEl) return;
   if (!hudNodes) {
     hudEl.innerHTML =
-      '<span class="bkey"></span><div class="wind"><i></i><b class="quarter"></b></div><span class="spring">' + '<b></b>'.repeat(SPRING) + '</span><span class="chain"></span>' +
+      '<span class="bkey"></span><div class="wind"><i></i><b class="quarter"></b></div><span class="spring' + (SPRING > 12 ? ' long' : '') + '">' + '<b></b>'.repeat(SPRING) + '</span><span class="chain"></span>' +
       '<span class="name"></span><span class="res"></span><span class="hot"></span>';
     hudNodes = {
       bar: hudEl.querySelector('.wind i'),
@@ -4327,6 +4391,8 @@ let last = 0, artDt = 1 / 60;
 // 69 of those checks, and the bots that have to finish the level would be
 // finishing a different one.
 function tick(dt) {
+  // A story scene holds the game still until it ends or is tapped away.
+  if (!CLASSIC && Scenes.holding(dt)) { artDt = 0; return true; }
   const held = Fx.held(dt);
   // artDt is SET here and not only in frame(). It used to be zeroed here on
   // a frozen frame and restored up in the requestAnimationFrame loop, which

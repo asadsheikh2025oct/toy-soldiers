@@ -327,9 +327,9 @@ const Soldier = (() => {
 
   // Same promise as the arm, and the knee buckles forward, which is the only
   // direction a knee goes.
-  function leg(p, hx, hy, k, r, br) {
+  function leg(p, hx, hy, k, r, br, thigh = THIGH, shin = SHIN) {
     const ax = hx + k.fx, ay = FOOT - 3 - k.lift;
-    const j = Pose.joint(hx, hy, ax, ay, THIGH, SHIN, -1);
+    const j = Pose.joint(hx, hy, ax, ay, thigh, shin, -1);
     const kx = Math.round(j.x), ky = Math.round(j.y);
     p.limb(hx, hy, kx, ky, 5, r, true);             // the thigh, turned over
     p.limb(kx, ky, ax, ay, 4, r);                   // the shin
@@ -364,7 +364,12 @@ const Soldier = (() => {
     const keyX = BL + shear(3), keyY = torsoTop + 3;
     drawKey(p, keyX, keyY, R.key, C.keyb, -1, 0, info);
     arm(p, SH_B + s0, shY, backHand.x, backHand.y, far(C.red), far(HAND));
-    leg(p, HIP_B, hipY, R.legB, far(C.trous), far(C.boot));
+    leg(p, HIP_B, hipY, R.legB, far(C.trous), far(C.boot), R.thigh, R.shin);
+    // A coat tail streaming behind him. Only poses that ask for one have it.
+    if (R.tail) {
+      const ty = hipY - 4;
+      p.tri(BL + 2, ty, BL + 2, ty + 5, BL - R.tail, ty + 6 - Math.round(R.tail / 2), C.red.shade);
+    }
 
     // --- the tunic --------------------------------------------------------
     // A tin cylinder with a coat painted on it. Drawn as rows so the shear
@@ -450,7 +455,7 @@ const Soldier = (() => {
     p.px(BL + 16 + shear(n - 2), torsoTop + n - 2, C.steel.body);
 
     // --- the near leg -----------------------------------------------------
-    leg(p, HIP_F, hipY, R.legF, C.trous, C.boot);
+    leg(p, HIP_F, hipY, R.legF, C.trous, C.boot, R.thigh, R.shin);
 
     // --- the neck, then the head ------------------------------------------
     // Drawn to whatever height the pose has left between his chin and his

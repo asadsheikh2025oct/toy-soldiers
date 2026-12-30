@@ -91,7 +91,8 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
    --ch is the canvas's height on screen (it is 640x360, contained);
    --below is everything under the floor line, which is the canvas's bottom
    60 px of 360 plus the letterbox under it. */
-.stage { --ch: min(100vh, 56.25vw); --below: calc((100vh - var(--ch)) / 2 + var(--ch) / 6); }
+:root { --aspect: 1.7778; }
+.stage { --ch: min(100vh, calc(100vw / var(--aspect))); --below: calc((100vh - var(--ch)) / 2 + var(--ch) / 6); }
 .touch { position: absolute; bottom: 0; display: none; gap: 14px; align-items: flex-end; }
 .touch.left  { left: max(6px, env(safe-area-inset-left)); }
 .touch.right { right: max(6px, env(safe-area-inset-right)); }
@@ -185,3 +186,84 @@ canvas { width: 100%; height: 100%; object-fit: contain; touch-action: none;
   .touch-ui .options { transform: translateX(calc(-50% - 8px)); }
   .touch-ui .option { padding: 5px 10px; font-size: 0.7rem; border-radius: 6px; }
 }
+
+/* ===== Overhaul: phone controls ===== */
+/* A held thumb selects nothing and opens nothing. */
+html, body, .stage, .stage * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior: none; }
+
+/* The thumb stick: the whole left side is the control, the ring shows where. */
+.stick-zone, .stick-ring { display: none; }
+.touch-ui .stick-on .stick-zone { display: block; position: absolute; left: 0; top: 56px; bottom: 0; width: 46%; touch-action: none; }
+.touch-ui .stick-on .touch.left { display: none; }
+.touch-ui .stick-on .stick-ring { display: block; }
+.stick-ring { position: absolute; left: calc(max(6px, env(safe-area-inset-left)) + 62px);
+  top: calc(100% - 62px - env(safe-area-inset-bottom)); width: 92px; height: 92px; margin: -46px 0 0 -46px;
+  border-radius: 50%; border: 2px solid rgba(255,255,255,0.28); background: rgba(10,12,40,0.22); pointer-events: none; }
+.stick-ring::before { content: '\25C0\2003\2003\2003\25B6'; position: absolute; left: 0; right: 0; top: 36px;
+  text-align: center; font-size: 0.8rem; opacity: 0.4; white-space: nowrap; }
+.stick-ring i { position: absolute; left: 25px; top: 25px; width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(255,255,255,0.4); }
+.stick-ring.live { border-color: rgba(255,255,255,0.6); }
+/* The clear screen and a game controller put the on-screen controls away. */
+.stage:has(.touch.away) .stick-zone, .stage:has(.touch.away) .stick-ring,
+.stage.has-pad .stick-zone, .stage.has-pad .stick-ring, .stage.has-pad .touch { display: none !important; }
+.by-stick { display: none !important; }
+.touch-ui .stick-on .by-stick { display: flex !important; }
+.touch-ui .stick-on .by-pad { display: none; }
+.controls i.st { border-radius: 50%; width: 24px; }
+
+.spring.long { gap: 1px; }
+.spring.long b { width: 3px; }
+
+/* The pause screen has many switches now: two columns, above the controls. */
+.over.paused .options, .paused .over .options { display: grid; grid-template-columns: auto auto; gap: 5px 8px; top: 58%;
+  max-height: 40%; overflow-y: auto; z-index: 4; }
+@media (max-height: 460px) {
+  .paused .over .options { top: 56%; }
+  .touch-ui .over .option { padding: 5px 10px; font-size: 0.72rem; border-radius: 8px; }
+}
+
+/* The title screen: the hero, large, and the level's name. */
+.splash #hero-art { width: auto; height: min(30vh, 150px); image-rendering: pixelated; }
+.splash .lvl { opacity: 1; animation: none; color: #c9d2e3; }
+.stage:not(.over) #hero-art, .stage:not(.over) .lvl { display: none; }
+@media (max-height: 420px) { .splash #hero-art { height: 24vh; } .controls { margin: 4px 0; } }
+.stage:has(#splash:not(.go)) .stick-ring, .stage:has(#splash:not(.go)) .stick-zone { display: none !important; }
+.stage.over .again { bottom: 4%; }
+.paused .over .options { top: 57%; max-height: 43%; }
+.paused .over .touch, .paused .over .stick-zone, .paused .over .stick-ring { display: none !important; }
+
+/* A story scene has the screen to itself. */
+.stage.scene .hud, .stage.scene .pad, .stage.scene .touch, .stage.scene .stick-ring, .stage.scene .stick-zone { visibility: hidden; }
+
+/* The seven levels on the title screen. */
+.splash .map { list-style: none; display: flex; justify-content: center; gap: 6px; margin: 0 0 10px; padding: 0; font-size: 9px; line-height: 1.2; }
+.splash .map li { width: 52px; color: #6c7191; text-align: center; }
+.splash .map b { display: block; width: 22px; height: 22px; line-height: 22px; margin: 0 auto 3px; border-radius: 50%; border: 1px solid #454a6b; font-size: 11px; }
+.splash .map .open { color: #f4ecd8; }
+.splash .map .open b { background: #ffd36e; border-color: #ffd36e; color: #1d2033; }
+
+.splash .map a { display: block; color: #c9d2e3; text-decoration: none; }
+.again.paired { transform: translateX(-108%); }
+a.again.next { transform: translateX(8%); text-decoration: none; white-space: nowrap; z-index: 3; }
+
+/* The level buttons (levelmap.js). */
+.splash .chips { display: flex; justify-content: center; gap: 4px; margin: 4px 0 10px; font-size: 9px; line-height: 1.2; }
+.splash .lv { width: 50px; padding: 0; border: 0; background: none; color: #c9d2e3; font: inherit; text-align: center; text-decoration: none; letter-spacing: 0; }
+.splash .lv b { display: block; width: 24px; height: 24px; line-height: 24px; margin: 0 auto 2px; border-radius: 50%; border: 1px solid #c9d2e3; font-size: 11px; }
+.splash .lv span { display: block; }
+.splash .lv i { display: block; font-style: normal; color: #ffd36e; }
+.splash .lv.on b { background: #ffd36e; border-color: #ffd36e; color: #1d2033; }
+.splash .lv.secret b { border-color: #8fe0ff; color: #8fe0ff; }
+.splash button.lv { color: #6c7191; cursor: pointer; }
+
+/* level 1's pause buttons */
+.l1-menu { position: absolute; top: 44%; left: 50%; transform: translateX(-50%); display: none; gap: 8px; z-index: 6; }
+body.paused .l1-menu { display: flex; }
+.l1-menu button { padding: 6px 14px; border-radius: 18px; border: 1px solid #c9d2e3; background: #14183a; color: #f4ecd8; font: bold 12px system-ui; white-space: nowrap; }
+.stick-ring:not(.live) { opacity: 0.4; }
+
+/* very short phones: the pause switches go smaller so the last row shows */
+@media (max-height: 340px) { .paused .over .options, .over.paused .options { top: 55%; gap: 3px 6px; } .touch-ui .over .option { padding: 3px 8px; font-size: 0.66rem; } .l1-menu { top: 16%; } .l1-menu button { padding: 4px 10px; } }

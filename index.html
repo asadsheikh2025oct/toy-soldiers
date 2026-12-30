@@ -33,6 +33,7 @@
     </div>
 
     <button id="again-btn" class="again" style="display:none">Play again</button>
+    <a id="next-btn" class="again next" href="level2.html" style="display:none">Next level</a>
 
     <!-- A landscape game. Held upright, say so rather than letterboxing it. -->
     <div class="rotate">
@@ -42,6 +43,10 @@
 
     <div id="splash" class="splash">
       <h1>TOY SOLDIERS</h1>
+      <canvas id="hero-art" width="72" height="56" aria-hidden="true"></canvas>
+      <p class="lvl">Level 1 · The Bedroom Floor</p>
+      <!-- The road ahead: one level open, six still shut. -->
+      <div class="chips" aria-label="The levels"></div>
       <!-- The three controls, in the words of the device (stage D). -->
       <ul class="controls keys">
         <li><kbd>←</kbd><kbd>→</kbd> move</li>
@@ -50,8 +55,9 @@
         <li><kbd>P</kbd> pause</li>
       </ul>
       <ul class="controls pads">
-        <li><i>◀</i><i>▶</i> move</li>
-        <li><i class="j">▲</i> jump, and climb</li>
+        <li class="by-pad"><i>◀</i><i>▶</i> move</li>
+        <li class="by-stick"><i class="st">✥</i> slide to move, up to climb</li>
+        <li><i class="j">▲</i> jump</li>
         <li><i class="f">●</i> fire</li>
         <li><i class="p"></i> pause</li>
       </ul>
@@ -61,14 +67,20 @@
   </div>
 <script src="pose.js"></script>
 <script src="soldier.js"></script>
+<script src="soldier-moves.js"></script>
 <script src="rusty.js"></script>
 <script src="mouse.js"></script>
 <script src="jack.js"></script>
 <script src="carousel.js"></script>
     <script src="rescue.js"></script>
+<script src="toy-moves.js"></script>
 <script src="fx.js"></script>
 <script src="audio.js"></script>
 <script src="room.js"></script>
+<script src="overhaul.js"></script>
+<script src="scenes.js"></script>
 <script src="game.js"></script>
+<script src="levelmap.js"></script>
+<script src="controls.js"></script>
 </body>
 </html>

@@ -135,7 +135,8 @@ const Carousel = (() => {
     });
     // the centre pole
     p.rect(AX + 31, AY + 28, 2, 24, C.brass); p.rect(AX + 31, AY + 28, 1, 24, C.brassL);
-    // three horses on poles, round the centre; the far ones first
+    // three horses on poles, round the centre; the far ones first (rig.lost
+    // have broken off, leaving a bare pole)
     const hs = [0, 1, 2].map(k => {
       const th = rig.f * Math.PI / 6 + k * 2 * Math.PI / 3 + 0.35;
       return { k, th, x: 32 + R(21 * Math.sin(th)), near: Math.cos(th) };
@@ -145,7 +146,7 @@ const Carousel = (() => {
       const bob = R(2 * Math.sin(h.th * 3 + rig.f * Math.PI / 2));
       const px = AX + h.x, top = AY + 28 + drop(h.x);
       p.rect(px, top, 1, 52 - (top - AY), far ? C.brassD : C.brass);
-      horse(p, px - 6, AY + 38 + bob, C.coats[h.k], C.saddles[h.k], far);
+      if (h.k >= (rig.lost || 0)) horse(p, px - 6, AY + 38 + bob, C.coats[h.k], C.saddles[h.k], far);
       p.rect(px, top, 1, 52 - (top - AY), far ? C.brassD : C.brass);   // the pole through the saddle
     }
     // the drum
@@ -179,6 +180,29 @@ const Carousel = (() => {
     frame: FRAME, box: BOX, anchor: ANCHOR, poses: cPoses, paint: paintCarousel,
     edge: { contour: '#0c0e12' },
   });
+
+  // Damaged, for the shipped build: stage 1 has lost a horse and two lights,
+  // stage 2 two horses, five lights, and its canopy sags. Baked on first use.
+  let hurt = null;
+  function damaged() {
+    if (hurt) return hurt;
+    const poses = {};
+    for (const [name, rig] of Object.entries(cPoses)) for (const n of [1, 2]) {
+      const keepR = n === 1 ? 0b1011101 : 0b0001001, keepB = n === 1 ? 0b110111011 : 0b010001001;
+      poses[`${name}d${n}`] = Object.assign({}, rig, { rim: rig.rim & keepR, base: rig.base & keepB, lost: n,
+                                                     sag: Math.max(rig.sag || 0, n === 2 ? 0.35 : 0) });
+    }
+    hurt = new Pose.Sheet({ frame: FRAME, box: BOX, anchor: ANCHOR, poses, paint: paintCarousel, edge: { contour: '#0c0e12' } });
+    return hurt;
+  }
+  // one horse on its own, for the moment it breaks loose
+  function loose(k) {
+    const c = document.createElement('canvas'); c.width = 13; c.height = 9;
+    const g = c.getContext('2d');
+    const put = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    horse({ rect: put, px: (x, y, col) => put(x, y, 1, 1, col) }, 0, 0, C.coats[k], C.saddles[k], false);
+    return c;
+  }
 
   // ------------------------------------------------------------ spider ----
   // 22 x 13 with its outline. The frame has room for the hop's lift.
@@ -278,7 +302,7 @@ const Carousel = (() => {
     return c;
   });
 
-  return { sheet, spider, webs, palette: C, frame: FRAME, box: BOX, anchor: ANCHOR,
+  return { damaged, loose, sheet, spider, webs, palette: C, frame: FRAME, box: BOX, anchor: ANCHOR,
            sframe: SFRAME, sbox: SBOX, web: WEB, rimBulbs: RIM_BULBS.length,
            lightCols: [C.bulb, C.halo, C.bulbOff, C.tinyOff] };
 })();

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Toy Soldiers: The Attic</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="levels.css">
+</head>
+<body>
+  <div class="stage over stick-on">
+    <canvas id="game" width="480" height="270"></canvas>
+    <button class="tank-pause" id="pause" aria-label="Pause">II</button>
+    <button class="tank-pause tank-sound" id="sound" aria-label="Sound on or off">&#9834;</button>
+    <button class="tank-again" id="again" hidden>Play again</button>
+    <a class="tank-again tank-onward" id="onward" href="index.html" hidden>Back to the start</a>
+    <div class="stick-zone touch-only" aria-label="Move: slide your thumb"></div>
+    <div class="stick-ring"><i></i></div>
+    <div class="touch left"></div>
+    <div class="touch right">
+      <button class="pad fire" data-key="fire" aria-label="Fire"><span>&#9679;</span></button>
+      <button class="pad jump" data-key="jump" aria-label="Jump"><span>&#9650;</span></button>
+    </div>
+    <div id="splash" class="splash">
+      <h1>THE ATTIC</h1>
+      <p class="lvl">Level 6 of 6</p>
+      <p>Slide the left side to move &nbsp;&middot;&nbsp; &#9650; jump &nbsp;&middot;&nbsp; &#9679; fire<br><span class="keys">Keyboard: arrows, space, J</span></p>
+      <p>Dash through the dark. Every trick comes back.</p>
+      <p><b>Tap, or press any key, to start</b></p>
+      <div class="chips"></div>
+    </div>
+  </div>
+<script src="pose.js"></script>
+<script src="soldier.js"></script>
+<script src="soldier-moves.js"></script>
+<script src="fx.js"></script>
+<script src="audio.js"></script>
+<script src="engine.js"></script>
+<script src="skins.js"></script>
+<script src="levelmap.js"></script>
+<script src="level6.js"></script>
+</body>
+</html>
