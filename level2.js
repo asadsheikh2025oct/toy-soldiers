@@ -34,8 +34,8 @@
 
   // the fork. High: up to the top shelf, over loose papers that will not hold him long
   solids.push([3150, 292, 62, 12, 'book'], [3246, 248, 62, 12, 'book'], [3342, 204, 62, 12, 'book'], [3440, 172, 330, 12, 'shelf'], [4030, 172, 210, 12, 'shelf'], [4320, 250, 62, 12, 'book']);
-  brittle.push([3800, 172, 54, 10, 'papers'], [3882, 150, 54, 10, 'papers'], [3960, 172, 44, 10, 'papers']);
-  toys.push(['owl', 3560, 120], ['teeth', 3680, 172], ['owl', 3900, 90], ['moth', 4120, 110]); keys.push([3907, 116]);
+  brittle.push([3796, 172, 62, 10, 'papers', 1], [3880, 150, 62, 10, 'papers', 1], [3960, 172, 52, 10, 'papers', 1]);
+  toys.push(['owl', 3560, 120], ['teeth', 3680, 172], ['moth', 4120, 110]); keys.push([3907, 116]);
   // Low: along the shelf of marbles, and up again
   solids.push([3190, 504, 480, 12, 'shelf'], [3750, 504, 430, 12, 'shelf'], [3290, 460, 56, 12, 'book'], [3880, 456, 62, 12, 'book']);
   hazards.push({ type: 'roll', x: 3440, y: 504, range: 110, speed: 1.3 }, { type: 'roll', x: 3960, y: 504, range: 120, speed: 1.6, t: 1 }, { type: 'drop', x: 3600, y: 400, to: 504, period: 2.6 });
@@ -48,7 +48,7 @@
 
   // a leap in earnest, and papers all the way over
   solids.push([5365, 336, 74, 12, 'book'], [5790, 336, 210, 12, 'shelf']); tips.push([5090, 110, 336, 'JUMP AND DASH']);
-  brittle.push([5470, 318, 52, 10, 'papers'], [5570, 300, 52, 10, 'papers'], [5680, 318, 52, 10, 'papers']);
+  brittle.push([5466, 318, 68, 10, 'papers', 1], [5570, 300, 68, 10, 'papers', 1], [5678, 318, 68, 10, 'papers', 1]);
   toys.push(['moth', 5520, 220], ['owl', 5700, 210]); flags.push([5820, 336]);
 
   // the long jump, and up to the top
@@ -313,7 +313,7 @@
     kinds: { teeth: toyKind('teeth', 'charger', { hp: 2 }), moth: toyKind('moth', 'flyer', { bite: 12 }), beetle: toyKind('beetle', 'charger', { hp: 3 }), owl: toyKind('owl', 'flyer', { hp: 2 }) },
     boss: {
       mark: 'quill', rage: { style: 'swoop', say: 'THE OWL TAKES WING' },
-      base: 'slam', trick: 'books', enter: 'unfold', summon: 'moth', name: 'The Brass Owl', bite: 16, shot: 100, books: [[30], [-45, 45]], fall: 'fold', cry: [520, 260, 0.5, 'triangle'], at: [3548 + UP, 126], w: 52, h: 46, hp: 60, arena: 3130 + UP, floor: 172,
+      base: 'slam', trick: 'books', enter: 'unfold', summon: 'moth', name: 'The Brass Owl', bite: 16, shot: 100, sting: 0.6, window: 1.2, keep: 0.15, books: [[30], [-45, 45]], fall: 'fold', cry: [520, 260, 0.5, 'triangle'], at: [3548 + UP, 126], w: 52, h: 46, hp: 56, arena: 3130 + UP, floor: 172,
       draw(g, k) {
         const b = k.flash ? '#fff' : '#8a6a3a', l = k.flash ? '#fff' : '#c9a05a', ready = k.mode === 'aim', hit = k.mode === 'strike', dazed = k.mode === 'stuck';
         // ready: wings raised and shaking. striking: swept back. dazed: drooping

@@ -12,6 +12,13 @@ const Engine = (() => {
   const H = 270;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  // Set for a thumb that takes a moment to answer. A level may change any of them on its boss.
+  const EARLY = 0.27;       // a second press sooner than this after a jump is held for the top of it
+  const WINDOW = 1.15,      // how much longer than drawn up a boss stays stopped (boss.window)
+        STING = 0.85,       // what its room does to him, against the rest of the house (boss.sting)
+        KEEP = 0.3,         // the most of its health that stays off after a collapse (boss.keep)
+        GRACE = 0.5,        // seconds a boss that has just stopped to aim cannot hurt by touch
+        CALM = 60;          // this near a flag he has taken, no toy starts on him
 
   function run(L) {
     if (typeof RunV2 !== 'undefined') RunV2.apply();
@@ -80,7 +87,7 @@ const Engine = (() => {
     // shut until every bell of its set has been rung: L.gates [[x, y, w, h, set]]
     const gates = (L.gates || []).map(([x, y, w, h, set]) => { const q = { x, y, w, h, set, kind: 'gate', at: 0 }; SOLIDS.push(q); return q; });
     // holds him for half a second, breaks, and is back a little later: L.brittle [[x, y, w, h, kind]]
-    const brittle = (L.brittle || []).map(([x, y, w, h, kind]) => { const q = { x, y, w, h, kind, brittle: true, worn: 0, back: 0 }; SOLIDS.push(q); return q; });
+    const brittle = (L.brittle || []).map(([x, y, w, h, kind, hold = 0.6]) => { const q = { x, y, w, h, kind, hold, brittle: true, worn: 0, back: 0 }; SOLIDS.push(q); return q; });
     // a sleeping toy that a bubble carries up, to be stood on: L.lifts [[type, x, y, rise]]
     const LIFT = 6;                                          // seconds it stays up
     const lifts = (L.lifts || []).map(([type, x, y, rise]) => { const k = L.kinds[type], q = { x: x - 22, y: y - k.h - 8, w: 44, h: 10, kind: 'lift', mover: true, gone: true }; SOLIDS.push(q); return { type, k, x, y, rise, up: 0, u: 0, q }; });
@@ -105,7 +112,7 @@ const Engine = (() => {
       for (const q of brittle) {
         if (q.gone) { if ((q.back -= dt) <= 0 && !hit(p, q)) { q.gone = false; q.worn = 0; } continue; }
         if (q.worn > 0 || (p.ground && Math.abs(p.y + p.h - q.y) < 3 && p.x + p.w > q.x && p.x < q.x + q.w)) q.worn += dt;
-        if (q.worn > 0.6) { q.gone = true; q.back = 2.2; sound('killToy', 1); Fx.shards(q.x + q.w / 2, q.y + q.h / 2, 10, L.crumbs || ['#e0ab6c', '#96633a', '#f1e3bc'], 1, { w: q.w / 2, h: q.h / 2 }); }
+        if (q.worn > q.hold) { q.gone = true; q.back = 2.2; sound('killToy', 1); Fx.shards(q.x + q.w / 2, q.y + q.h / 2, 10, L.crumbs || ['#e0ab6c', '#96633a', '#f1e3bc'], 1, { w: q.w / 2, h: q.h / 2 }); }
       }
     }
     // a bell is rung by any shot. With `hold` it falls quiet again, so its set must ring together.
@@ -140,19 +147,39 @@ const Engine = (() => {
 
     // --------------------------------------------------------- the state ----
     let p, cam, toys, shots, foe, keysOn, secrets, hazards, boss, state, time, deaths, stopped, flag, msg, msgT, story, storyT, best, shake, fizz, lock, beaten, wrecks, safe, autoFire, ending, pause, called, extra, earned, tinks, endAt, seen, dry, chase, chased, carry, parts, wipe, clearT, bells = [], friend = null, tips = [], marks = [];
+    let bossFalls = 0, offered = false;
     const keys = { left: false, right: false, jump: false, fire: false, down: false };
     const say = (words, secs = 2.2) => { msg = words; msgT = secs; };
 
     const spawnAt = () => (flag >= 0 ? { x: L.flags[flag][0], y: L.flags[flag][1] } : { x: L.start[0], y: L.start[1] });
     function place(at) {
       p = { x: at.x, y: at.y - 34, w: 14, h: 34, vx: 0, vy: 0, facing: 1, ground: false, max: pearl() ? 125 : 100, wind: pearl() ? 125 : 100, air: 100, down: 0, squash: 0, invuln: 1.2,
-            cool: 0, shots: GUN.clip, rewind: 0, anim: new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle'), jumpWas: true, fired: 0, extra: 1, dash: 0, coyote: 0, buffer: 0, drop: 0, late: false, slip: 0, stepAt: -1 };
+            cool: 0, shots: GUN.clip, rewind: 0, leapt: 9, from: 0, soon: false, anim: new Pose.Anim(Soldier.sheet, Soldier.clips, 'idle'), jumpWas: true, fired: 0, extra: 1, dash: 0, coyote: 0, buffer: 0, drop: 0, late: false, slip: 0, stepAt: -1 };
     }
     // He looks a little way ahead of where he is going, and holds the height of
     // the last floor he stood on, so a hop or a turn does not swing the picture.
     const lookX = () => clamp(p.x + p.w / 2 - View.w * (0.5 - 0.08 * cam.look), 0, WORLD.w - View.w);
     const lookY = () => clamp(cam.base - H * 0.6, 0, WORLD.h - H);
     function snap() { cam.look = p.facing; cam.base = p.y; cam.x = lookX(); cam.y = lookY(); }
+    // No toy waits on a flag or right beside one: at the start of a level any that
+    // would is moved along its own floor, and its beat is kept off the flag.
+    function clearFlags() {
+      const ROOM = 130;
+      for (const e of toys) for (const [fx, fy] of L.flags) {
+        if (e.y + e.h < fy - 110 || e.y > fy + 30) continue;
+        const mid = e.x + e.w / 2, air = e.k.base === 'flyer';
+        if (Math.abs(mid - fx) >= ROOM) continue;
+        const ok = nx => air || (standing(nx + e.w / 2, e.y + e.h) && standing(nx + 1, e.y + e.h) && standing(nx + e.w - 1, e.y + e.h));
+        const way = Math.sign(mid - fx) || 1;
+        let to = null;
+        for (const side of [way, -way]) { for (let d = ROOM; d >= 80 && to === null; d -= 5) { const nx = fx + side * d - e.w / 2; if (ok(nx)) to = nx; } if (to !== null) break; }
+        if (to === null) continue;
+        e.x = e.hx = to; e.lo = to - (e.k.roam || 40); e.hi = to + (e.k.roam || 40);
+        if (to > fx) e.lo = Math.max(e.lo, fx + 70); else e.hi = Math.min(e.hi, fx - 70 - e.w);
+      }
+    }
+    // standing at a flag he has taken, he is let be
+    const resting = () => L.flags.some(([fx, fy], i) => i <= flag && Math.abs(p.x - fx) < CALM && (P.extra === 'swim' || Math.abs(p.y + p.h - fy) < 12));     // afloat, any height over it
     function mkToy([type, x, y]) {
       const k = L.kinds[type];
       return { type, k, x, y: y - k.h, w: k.w, h: k.h, hp: k.hp || 1, hx: x, hy: y - k.h, lo: x - (k.roam || 40), hi: x + (k.roam || 40),
@@ -184,6 +211,7 @@ const Engine = (() => {
       hazards = (L.hazards || []).map(h => Object.assign({ t: rnd() * 3, x0: h.x, y0: h.y }, h));
       state = 'play'; time = 0; deaths = 0; stopped = 0; msg = ''; msgT = 0; shake = 0;
       lock = null; beaten = new Set(); wrecks = []; parts = []; wipe = 0; pause = 0; called = false; extra = 0; earned = 0;
+      bossFalls = 0; offered = false; offerEasy(false); clearFlags();
       Fx.clear();
       Fx.solid = (x, y) => floorAt(x, y);
       say(`${L.name.toUpperCase()}${L.hint ? '  -  ' + L.hint : ''}`, 3.5);
@@ -192,13 +220,15 @@ const Engine = (() => {
     function hurt(n, fromX) {
       if (p.invuln > 0 || p.down > 0 || state !== 'play' || api.god || boss.mode === 'dead' || boss.mode === 'gone') return;
       if (p.slip > 0) { if (!p.dodged) { p.dodged = true; Fx.sparkle(p.x + p.w / 2, p.y + p.h / 2); } return; }      // a dash goes through it
-      p.wind -= store.get('ts-sw-easy') === '1' ? n / 2 : n;
+      // Easy halves it; on Normal a boss's room bites less than the rest of the house
+      p.wind -= store.get('ts-sw-easy') === '1' ? n / 2 : awake() ? Math.round(n * (L.boss.sting || STING)) : n;
       p.invuln = 1.1; p.vx = Math.sign(p.x - fromX || 1) * 130; p.vy = -140; shake = 0.2; p.dash = 0;
       sound('hurt');
       if (p.wind <= 0) collapse();
     }
     function collapse() {
       if (p.down > 0 || boss.mode === 'dead' || boss.mode === 'gone') return;
+      if (awake()) bossFalls++;
       p.down = 1.6; p.wind = 0; deaths++; carry = false; p.anim.set('collapse', true); sound('hurt');
     }
     function respawn() {
@@ -208,9 +238,13 @@ const Engine = (() => {
       if (lock) { toys = toys.filter(e => !e.wave); lock = null; }
       called = false; toys = toys.filter(e => !e.called);
       if (boss.mode !== 'gone' && boss.mode !== 'dead') {
-        const stage = boss.stage; boss = mkBoss();
-        if (stage) { boss.stage = stage; boss.hp = Math.round(boss.max * (3 - stage) / 3); }     // stages won stay won
+        const stage = boss.stage, done = boss.max - boss.hp; boss = mkBoss();
+        // some of what he did to it stays done, and stages won stay won
+        boss.hp -= Math.min(done, Math.round(boss.max * (L.boss.keep === undefined ? KEEP : L.boss.keep)));
+        if (stage) { boss.stage = stage; boss.hp = Math.min(boss.hp, Math.round(boss.max * (3 - stage) / 3)); }
       }
+      p.invuln = 2;                                       // a moment to get his bearings
+      if (bossFalls >= 2 && !offered && store.get('ts-sw-easy') !== '1') offerEasy(true);
     }
     const fallCost = () => (store.get('ts-sw-easy') === '1' ? 6 : 12);
     // the last floor that would hold him: not one that moves, breaks, floods or has a pin in it
@@ -281,7 +315,9 @@ const Engine = (() => {
       for (const e of awake() ? [...toys, boss] : toys) {
         if (e.dead || (e.k && e.k.base === 'shell' && e.mode !== 'open')) continue;
         const dx = e.x + e.w / 2 - (p.x + p.w / 2), dy = e.y + e.h / 2 - (p.y + 14), d = Math.hypot(dx, dy);
-        if (d < near && (Math.sign(dx) === p.facing || Math.abs(dx) < 10 || (d < 80 && !held)) && e.x + e.w > cam.x && e.x < cam.x + View.w && e.y + e.h > cam.y && e.y < cam.y + H) { near = d; found = { dx: dx / d, dy: dy / d, e }; }
+        // a boss is wide: one stopped beside him is turned to by its side, not its middle
+        const beside = e === boss && open() && !held && Math.max(e.x - p.x - p.w, p.x - e.x - e.w) < 90;
+        if (d < near && (Math.sign(dx) === p.facing || Math.abs(dx) < 10 || (d < 80 && !held) || beside) && e.x + e.w > cam.x && e.x < cam.x + View.w && e.y + e.h > cam.y && e.y < cam.y + H) { near = d; found = { dx: dx / d, dy: dy / d, e }; }
       }
       // with no toy about, a bell to ring or a sleeper to lift
       if (!found) for (const e of [...bells.filter(b => b.aim && !(b.lit > 0)), ...SOLIDS.filter(q => q.kind === 'loose' && q.h > 60 && !q.gone).map(q => ({ x: q.x, y: p.y + 8, w: q.w, h: 12 })), ...(GUN.kind === 'bubble' ? lifts.filter(q => q.u === 0).map(q => ({ x: q.x - q.k.w / 2, y: q.y - q.k.h, w: q.k.w, h: q.k.h })) : [])]) {
@@ -332,19 +368,27 @@ const Engine = (() => {
       const press = keys.jump && !p.jumpWas; p.jumpWas = keys.jump;
       p.coyote = p.ground ? 0.09 : Math.max(0, p.coyote - dt);
       p.buffer = press ? 0.12 : Math.max(0, p.buffer - dt);
-      if (p.ground) p.extra = 1;
+      if (p.ground) { p.extra = 1; p.soon = false; }
+      p.leapt += dt;
       const under = keys.down && !lock && p.ground && SOLIDS.some(q => thin(q) && !q.gone && p.x + p.w > q.x && p.x < q.x + q.w && Math.abs(p.y + p.h - q.y) < 2);
       if (press && under) { p.drop = 0.22; p.y += 3; p.ground = false; p.coyote = 0; p.buffer = 0; }
-      else if (p.buffer > 0 && p.coyote > 0) { p.vy = -P.jump; p.ground = false; p.coyote = 0; p.buffer = 0; p.late = false; sound('jump'); }
+      else if (p.buffer > 0 && p.coyote > 0) { p.vy = -P.jump; p.ground = false; p.coyote = 0; p.buffer = 0; p.late = false; p.leapt = 0; p.from = p.y; sound('jump'); }
       else if (press && P.extra === 'swim') { p.vy = -P.jump * 0.78; p.buffer = 0; tone(300, 520, 0.09, 'sine', 0.05); bubbles(p.x + 7, p.y + p.h, 4); }
-      else if (P.extra === 'dash' && p.extra > 0 && !p.ground && (press || (p.late && p.buffer <= 0))) {
+      else if (P.extra === 'dash' && p.extra > 0 && !p.ground && !p.soon && (press || (p.late && p.buffer <= 0))) {
         // pressed as he comes down on something, it is the next jump, kept for when he lands
         if (press && !p.late && landsSoon()) { p.late = true; p.buffer = 0.17; }
-        else { p.late = false; p.extra = 0; p.dash = 0.19; p.slip = 0.25; p.dodged = false; p.buffer = 0; sound('dash'); Fx.dust(p.x + 7, p.y + p.h - 8, 6, '#e9ddc0', 1); }
+        // pressed again in the first moments of a jump, the dash waits for the top of it, where it
+        // carries; the jump is made a full one, and shots already pass him by
+        else if (press && p.leapt < EARLY && p.vy < 0) {
+          p.soon = true; p.buffer = 0; p.slip = 0.45; p.dodged = false;
+          const full = P.jump * P.jump / (2 * P.g), risen = p.from - p.y;
+          p.vy = Math.min(p.vy, -Math.sqrt(2 * P.g * Math.max(0, full - risen)));
+        } else dash();
       }
+      if (p.soon && p.vy > -60) dash();
       if (p.ground) p.late = false;
       if (p.dash <= 0) p.vy = Math.min(P.fall, p.vy + P.g * dt);
-      if (!keys.jump && p.vy < -P.jump * 0.42 && !p.sprung && p.invuln < 0.85) p.vy = -P.jump * 0.42;
+      if (!keys.jump && p.vy < -P.jump * 0.42 && !p.sprung && !p.soon && p.invuln < 0.85) p.vy = -P.jump * 0.42;
       let lifted = false;
       for (const c of L.columns || []) if (p.x + p.w > c[0] && p.x < c[0] + c[1] && p.y + p.h > c[2] && p.y < FLOOR) { p.vy = Math.max(-170, p.vy - (P.g + 600) * dt); p.air = Math.min(100, p.air + 30 * dt); lifted = true; p.extra = 1; }
       const fell = p.vy, airborne = !p.ground;
@@ -380,6 +424,7 @@ const Engine = (() => {
       p.anim.advance(P.extra === 'swim' ? dt * 0.8 : dt);
       footfall();
     }
+    function dash() { p.late = p.soon = false; p.extra = 0; p.dash = 0.19; p.slip = 0.25; p.dodged = false; p.buffer = 0; sound('dash'); Fx.dust(p.x + 7, p.y + p.h - 8, 6, '#e9ddc0', 1); }
     // a step as each foot comes down
     function footfall() {
       const a = p.anim, on = p.ground && (a.name === 'run' || a.name === 'runShoot' || a.name === 'runTired');
@@ -437,7 +482,7 @@ const Engine = (() => {
     const WARNS = { flyer: 'warnWings', walker: 'warnAim', shell: 'warnLid', charger: 'warnRush', hopper: 'warnSpring' };
     const standing = (x, y) => SOLIDS.some(s => !s.gone && x > s.x && x < s.x + s.w && Math.abs(s.y - y) < 3);
     function stepToys(dt) {
-      const px = p.x + p.w / 2, py = p.y + p.h / 2;
+      const px = p.x + p.w / 2, py = p.y + p.h / 2, calm = resting();
       for (const e of toys) {
         if (e.dead || e.x + e.w < cam.x - 30 || e.x > cam.x + View.w + 30 || e.y > cam.y + H + 60 || e.y + e.h < cam.y - 60) continue;
         e.t += dt; if (e.hurt > 0) e.hurt -= dt;
@@ -451,7 +496,7 @@ const Engine = (() => {
           continue;
         }
         if (e.bubble > 0) { e.bubble -= dt; e.y -= 30 * dt; if (e.bubble <= 0) stop(e); continue; }
-        const dx = px - (e.x + e.w / 2), dy = py - (e.y + e.h / 2), far = Math.hypot(dx, dy), k = e.k, live = p.down <= 0;
+        const dx = px - (e.x + e.w / 2), dy = py - (e.y + e.h / 2), far = Math.hypot(dx, dy), k = e.k, live = p.down <= 0 && !(calm && !e.wave && !e.called);
         e.cool -= dt; e.m -= dt;
         const tell = secs => { e.mode = 'tell'; e.m = e.tellFor = secs; e.dir = Math.sign(dx) || 1; sound(WARNS[k.base] || 'warnSpring'); };
         if (e.struck > 0) e.struck -= dt;
@@ -485,7 +530,8 @@ const Engine = (() => {
           }
         } else if (k.base === 'shell') {
           e.dir = Math.sign(dx) || e.dir;
-          if (e.mode === 'idle') { if (e.cool <= 0 && Math.abs(dx) < 180 && Math.abs(dy) < 120 && live) tell(0.6); }
+          // in an ambush it opens from anywhere on the screen: a lid shut out of reach could not be shot
+          if (e.mode === 'idle') { if (e.cool <= 0 && Math.abs(dx) < (e.wave ? 320 : 180) && Math.abs(dy) < (e.wave ? 200 : 120) && live) tell(0.6); }
           else if (e.mode === 'tell') { if (e.m <= 0) { e.mode = 'open'; e.m = 1.5; e.struck = 0.24; for (const a of [-0.5, 0, 0.5]) lob(e.x + e.w / 2, e.y, e.dir * 85 * Math.cos(a), -90 + a * 70, true); sound('web'); } }
           else if (e.m <= 0) { e.mode = 'idle'; e.cool = 1.6; }
         } else if (k.base === 'charger') {
@@ -615,7 +661,11 @@ const Engine = (() => {
         if (!q.done) { q.done = 0.32; shake = Math.max(shake, 0.12); sound('bossLand'); Fx.dust(q.x, q.y, 5, '#f4ecd8', 0.8); }
         else if ((q.done -= dt) <= 0) { q.over = true; continue; }
         const dx = Math.abs(p.x + p.w / 2 - q.x), near = P.extra === 'swim' ? Math.hypot(p.x + p.w / 2 - q.x, p.y + p.h / 2 - q.y) < 32 : dx < WIDE + 4 && p.y + p.h > q.y - 88;
-        if (p.down <= 0 && near && q.done > 0.12) hurt(L.boss.bite || 18, q.x);
+        if (p.down <= 0 && near && q.done > 0.12) {
+          hurt(L.boss.bite || 18, q.x);
+          // one that finds him rouses it: standing still costs him the rest of the opening
+          if (open() && p.slip <= 0 && !api.god) boss.m = Math.min(boss.m, 0.1);
+        }
       }
       marks = marks.filter(q => !q.over);
     }
@@ -666,7 +716,7 @@ const Engine = (() => {
         k.x += clamp(hx - k.x, -240 * dt, 240 * dt); k.y += clamp(hy - k.y, -140 * dt, 140 * dt);
         if (k.m <= 0 && Math.abs(hx - k.x) < 4) {
           k.n++; k.dir = k.x + k.w / 2 > px ? -1 : 1; k.again = false; k.hop = 0; k.alt = !k.alt;
-          k.style = style; k.mode = 'aim'; k.m = (low ? 0.65 : 0.95); k.ty = tall() ? ground : clamp(py - k.h / 2, B.floor - 170, ground); k.tx = clamp(px - k.w / 2, left, right);
+          k.style = style; k.mode = 'aim'; k.grace = GRACE; k.m = (low ? 0.65 : 0.95); k.ty = tall() ? ground : clamp(py - k.h / 2, B.floor - 170, ground); k.tx = clamp(px - k.w / 2, left, right);
           tone(...(B.cry || [70, 190, 0.6, 'sawtooth']), 0.06);
           aimed(k, px, py, (B.shot || 125) * fast);
           if (low) aimed(k, px, py - 50, 105);
@@ -720,7 +770,7 @@ const Engine = (() => {
           if ((k.x - end) * k.dir >= 0) {
             k.x = end;
             if (trick === 'bounce' && !k.again) { k.again = true; k.dir = -k.dir; k.vx = -k.vx; shake = 0.25; sound('bossTink'); }
-            else if (trick === 'double' && +k.again < (low && !winder ? 2 : 1)) { k.again = +k.again + 1; k.dir = -k.dir; k.mode = 'aim'; k.m = 0.55; k.ty = tall() ? ground : clamp(py - k.h / 2, B.floor - 170, ground); if (upright(k) && !k.told) { k.told = true; say('TOO TALL TO JUMP  -  DASH THROUGH IT', 2.4); } }
+            else if (trick === 'double' && +k.again < (low && !winder ? 2 : 1)) { k.again = +k.again + 1; k.dir = -k.dir; k.mode = 'aim'; k.grace = GRACE; k.m = 0.55; k.ty = tall() ? ground : clamp(py - k.h / 2, B.floor - 170, ground); if (upright(k) && !k.told) { k.told = true; say('TOO TALL TO JUMP  -  DASH THROUGH IT', 2.4); } }
             else {
               k.mode = 'stuck'; k.m = low ? 1.5 : 1.9; shake = 0.3;
               if (low) for (let i = 0; i < 4; i++) lob(left + 40 + Math.random() * 380, B.floor - 220, 0, 40, true);
@@ -728,8 +778,8 @@ const Engine = (() => {
           }
         }
       } else if (k.mode === 'stuck') {
-        if (!k.open) { k.open = k.m; k.marked = 0; }
-        if (!k.marked && k.m < k.open * 0.72) { k.marked = 1; strikeAt(); }
+        if (!k.open) { k.m *= B.window || WINDOW; k.open = k.m; k.marked = 0; }
+        if (!k.marked && k.m < k.open * (B.markAt || 0.9)) { k.marked = 1; strikeAt(); }
         if (low && k.marked === 1 && k.m < k.open * 0.2) { k.marked = 2; strikeAt(); if (P.extra !== 'swim') for (const d of [-68, 68]) mark(px + d); }
         if (k.m <= 0) { k.dir = -k.dir; k.mode = 'back'; k.m = 0.3; k.open = 0; }
       }
@@ -738,7 +788,8 @@ const Engine = (() => {
       // a charging boss ducks its head: low and narrow enough to be jumped
       const body = k.mode === 'strike' && k.style === 'swoop' ? { x: k.x + k.w * 0.25, y: k.y + k.h - 28, w: k.w * 0.5, h: 26 } : k.mode === 'strike' && charging(k) && upright(k) ? { x: k.x + k.w * 0.28, y: k.y + 6, w: k.w * 0.44, h: k.h - 8 } : k.mode === 'strike' && charging(k) ? { x: k.x + k.w * 0.28, y: k.y + k.h - Math.min(28, k.h - 8), w: k.w * 0.44, h: Math.min(26, k.h - 10) } : { x: k.x + 6, y: k.y + 6, w: k.w - 12, h: k.h - 10 };
       const skid = k.mode === 'strike' && charging(k) && Math.min(k.x - left, right - k.x) < 44;
-      if ((k.mode === 'strike' || k.mode === 'aim') && !skid && hit(p, body)) hurt(B.bite || 18, k.x + k.w / 2);
+      if (k.grace > 0) k.grace -= dt;
+      if ((k.mode === 'strike' || (k.mode === 'aim' && !(k.grace > 0))) && !skid && hit(p, body)) hurt(B.bite || 18, k.x + k.w / 2);
     }
     // the Winder's lunge back does not duck: a dash goes through it, a jump does not go over
     const upright = k => L.boss.base === 'winder' && k.style === 'lunge' && k.again;
@@ -1066,17 +1117,29 @@ const Engine = (() => {
     }
     const BW = 260, BH = 220, body = document.createElement('canvas'), inked = document.createElement('canvas');
     body.width = inked.width = BW; body.height = inked.height = BH;
+    let lightly = null, painted = '', age = 0, slowness = 16;       // slowness: milliseconds a frame has lately taken
     function paintBoss(extra, shadowed = 0) {
       const was = ctx, b = body.getContext('2d'), o = inked.getContext('2d');
+      // On a phone that is falling behind, the boss is drawn afresh every third frame and
+      // copied in between: it is much the dearest thing on the screen. A hit, or a change
+      // of what it is doing, is shown at once.
+      const key = `${extra.mode} ${extra.style} ${extra.flash}`;
+      if (slowness > 21 && state === 'play' && !story && extra.mode !== 'dead' && key === painted && ++age < 3) { stampBoss(shadowed); return; }
+      painted = key; age = 0;
       b.clearRect(0, 0, BW, BH); b.save(); b.translate(BW / 2, BH / 2); ctx = b;
       L.boss.draw(g, Object.assign({ flash: false, mode: 'sleep', style: L.boss.base, lit: false, t: time, low: false, turn: time * 2, wear: 0, air: false }, extra));
       b.restore(); ctx = was;
       b.save(); b.globalCompositeOperation = 'source-atop';
-      const lightly = b.createLinearGradient(BW / 2 - 40, BH / 2 - 44, BW / 2 + 30, BH / 2 + 44);
-      lightly.addColorStop(0, 'rgba(255,244,214,0.24)'); lightly.addColorStop(0.45, 'rgba(255,244,214,0)'); lightly.addColorStop(0.62, 'rgba(14,6,30,0)'); lightly.addColorStop(1, 'rgba(14,6,30,0.34)');
+      if (!lightly) {
+        lightly = b.createLinearGradient(BW / 2 - 40, BH / 2 - 44, BW / 2 + 30, BH / 2 + 44);
+        lightly.addColorStop(0, 'rgba(255,244,214,0.24)'); lightly.addColorStop(0.45, 'rgba(255,244,214,0)'); lightly.addColorStop(0.62, 'rgba(14,6,30,0)'); lightly.addColorStop(1, 'rgba(14,6,30,0.34)');
+      }
       b.fillStyle = lightly; b.fillRect(0, 0, BW, BH); b.restore();
       o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, BW, BH); o.drawImage(body, 0, 0);
       o.globalCompositeOperation = 'source-in'; o.fillStyle = '#0b0814'; o.fillRect(0, 0, BW, BH);
+      stampBoss(shadowed);
+    }
+    function stampBoss(shadowed) {
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.drawImage(inked, -BW / 2 + x, -BH / 2 + y);
       ctx.drawImage(body, -BW / 2, -BH / 2);
       if (shadowed > 0) { const a = ctx.globalAlpha; ctx.globalAlpha = a * shadowed; ctx.drawImage(inked, -BW / 2, -BH / 2); ctx.globalAlpha = a; }
@@ -1116,6 +1179,11 @@ const Engine = (() => {
       ctx.rotate(spin + tip);
       paintBoss({ m: k.m, flash: k.hurt > 0 || (k.mode === 'dead' && k.m > FALL - 0.3), mode: k.mode === 'rage' ? 'aim' : k.mode, style: k.style, turn: k.turn || 0, wear: 1 - k.hp / k.max, air: k.y + k.h < B.floor - 6, lit: !gone && k.mode !== 'dead' && k.mode !== 'stuck' && (k.mode !== 'wake' || k.m < 0.3), low: k.hp <= k.max / 2 });
       ctx.restore();
+      if (k.mode === 'aim' && k.grace > 0) {                // about to be dangerous to touch
+        const ty = Math.max(34, y - k.h / 2 - 20), tx = clamp(x, 12, View.w - 12);
+        box(tx - 5, ty - 12, 10, 19, '#14101e'); box(tx - 3, ty - 10, 6, 10, Math.floor(time * 12) % 2 ? '#ff3348' : '#ffdf4a'); box(tx - 3, ty + 2, 6, 4, Math.floor(time * 12) % 2 ? '#ff3348' : '#ffdf4a');
+        ctx.strokeStyle = `rgba(255,51,72,${Math.min(1, k.grace * 3)})`; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x - k.w / 2), Math.round(y - k.h / 2), k.w, k.h);
+      }
       if (open()) {                                        // the moment to hit it, said where he is looking
         const ty = Math.max(30, y - k.h / 2 - 24), tx = clamp(x, 24, View.w - 24);
         box(tx - 17, ty - 10, 34, 13, '#14101e'); words('NOW!', tx, ty, 7, '#ffe27a', 'center');
@@ -1303,22 +1371,33 @@ const Engine = (() => {
       ctx.restore();
       if (carry) { const lx = x + Soldier.box.w / 2 + p.facing * 13; box(lx - 5, y + 16, 10, 13, '#14101e'); box(lx - 3, y + 18, 6, 9, '#ffd36e'); }
     }
-    // the attic: only what a small light reaches
-    let shade = null;
+    // the attic: only what a small light reaches. The shade is kept at half size and
+    // each light is one drawing made once: gradients made afresh every frame, over
+    // the whole picture, made a slow phone stutter in the boss fight.
+    let shade = null, pool = null;
+    const hole = () => {
+      if (pool) return pool;
+      pool = document.createElement('canvas'); pool.width = pool.height = 128;
+      const d = pool.getContext('2d'), gr = d.createRadialGradient(64, 64, 16, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.fillRect(0, 0, 128, 128);
+      return pool;
+    };
     function darkness() {
       if (!L.dark) return;
-      if (!shade || shade.width !== View.w) { shade = document.createElement('canvas'); shade.width = View.w; shade.height = H; }
+      const W = Math.ceil(View.w / 2);
+      if (!shade || shade.width !== W) { shade = document.createElement('canvas'); shade.width = W; shade.height = H / 2; }
       const s = shade.getContext('2d');
+      s.setTransform(0.5, 0, 0, 0.5, 0, 0);
       s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, View.w, H); s.fillStyle = `rgba(10,12,34,${Math.min(0.94, L.dark + (boss.stage === 2 && awake() ? 0.07 : 0))})`; s.fillRect(0, 0, View.w, H);
       s.globalCompositeOperation = 'destination-out';
-      const light = (x, y, r) => { if (x < -r || x > View.w + r) return; const gr = s.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); s.fillStyle = gr; s.beginPath(); s.arc(x, y, r, 0, 7); s.fill(); };
+      const light = (x, y, r) => { if (x > -r && x < View.w + r) s.drawImage(hole(), x - r, y - r, r * 2, r * 2); };
       light(p.x + p.w / 2 - cam.x, p.y + 14 - cam.y, carry ? 210 : 120);
       for (const [x, y] of L.lamps || []) light(x - cam.x, y - cam.y, 90);
       for (const q of shots) light(q.x - cam.x, q.y - cam.y, 30);
       for (const f of foe) light(f.x - cam.x, f.y - cam.y, 26);
       for (const e of toys) if (!e.dead && e.mode === 'tell') light(e.x + e.w / 2 - cam.x, e.y - cam.y, 50);
       if (awake() || boss.mode === 'dead') light(boss.x + boss.w / 2 - cam.x, boss.y + boss.h / 2 - cam.y, 130);
-      ctx.drawImage(shade, 0, 0);
+      ctx.drawImage(shade, 0, 0, W * 2, H);
       for (const e of toys) {                              // wind-up eyes, watching
         if (e.dead || Math.floor(time * 1.3 + e.hx) % 7 === 0) continue;
         const x = e.x + e.w / 2 - cam.x + (e.dir < 0 ? -3 : 3), y = e.y + e.h * 0.3 - cam.y;
@@ -1735,7 +1814,21 @@ const Engine = (() => {
     menu.innerHTML = '<h2>PAUSED</h2><button data-do="on">Resume</button><div class="pause-set" style="display:grid;grid-template-columns:auto auto;gap:7px;justify-content:center"><button data-do="again" style="border-color:#c9d2e3;color:#f4ecd8">Restart level</button><a href="index.html">Level map</a><button data-do="easy"></button><button data-do="sound"></button><button data-do="shake"></button><button data-do="auto"></button><button data-do="stick" style="grid-column:1/3;justify-self:center"></button></div>';
     stage.appendChild(menu);
     const label = () => { menu.querySelector('[data-do=easy]').textContent = 'Easy mode: ' + (store.get('ts-sw-easy') === '1' ? 'on' : 'off'); menu.querySelector('[data-do=sound]').textContent = 'Sound: ' + (Sfx.muted ? 'off' : 'on'); menu.querySelector('[data-do=shake]').textContent = 'Screen shake: ' + (shaky() ? 'on' : 'off'); menu.querySelector('[data-do=auto]').textContent = 'Fire by itself: ' + (autoFire ? 'on' : 'off'); menu.querySelector('[data-do=stick]').textContent = 'Move with: ' + (stick() ? 'thumb stick' : 'arrow buttons'); menu.querySelector('[data-do=stick]').hidden = !touchy; };
-    function setPause(v) { if (v && (!started || state !== 'play')) return; paused = v; menu.hidden = !v; liftAll(); for (const k in keys) keys[k] = false; if (v) label(); }
+    const offer = document.createElement('div');
+    offer.className = 'pausemenu easy-offer'; offer.hidden = true;
+    offer.innerHTML = '<h2>A TOUGH ONE</h2><p style="margin:0;max-width:34ch;text-align:center">Easy mode halves what hurts him. The pause menu turns it off again.</p><button data-do="yes">Turn on Easy mode</button><button data-do="no">Stay on Normal</button>';
+    stage.appendChild(offer);
+    function offerEasy(show) {
+      if (show) { offered = true; paused = true; offer.hidden = false; liftAll(); for (const k in keys) keys[k] = false; }
+      else if (offer && !offer.hidden) { offer.hidden = true; paused = false; }
+    }
+    offer.addEventListener('click', e => {
+      const what = e.target.dataset && e.target.dataset.do;
+      if (!what) return;
+      if (what === 'yes') store.set('ts-sw-easy', '1');
+      offerEasy(false);
+    });
+    function setPause(v) { if (!v || !offer.hidden) offerEasy(false); if (v && (!started || state !== 'play')) return; paused = v; menu.hidden = !v; liftAll(); for (const k in keys) keys[k] = false; if (v) label(); }
     menu.addEventListener('click', e => {
       const what = e.target.dataset && e.target.dataset.do;
       if (e.target === menu || what === 'on') setPause(false);
@@ -1760,7 +1853,9 @@ const Engine = (() => {
     let last = 0;
     function frame(t) {
       requestAnimationFrame(frame);
-      const dt = Math.max(0, Math.min(0.033, (t - last) / 1000 || 0)); last = t;
+      const dt = Math.max(0, Math.min(0.033, (t - last) / 1000 || 0));
+      if (last) slowness += (Math.min(100, t - last) - slowness) * 0.05;
+      last = t;
       pollPad();
       if (touchy && innerHeight > innerWidth && started) setPause(true);
       if (started && !paused && !(state === 'play' && !story && wipe > 0.4)) update(dt);        // he does not play on behind a closing wipe
@@ -1782,7 +1877,7 @@ const Engine = (() => {
     // for checks: drive the level by hand
     const api = {
       L, keys, update, draw, reset, skip, SOLIDS, View, setPause: v => setPause(v), get paused() { return paused; }, god: false, noAmbush: false, noPause: false,
-      get lock() { return lock; }, movers, climbBack, get chase() { return chase; }, get carry() { return carry; }, get beaten() { return beaten; },
+      get lock() { return lock; }, movers, climbBack, get chase() { return chase; }, get carry() { return carry; }, get beaten() { return beaten; }, get offer() { return offer; }, get bossFalls() { return bossFalls; },
       start() { started = true; gone(); story = null; stage.classList.remove('scene'); },
       get hero() { return p; }, get toys() { return toys; }, get boss() { return boss; }, get foe() { return foe; }, get shots() { return shots; }, get cam() { return cam; },
       get state() { return state; }, get story() { return story; }, get storyT() { return storyT; }, get time() { return time; }, get deaths() { return deaths; }, get stopped() { return stopped; }, get flag() { return flag; },

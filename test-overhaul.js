@@ -169,6 +169,13 @@ async function runOverhaulTests() {
     rec('an enemy shot stands out from its own rim (4.5 to 1 or better)', vsRim >= 4.5, vsRim.toFixed(1));
     rec('the title screen shows the six levels and the secret', document.querySelectorAll('.chips .lv').length === 7 || !document.getElementById('splash'), '');
 
+    // "Fire by itself", level 1's too: off until asked for, fires at a toy ahead, rewinds when empty
+    start(); const toy = enemies.find(e => e.kind === 't'); enemies.forEach(e => e.alive = e === toy);
+    player.x = toy.x - 90; player.y = toy.y + toy.h - player.h; player.facing = 1; player.invuln = 99; cam.x = player.x - 100; const full = player.spring; step(20); const idle = player.spring === full;
+    settings.auto = true; let shots = 0; for (let i = 0; i < 20; i++) { toy.alive = true; toy.hp = 99; const n = player.spring; step(1); if (player.spring < n) shots++; }
+    enemies.forEach(e => e.alive = false); const low = player.spring; step(90); settings.auto = false;
+    rec('"Fire by itself" is off until asked for, then fires at a toy ahead and rewinds after', !!document.getElementById('sw-auto-btn') && idle && shots > 0 && player.spring > low, `idle ${idle}, shots ${shots}, spring ${low} to ${player.spring}`);
+
     // the whole level, by the play bot from test-challenge.js, on the shipped build
     (0, eval)(await (await fetch('/test-challenge.js?' + Date.now())).text());
     runChallengeTests.botsOnly = true;

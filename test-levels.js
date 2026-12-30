@@ -485,6 +485,81 @@ async function runLevelTests(only) {
       for (let i = 0; i < 90 && !e.dead; i++) { e.x = A.hero.x + 60; e.lo = e.x - 40; e.hi = e.x + 40; e.y = e.hy = A.hero.y + 34 - e.h; e.cool = 9; e.mode = e.k.base === 'shell' ? 'open' : 'idle'; e.m = 1; step(1); if (e.bubble > 0) e.bubble = 0.01; }
       clear(); rec('a beaten toy comes apart in pieces', e.dead && A.wrecks.length >= 2, `${e.type}: ${A.wrecks.length} pieces`); A.draw();
     }
+    // ---- the fixes of REVIEW-FABLE2
+    const lair = () => { calm(); A.god = false; A.warp(L.boss.arena + 200, L.boss.floor); for (let i = 0; i < 200 && A.boss.mode === 'sleep'; i++) step(1); step(140); };
+    {
+      // a boss that has just stopped to aim gives a moment before it can hurt by touch
+      lair(); const k = A.boss; k.mode = 'back'; k.m = 0; k.style = undefined;
+      for (let i = 0; i < 300 && k.mode !== 'aim'; i++) { A.hero.invuln = 1; step(1); }
+      const touch = () => { const p = A.hero; p.invuln = 0; p.wind = 100; p.slip = 0; A.foe.length = 0; p.x = k.x + k.w / 2 - 7; p.y = k.y + k.h - 36; p.vy = 0; step(1); return 100 - p.wind; };
+      const first = touch(), grace = k.grace; while (k.mode === 'aim' && k.grace > 0) { A.hero.invuln = 1; step(1); }
+      const then = k.mode === 'aim' ? touch() : -1;
+      rec('a boss just stopped warns before it hurts by touch', first === 0 && grace > 0.4 && then !== 0, `at once ${first}, after the grace ${then}`);
+    }
+    {
+      // some of the damage stays done, and Easy is offered after the second collapse, not the first
+      localStorage.removeItem('ts-sw-easy'); lair(); const max = A.boss.max, seen = [];
+      for (let life = 1; life <= 2; life++) {
+        A.boss.hp = Math.round(max * 0.5); A.hero.wind = 1; A.hero.invuln = 0;
+        A.foe.push({ x: A.hero.x, y: A.hero.y + 10, w: 6, h: 6, vx: 0, vy: 0, life: 1 }); step(1); step(110);
+        seen.push([A.boss.hp, !A.offer.hidden]);
+        if (life === 1) { A.warp(L.boss.arena + 200, L.boss.floor); step(160); }
+      }
+      rec('a collapse at the boss leaves some of the damage done, but not all', L.boss.base === 'winder' || seen.every(([hp]) => hp < max && hp > max * 0.6), `${seen.map(s => s[0]).join(', ')} of ${max}`);
+      const shown = seen.map(s => s[1]); A.offer.querySelector('[data-do=yes]').click();
+      rec('Easy is offered after two collapses at a boss, and one tap turns it on', !shown[0] && shown[1] && A.offer.hidden && !A.paused && localStorage.getItem('ts-sw-easy') === '1', `shown ${shown}, easy ${localStorage.getItem('ts-sw-easy')}`);
+      localStorage.removeItem('ts-sw-easy');
+    }
+    {
+      // coming back again and again does not let someone who never dodges through
+      let wins = 0; const left = [];
+      for (let go = 0; go < 3; go++) {
+        lair(); A.quiet = true; let lives = 0, down = false;
+        for (let t = 0; t < 900 && lives < 5 && A.state !== 'clear'; t += 1 / 60) {
+          clear(); if (A.hero.down > 0) { down = true; step(1); continue; }
+          if (down) { down = false; lives++; left.push(A.boss.hp); A.warp(L.boss.arena + 80 + go * 14, L.boss.floor); step(1); }
+          const k = A.boss, p = A.hero, dx = k.x + k.w / 2 - p.x - 7;
+          A.keys.fire = p.shots > 0 && k.mode === 'stuck';
+          if (Math.sign(dx) !== p.facing && p.ground && !p.vx) A.keys[dx > 0 ? 'right' : 'left'] = Math.floor(t * 60) % 30 === 0;
+          step(1);
+        }
+        if (A.state === 'clear') wins++; A.quiet = false;
+      }
+      clear(); rec('five tries without dodging still do not beat the boss on normal', wins === 0, `won ${wins} of 3, boss left at ${left.slice(0, 5).join(' ')}`);
+    }
+    {
+      // nothing waits on a flag, and standing at one costs nothing
+      let bad = '';
+      for (const [i, [fx, fy]] of L.flags.entries()) {
+        clear(); A.reset(); A.start(); A.god = false; A.noAmbush = true;
+        const on = A.toys.filter(e => Math.abs(e.x + e.w / 2 - fx) < 70 && Math.abs(e.y + e.h - fy) < 40);
+        A.warp(fx, fy); const w = A.hero.wind; step(480);
+        const lost = A.toys.length ? w - A.hero.wind : 0;
+        if (on.length || lost > 0 || A.deaths) bad += ` flag ${i + 1}: ${on.map(e => e.type).join()} lost ${lost}`;
+      }
+      rec('no toy waits on a flag, and 8 s standing at one costs nothing', !bad, bad || `${L.flags.length} flags`);
+    }
+    {
+      // with the stick at rest he turns to a stopped boss beside him
+      lair(); A.god = true; const k = A.boss; let ok = 0;
+      for (const side of [-1, 1]) {
+        Object.assign(k, { mode: 'stuck', m: 9, open: 9, marked: 2, x: L.boss.arena + 200, y: L.boss.floor - k.h }); A.marks.length = A.foe.length = A.shots.length = 0; step(1);
+        const p = A.hero; p.x = side < 0 ? k.x + k.w + 40 : k.x - p.w - 40; p.y = L.boss.floor - p.h - (swims ? 20 : 0); p.vx = 0; p.facing = -side; if (swims) k.y = p.y - 2; p.shots = 20; p.cool = 0;
+        clear(); A.keys.fire = true; step(2); clear(); if (p.facing === side) ok++;
+      }
+      rec('with the stick at rest he turns to an open boss beside him', ok === 2, `${ok} of 2 sides`);
+    }
+    if (!swims) {
+      // a second press hard on the heels of the jump still carries as far as a well timed one
+      const far = (gapFrames, hold) => {
+        calm(); A.warp(L.boss.arena + 60, L.boss.floor); A.boss.mode = 'gone'; step(10); const x0 = A.hero.x;
+        for (let i = 0; i < 90; i++) { A.keys.right = true; A.keys.jump = gapFrames ? i < hold || (i >= gapFrames && i < gapFrames + 12) : i < 24; step(1); if (i > 3 && A.hero.ground) break; }
+        clear(); return A.hero.x - x0;
+      };
+      const good = far(19, 17), quick = [far(7, 3), far(11, 5), far(14, 9)];
+      rec('a quick double tap carries as far as a well timed dash', quick.every(d => d > good - 12), `well timed ${good.toFixed(0)} px, quick ${quick.map(d => d.toFixed(0)).join(', ')}`);
+    }
+
     // the gun fires by itself when asked to, and not at a boss it cannot hurt
     {
       localStorage.setItem('ts-sw-auto', '1'); calm(); const e = A.toys[0], shot = () => A.hero.shots;

@@ -298,7 +298,7 @@
     secrets: along([[765, 170], [2270, 90], [3010, 140]]), secretName: 'sugar stars', secretColour: '#8dffb0',
     boss: {
       mark: 'spoon', rage: { style: 'hops', say: 'THE BEATER RUNS WILD' },
-      base: 'slam', trick: 'spin', enter: 'drop', summon: 'teeth', name: 'The Great Egg Beater', speed: 210, bite: 24, fall: 'unwind', cry: [300, 700, 0.5, 'square'], at: [4340 + MORE, 244], w: 56, h: 76, hp: 80, arena: 3820 + MORE, floor: 320,
+      base: 'slam', trick: 'spin', enter: 'drop', summon: 'teeth', name: 'The Great Egg Beater', speed: 210, bite: 24, fall: 'unwind', cry: [300, 700, 0.5, 'square'], at: [4340 + MORE, 244], w: 56, h: 76, hp: 68, sting: 0.75, arena: 3820 + MORE, floor: 320,
       draw(g, k) {
         // poses: ready (aim), striking, dazed (stuck), beaten; drawn facing left, 56 by 76
         const c = g.ctx, t = k.t, ready = k.mode === 'aim', strike = k.mode === 'strike', dazed = k.mode === 'stuck', dead = k.mode === 'dead';

@@ -244,7 +244,7 @@
   n: 0, id: 'tank', secret: true, name: 'The Fish Tank', hint: 'mind your air', next: 'The Stairs', onward: 'level3.html',
   tune: { bpm: 84, root: 50, prog: [0, -2, -4, -5], minor: true, wave: 'sine' },
   ambush: [
-    { lo: 1330, waves: [[['fish', 1500, 190], ['fish', 1700, 150]], [['diver', 1700, 320], ['fish', 1450, 160], ['clam', 1760, 320]]] },
+    { lo: 1330, waves: [[['fish', 1500, 190], ['fish', 1700, 150]], [['diver', 1612, 256], ['fish', 1450, 160], ['clam', 1545, 256]]] },
     { lo: 3140 + MORE, waves: [[['diver', 3560 + MORE, 320], ['fish', 3400 + MORE, 170]], [['fish', 3250 + MORE, 150], ['fish', 3550 + MORE, 180], ['clam', 3450 + MORE, 320]]] },
   ],
   world: { w: 4400 + MORE, h: 360 }, floor: 320, start: [60, 320],
@@ -277,7 +277,7 @@
   secrets: along([[660, 120], [1905, 70], [2968, 120]]), secretName: 'pearls',
   boss: {
     mark: 'mine', rage: { say: 'THE PIKE COMES THREE TIMES' },
-    base: 'lunge', trick: 'double', enter: 'glide', summon: 'fish', name: 'The Clockwork Pike', at: [4290 + MORE, 200], w: 76, h: 30, hp: 40, arena: 3760 + MORE, floor: 320,
+    base: 'lunge', trick: 'double', enter: 'glide', summon: 'fish', name: 'The Clockwork Pike', at: [4290 + MORE, 200], w: 76, h: 30, hp: 40, sting: 0.8, arena: 3760 + MORE, floor: 320,
     fall: 'belly', draw: pike,
   },
   exit: 'up', ownHero: true,

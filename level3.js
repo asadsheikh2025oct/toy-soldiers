@@ -42,11 +42,11 @@
   // in earnest: one bell under the gate, one over it, and a cannon that knows he is there
   const m4 = step(520, 36, 0); toys.push(['cannon', m4.x + 330, m4.y]);
   gates.push([m4.x + 370, m4.y - 150, 12, 130, 'both']); bells.push([m4.x + 440, m4.y - 14, 'both'], [m4.x + 372, m4.y - 184, 'both']);
-  solids.push([m4.x + 180, m4.y - 50, 70, 12, 'mat']); tips.push([m4.x + 30, 330, m4.y, 'TWO BELLS  -  ONE UNDER THE GATE, ONE ABOVE IT', 'both']);
+  solids.push([m4.x + 180, m4.y - 50, 70, 12, 'mat']); tips.push([m4.x + 30, 255, m4.y, 'TWO BELLS  -  ONE UNDER THE GATE, ONE ABOVE IT', 'both'], [m4.x + 290, 80, m4.y, 'FOR THE TOP BELL:  STAND AT THE GATE, HOP AND FIRE', 'both']);
   keys.push([m4.x + 480, m4.y - 34]);
   // the broken flight: too wide to jump, then prints that tear loose
   const m5 = step(130, 36, 165); flags.push([m5.x + 60, m5.y]); tips.push([m4.x + 400, 120, m4.y, 'JUMP AND DASH']);
-  brittle.push([m5.x + 190, m5.y + 6, 56, 10, 'print'], [m5.x + 290, m5.y + 14, 56, 10, 'print'], [m5.x + 390, m5.y + 22, 56, 10, 'print']); toys.push(['moth', m5.x + 300, m5.y - 80]);
+  brittle.push([m5.x + 190, m5.y + 6, 70, 10, 'print', 0.9], [m5.x + 302, m5.y + 14, 70, 10, 'print', 0.9], [m5.x + 414, m5.y + 22, 70, 10, 'print', 0.9]); toys.push(['moth', m5.x + 300, m5.y - 80]);
   const h = step(520, 36, 500); flags.push([h.x + 30, h.y]); toys.push(['moth', h.x + 150, h.y - 60], ['cannon', h.x + 260, h.y]);
   const i = step(110, 36, 56); secrets.push([i.x + 50, i.y - 90]);
   const j = step(260, 36, 56); keys.push([j.x + 130, j.y - 60]);
@@ -324,7 +324,7 @@
     },
     boss: {
       mark: 'marble', rage: { shed: true, say: 'ITS MARBLES SHAKE LOOSE' },
-      base: 'roll', trick: 'bounce', enter: 'roll', summon: 'beetle', name: 'The Marble Drum', speed: 190, fall: 'spill', cry: [90, 60, 0.7, 'square'], at: [arena + 440, floor - 56], w: 56, h: 56, hp: 22, arena, floor,
+      base: 'roll', trick: 'bounce', enter: 'roll', summon: 'beetle', name: 'The Marble Drum', speed: 190, fall: 'spill', cry: [90, 60, 0.7, 'square'], at: [arena + 440, floor - 56], w: 56, h: 56, hp: 20, sting: 0.75, markAt: 0.72, keep: 0.15, arena, floor,
       draw(g, k) {
         const ready = k.mode === 'aim', hit = k.mode === 'strike', dazed = k.mode === 'stuck';
         const a = hit ? k.t * 14 : ready ? k.t * 3 : k.t, red = k.flash ? '#fff' : '#a8433a';

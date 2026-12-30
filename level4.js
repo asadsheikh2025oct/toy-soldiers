@@ -309,7 +309,7 @@
     secrets: along([[700, 232], [1815, 130], [2660, 160]]), secretName: 'bath beads', secretColour: '#7fe0c0',
     boss: {
       mark: 'spout', rage: { style: 'slam', say: 'THE WHALE LEAPS' },
-      base: 'spit', trick: 'suck', enter: 'rise', summon: 'duck', name: 'The Wind-up Whale', bite: 16, fall: 'sink', cry: [180, 520, 0.9, 'sine'], at: [4300 + MORE, 264], w: 90, h: 56, hp: 26, arena: 3800 + MORE, floor: 320,
+      base: 'spit', trick: 'suck', enter: 'rise', summon: 'duck', name: 'The Wind-up Whale', bite: 16, fall: 'sink', cry: [180, 520, 0.9, 'sine'], at: [4300 + MORE, 264], w: 90, h: 56, hp: 36, sting: 0.7, keep: 0.15, arena: 3800 + MORE, floor: 320,
       draw(g, k) {
         const ready = k.mode === 'aim', hit = k.mode === 'stuck' && k.m > 1.25, dazed = k.mode === 'stuck' && !hit;
         const c = k.flash ? '#fff' : '#3f6f9a', swing = k.air ? Math.sin(k.t * 18) * 16 : ready ? -12 + Math.sin(k.t * 30) * 2 : dazed ? 14 : hit ? 6 : Math.sin(k.turn * 1.6) * (5 + k.wear * 7);     // the tail beats, harder as it weakens

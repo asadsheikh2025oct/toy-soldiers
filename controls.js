@@ -25,7 +25,6 @@
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, e => {
     if (begun || !e.isTrusted || (e.target && e.target.closest && e.target.closest('a'))) return;
     begun = true; setTimeout(() => Scenes.opening(), 0);
-    store.set('ts-last', 'index.html');                    // for "Continue" on the title screen (engine.js does the same)
   });
 
   // ------------------------------------------------------ the title screen --
@@ -224,7 +223,12 @@
     if (paused && thumbs.size) { thumbs.clear(); press(); }
     // the toys stopped in level 1 count towards the last card's total
     if (state !== 'clear') counted = false;
-    else if (!counted) { counted = true; store.set('ts-freed', String((+store.get('ts-freed') || 0) + stats.kills)); }
+    else if (!counted) {
+      counted = true; store.set('ts-freed', String((+store.get('ts-freed') || 0) + stats.kills));
+      // "Continue" on the title screen: finishing level 1 points it at the Bookcase. Only
+      // starting level 1 moves nothing, so a tap on the title never loses where he had got to.
+      const last = store.get('ts-last'); if (!last || last === 'index.html') store.set('ts-last', 'level2.html');
+    }
     if (id !== null && stick.y < 0 && !paused && state === 'play') {
       if (climbAt(player) || player.climb) { if (!jumpByStick) { jumpByStick = true; keys.jump = true; } }
     }

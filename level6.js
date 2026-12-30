@@ -446,11 +446,11 @@
       ['teeth', 3470, 320], ['moth', 3660, 150], ['teeth', 3930, 320], ['toaster', 3990, 320], ['cannon', 4060, 320], ['diver', 4120, 320], ['frog', 4180, 320], ['owl', 4020, 180]]).concat([
       ['diver', 3880, 166], ['moth', 4080, 70], ['cannon', 4270, 150], ['owl', 4440, 80], ['beetle', 3850, 320], ['toaster', 4040, 320], ['duck', 4290, 320], ['clam', 4480, 320], ['frog', 4640, 320],
       ['beetle', 5440, 320], ['diver', 5830, 320], ['duck', 6150, 320], ['moth', 6350, 190], ['owl', 6480, 170]]),
-    flags: along([[1500, 320], [2540, 320], [3200, 320], [4200, 320]]).concat([[3510, 320], [4800, 320], [5350, 320], [5800, 320], [6080, 320], [6630, 320]]).sort((a, b) => a[0] - b[0]),
+    flags: along([[1370, 320], [2540, 320], [3200, 320], [4200, 320]]).concat([[3510, 320], [4800, 320], [5350, 320], [5800, 320], [6080, 320], [6630, 320]]).sort((a, b) => a[0] - b[0]),
     keys: along([[735, 182], [1310, 138], [2000, 250], [2325, 200], [3080, 168], [3740, 204], [4150, 286], [2894, 164], [335, 194]]).concat([[4230, 116], [4152, 250], [5168, 232], [6442, 228]]),
     secrets: along([[1420, 170], [2325, 160], [3745, 170]]), secretName: 'old brass keys', secretColour: '#ffd36e',
     boss: {
-      base: 'winder', enter: 'thread', summon: 'teeth', name: 'The Great Winder', speed: 200, bite: 22, cry: [60, 420, 0.8, 'sawtooth'], at: [4790 + MORE, 240], w: 88, h: 80, hp: 72, arena: 4300 + MORE, floor: 320,
+      base: 'winder', enter: 'thread', summon: 'teeth', name: 'The Great Winder', speed: 200, bite: 22, cry: [60, 420, 0.8, 'sawtooth'], at: [4790 + MORE, 240], w: 88, h: 80, hp: 66, sting: 0.8, arena: 4300 + MORE, floor: 320,
       draw: winder,
     },
     exit: 'door', openExit: 'flat', finaleLength: 20,

@@ -1341,7 +1341,8 @@ function update(dt) {
     if (player.thrown) { player.vx = player.throwVx; player.facing = 1; }
 
     player.cool -= dt;
-    firing = ctl && keys.fire && player.cool <= 0 && player.spring > 0 && !player.climb;
+    const pulled = ctl && (keys.fire || autoFires());
+    firing = pulled && player.cool <= 0 && player.spring > 0 && !player.climb;
     // Grace ends on the first shot. It exists so a new player can find the
     // buttons before anything shoots, and a player who is firing has.
     if (firing) grace = 0;
@@ -1352,7 +1353,7 @@ function update(dt) {
     // what to do: an empty gun that refuses in silence teaches nothing.
     if (keys.fire && ctl && player.spring <= 0 && !player.dry) { player.dry = true; Sfx.dry(); }
     if (!keys.fire) player.dry = false;
-    if (!keys.fire && player.spring < SPRING) {
+    if (!keys.fire && !pulled && player.spring < SPRING) {
       player.rewind += dt;
       if (player.rewind >= REWIND_STEP) {
         player.rewind -= REWIND_STEP; player.spring++; player.glint = 0.06; Sfx.rewind();
@@ -4641,7 +4642,6 @@ function launch() {
   if (!splash || splash.dataset.gone) return;
   splash.dataset.gone = '1';
   started = true;
-  if (!CLASSIC) store.set('ts-last', 'index.html');      // for Continue
   Sfx.init();
   // The jingle on the first tap, the music after it (phase 4 round 2):
   // the jingle was written in round 1 and never called.
@@ -4708,7 +4708,7 @@ function paintSwitch(sw) {
 function addSwitch(id, label, code, o = {}) {
   if (switches.some(s => s.id === id || s.code === code) || code === 'KeyH') throw new Error(`switch ${id} or key ${code} taken`);
   const sw = { id, label, code, btn: null, words: o.words || ['on', 'off'], change: o.change || null };
-  settings[id] = store.get('ts-sw-' + id) !== '0';
+  settings[id] = o.off ? store.get('ts-sw-' + id) === '1' : store.get('ts-sw-' + id) !== '0';     // `o.off`: off until asked for
   if (optionsBox) {
     sw.btn = document.createElement('button');
     sw.btn.className = 'option'; sw.btn.id = `sw-${id}-btn`;
@@ -4740,6 +4740,16 @@ addSwitch('drain', 'Wind runs down', 'KeyU', { change(on) {
 // Round 11: the carousel and its tin spider at the toy box (ROUND-11-DESIGN.md).
 // Read when the level next starts; off, the level is exactly as before.
 addSwitch('boss', 'Carousel at the toy box', 'KeyC');
+// "Fire by itself", as the other levels have it (the same kept setting): while a
+// toy is ahead of him, in reach and on the screen, the trigger is held for him.
+// It lets go on an empty spring until the key has wound most of it back.
+if (!CLASSIC) addSwitch('auto', 'Fire by itself', 'KeyO', { off: true });
+let autoSpent = false;
+function autoFires() {
+  if (!settings.auto || player.climb) return false;
+  if (player.spring <= 0) autoSpent = true; else if (player.spring >= SPRING * 0.6) autoSpent = false;
+  return !autoSpent && enemies.some(e => e.alive && !sealed(e) && onScreen(e) && (cx(e) - cx(player)) * player.facing > 0 && Math.abs(cx(e) - cx(player)) < FIRE_RANGE && Math.abs(cy(e) - cy(player)) < 40);
+}
 
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).
