@@ -372,12 +372,9 @@ const Over = (() => {
     for (const c of spawn.checks) { const x = L + c.x / end * width; ctx.fillStyle = '#c9d2e3'; ctx.fillRect(x, y - 8, 2, 14); ctx.fillRect(x + 2, y - 8, 6, 4); }
     for (const fx of falls) { const x = Math.round(L + fx / end * width); ctx.fillStyle = '#ff7a5e'; ctx.fillRect(x - 5, y + 2, 10, 3); ctx.fillRect(x - 6, y - 1, 4, 4); }
     const n = found().length;
-    ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = falls.length ? '#ff9a80' : '#9aa3b8';
-    ctx.fillText(falls.length ? `\u25AC fell here (${falls.length})` : 'no falls', L, y + 17);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = n ? '#ffd36e' : '#9aa3b8';
-    ctx.fillText(`brass buttons ${'\u25CF'.repeat(n)}${'\u25CB'.repeat(3 - n)}`, L + width, y + 17);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#c9d2e3'; ctx.fillText(More.line(), W / 2, y + 30);
+    Lettering.draw(ctx, falls.length ? `\u25AC fell here (${falls.length})` : 'no falls', L, y + 17, { size: 7.6, colour: falls.length ? '#ff9a80' : '#9aa3b8' });
+    Lettering.draw(ctx, `brass buttons ${'\u25CF'.repeat(n)}${'\u25CB'.repeat(3 - n)}`, L + width, y + 17, { size: 7.6, colour: n ? '#ffd36e' : '#9aa3b8', align: 'right' });
+    Lettering.draw(ctx, More.line(), W / 2, y + 30, { size: 7.6, colour: '#c9d2e3', align: 'center' });
   }
 
   // ------------------------------------------------------- enemy shots ------
@@ -598,10 +595,10 @@ const More = (() => {
     ctx.save();
     ctx.fillStyle = `rgba(8,6,16,${t < 1.8 ? 0.94 : 0.94 * (OPEN - t) / 0.6})`;
     ctx.beginPath(); ctx.rect(0, 0, View.w, View.h); ctx.arc(x, y, r, 0, Math.PI * 2, true); ctx.fill();
-    ctx.textAlign = 'center'; ctx.globalAlpha = Math.min(1, t * 2, (OPEN - t) * 2);
-    ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 20px system-ui'; ctx.fillText('THE BEDROOM FLOOR', View.w / 2, 70);
-    ctx.fillStyle = '#c9d2e3'; ctx.font = '11px system-ui'; ctx.fillText('wound up and ready', View.w / 2, 90);
-    ctx.textAlign = 'left'; ctx.restore();
+    ctx.globalAlpha = Math.min(1, t * 2, (OPEN - t) * 2);
+    Lettering.draw(ctx, 'THE BEDROOM FLOOR', View.w / 2, 70, { size: 14, colour: '#ffd36e', align: 'center' });
+    Lettering.draw(ctx, 'wound up and ready', View.w / 2, 90, { colour: '#c9d2e3', align: 'center' });
+    ctx.restore();
   }
   // Brass cogs and keys burst out of the toy box as he lands in it.
   function ending(t) {

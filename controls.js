@@ -23,8 +23,9 @@
   // A real tap only (e.isTrusted), so a test's made-up events start no story.
   let begun = false;
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, e => {
-    if (begun || !e.isTrusted) return;
+    if (begun || !e.isTrusted || (e.target && e.target.closest && e.target.closest('a'))) return;
     begun = true; setTimeout(() => Scenes.opening(), 0);
+    store.set('ts-last', 'index.html');                    // for "Continue" on the title screen (engine.js does the same)
   });
 
   // ------------------------------------------------------ the title screen --
@@ -105,7 +106,7 @@
   const knob = document.createElement('i'); ring.appendChild(knob);
   stage.appendChild(zone); stage.appendChild(ring);
   const DEAD = 9, REACH = 40, UP = 24;
-  let id = null, ox = 0, oy = 0;
+  let id = null, ox = 0, oy = 0, far = 0, going = 0;       // going: the way he last ran under this thumb; far: how far over it went
   const stick = { x: 0, y: 0 };
   function home() {
     ring.classList.remove('live'); ring.style.left = ring.style.top = ''; knob.style.transform = '';
@@ -126,12 +127,20 @@
   zone.addEventListener('pointerdown', e => {
     e.preventDefault(); input.touch = true;
     if (paused) { unpause(); return; }
-    id = e.pointerId; ox = e.clientX; oy = e.clientY;
+    id = e.pointerId; going = 0; ox = far = e.clientX; oy = e.clientY;
     try { zone.setPointerCapture(id); } catch (err) { /* a synthetic event */ }
     ring.style.left = ox + 'px'; ring.style.top = oy + 'px'; ring.classList.add('live');
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== id) return;
+    // Twelve pixels back the other way turns him round, however far over the
+    // thumb was (REVIEW-FABLE bug 8: it took about fifty).
+    const x = e.clientX;
+    if (!going) far = x;
+    else {
+      far = going > 0 ? Math.max(far, x) : Math.min(far, x);
+      if ((far - x) * going >= 12) { ox = x + going * 20; far = x; going = -going; ring.style.left = ox + 'px'; }
+    }
     let dx = e.clientX - ox, dy = e.clientY - oy;
     const d = Math.hypot(dx, dy);
     // The ring follows a thumb that travels, so turning back is immediate.
@@ -139,6 +148,7 @@
                      ring.style.left = ox + 'px'; ring.style.top = oy + 'px'; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     apply(dx, dy);
+    if (stick.x) going = stick.x;
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, release);
   zone.addEventListener('touchstart', stop, { passive: false });
@@ -147,9 +157,43 @@
   // Stick up is a jump press only where there is something to climb, so
   // pushing up in the open never hops.
   let jumpByStick = false, jumpPad = false;
-  const jumpBtn = document.querySelector('.pad.jump');
-  jumpBtn.addEventListener('pointerdown', () => { jumpPad = true; });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEventListener(ev, () => { jumpPad = false; });
+
+  // ------------------------------------------ one thumb, both buttons ----
+  // Laid across the gap it presses fire and jump; slid from fire onto jump it
+  // jumps with the gun still going. Fire holds until the thumb lifts, jump
+  // while the thumb is on it. game.js handles the plain press of each button
+  // first; this adds the rest, and has the last word. (engine.js has the same.)
+  const pads = [...document.querySelectorAll('.pad')].map(el => ({ el, k: el.dataset.key, side: el.parentElement }));
+  const thumbs = new Map(), pressed = new Set(), leftSide = document.querySelector('.touch.left');
+  function press() {
+    const now = new Set(); for (const t of thumbs.values()) for (const k of t.on) now.add(k);
+    for (const q of pads) {
+      const on = now.has(q.k);
+      if (on || pressed.has(q.k)) { keys[q.k] = on; q.el.classList.toggle('down', on); }
+      if (on) pressed.add(q.k); else pressed.delete(q.k);
+    }
+    jumpPad = now.has('jump');
+  }
+  function feel(t, e) {
+    const x = e.clientX, y = e.clientY, r = Math.max(12, Math.min(24, Math.max(e.width || 0, e.height || 0) / 2)), on = new Set();
+    for (const q of pads) {
+      if (q.side !== t.side) continue;
+      const a = q.el.getBoundingClientRect(), f = (q.el.firstElementChild || q.el).getBoundingClientRect();
+      if (x >= a.left && x < a.right && y >= a.top && y < a.bottom) on.add(q.k);
+      else if (t.side !== leftSide && x + r > f.left && x - r < f.right && y + r > f.top && y - r < f.bottom) on.add(q.k);
+    }
+    if (!on.size) return;                                   // slid off everything: as it was
+    if (t.on.has('fire')) on.add('fire');
+    t.on = on;
+  }
+  for (const { el, side, k } of pads) {
+    // a tap that ends a pause presses nothing, so ask before game.js ends it
+    let wasPaused = false;
+    el.addEventListener('pointerdown', () => { wasPaused = paused; }, true);
+    el.addEventListener('pointerdown', e => { if (wasPaused || paused) return; const t = { side, on: new Set([k]) }; thumbs.set(e.pointerId, t); if (e.isTrusted) feel(t, e); press(); });
+    el.addEventListener('pointermove', e => { const t = thumbs.get(e.pointerId); if (t) { feel(t, e); press(); } });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, e => { thumbs.delete(e.pointerId); press(); });
+  }
 
   // ---------------------------------------------------- game controllers --
   // PlayStation and Xbox pads over Bluetooth or a cable: left stick or the
@@ -175,7 +219,12 @@
     if (b(0) && splash && !splash.dataset.gone) launch();
     if (b(0) && state === 'clear' && outro && outro.t >= OUTRO.end) { reset(); resumeMusic(); }
   }
+  let counted = false;
   (function tickPad() {
+    if (paused && thumbs.size) { thumbs.clear(); press(); }
+    // the toys stopped in level 1 count towards the last card's total
+    if (state !== 'clear') counted = false;
+    else if (!counted) { counted = true; store.set('ts-freed', String((+store.get('ts-freed') || 0) + stats.kills)); }
     if (id !== null && stick.y < 0 && !paused && state === 'play') {
       if (climbAt(player) || player.climb) { if (!jumpByStick) { jumpByStick = true; keys.jump = true; } }
     }

@@ -323,8 +323,45 @@ body.paused .l1-menu { display: flex; }
 @media (max-height: 400px) {
   .stage.over .splash { justify-content: flex-start; padding: 6px 0 0; }
   .stage.over .splash h1 { font-size: 1.7rem; }
-  .stage.over .splash .go { order: 1; }
+  .stage.over .splash .start { order: 1; }
   /* on the taller phones the house sits lower, leaving open wall under the title to tap */
   .stage.over .splash .chips { margin-top: max(2px, calc(100vh - 340px)); }
   .stage.over .splash .controls { order: 2; margin: auto 0 6px; }
 }
+
+/* ===== The game's own letters on the page (lettering.js) =====
+   --lu is the size of one letter pixel. */
+.lettered { position: relative; line-height: 0; letter-spacing: 0; }
+.lt-words { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+canvas.lt-art { display: inline-block; vertical-align: top; object-fit: fill; image-rendering: auto; touch-action: auto; pointer-events: none; }
+.stage.over .splash { --lu: clamp(1.4px, min(100vh / 195, 100vw / 300), 3px); }
+.stage.over .splash .lettered { opacity: 1; animation: none; }
+.stage.over .splash h1.lettered { font-size: 0; }
+
+/* level 1's title: the logo, and the words in the same letters */
+.stage.over .splash h1[data-logo] { --lu: clamp(2px, min(100vh / 125, 100vw / 252), 6px); margin-top: 4px; }
+.stage.over .splash .start { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.stage.over .splash .go.lettered { padding: 6px 10px 4px; }
+.stage.over .splash .controls { --lu: clamp(1.2px, 100vh / 260, 2px); }
+.continue { display: block; padding: 11px 12px 9px; border-radius: 22px; border: 2px solid #fff1b8; background: #ffd36e; text-decoration: none; touch-action: manipulation; }
+.continue[hidden] { display: none; }
+.continue:active { background: #fff1b8; }
+
+/* level 1's bar */
+.stage.over .hud { --lu: var(--u); }
+.stage.over .hud .name.lettered, .stage.over .hud .res.lettered, .stage.over .hud .hot.lettered { height: calc(12 * var(--u)); padding-top: calc(3 * var(--u)); line-height: 0; }
+.stage.over .hud .chain.lettered { padding: calc(2 * var(--u)) calc(3 * var(--u)) 0; line-height: 0; }
+
+/* level 1's pause screen: the other levels' column, the rest behind "More" */
+.stage.over .l1-menu .l1-row { flex-direction: column; gap: 7px; }
+.stage.over .l1-menu .l1-row button, .stage.over .l1-menu .l1-back { width: 190px; min-width: 0; padding: 8px 0; font: bold 14px system-ui; border-radius: 20px; border: 1px solid #c9d2e3; background: #14183a; color: #f4ecd8; }
+.stage.over .l1-menu .l1-row button.main { border-color: #ffd36e; color: #ffd36e; }
+.l1-foot { display: flex; gap: 6px; width: 190px; }
+.stage.over .l1-menu .l1-foot button { width: auto; flex: 1 1 0; }
+.stage.over .l1-menu .options, .stage.over .l1-menu .l1-back { display: none; }
+.stage.over .l1-menu.more .l1-row { display: none; }
+.stage.over .l1-menu.more .options { display: grid; }
+.stage.over .l1-menu.more .l1-back { display: block; }
+@media (max-height: 340px) { .stage.over .l1-menu .l1-row { gap: 5px; } .stage.over .l1-menu .l1-row button { padding: 7px 0; } }
+/* the offer to install keeps to its corner, clear of the logo */
+#install-app { max-width: 124px !important; font-size: 11px !important; line-height: 1.25 !important; }

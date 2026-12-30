@@ -151,7 +151,7 @@ async function runOverhaulTests() {
 
     // the last pieces of level 1
     rec('the soldier has a crouch, a brake, a fidget and a tired run',
-        !!Soldier.clips.brake && !!Soldier.clips.runTired && Soldier.clips.rise.frames[0][0] === 'crouch' && Soldier.clips.idle.frames.some(f => f[0] === 'fidget2'), '');
+        !!Soldier.clips.brake && !!Soldier.clips.runTired && !!Soldier.poses.crouch && Soldier.clips.rise.frames[0][0] === 'rise1' && Soldier.clips.idle.frames.some(f => f[0] === 'fidget2'), '');
     reset(); started = true; keys.right = true; player.wind = 20; for (let i = 0; i < 30; i++) { update(1 / 60); artDt = 1 / 60; draw(); }
     const tired = art.anim.name; keys.right = false;
     for (let i = 0; i < 3; i++) { update(1 / 60); artDt = 1 / 60; draw(); }

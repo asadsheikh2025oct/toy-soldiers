@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Toy Soldiers">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="lettering.js"></script>
 <script src="pwa.js" defer></script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -51,26 +52,30 @@
 
     <div id="splash" class="splash">
       <canvas id="title-art" width="480" height="270" aria-hidden="true"></canvas>
-      <h1>TOY SOLDIERS</h1>
-      <p class="lvl">Level 1 · The Bedroom Floor</p>
+      <h1 data-logo>TOY SOLDIERS</h1>
+      <p class="lvl" data-letter="7" data-colour="#c9d2e3">Level 1 · The Bedroom Floor</p>
       <!-- The house: a room a level (housemap.js). -->
       <div class="chips" aria-label="The levels"></div>
       <!-- The three controls, in the words of the device (stage D). -->
       <ul class="controls keys">
-        <li><kbd>←</kbd><kbd>→</kbd> move</li>
-        <li><kbd>SPACE</kbd> jump, and climb</li>
-        <li><kbd>J</kbd> fire</li>
-        <li><kbd>P</kbd> pause</li>
+        <li><kbd>←</kbd><kbd>→</kbd> <span data-letter="7">move</span></li>
+        <li><kbd>SPACE</kbd> <span data-letter="7">jump, and climb</span></li>
+        <li><kbd>J</kbd> <span data-letter="7">fire</span></li>
+        <li><kbd>P</kbd> <span data-letter="7">pause</span></li>
       </ul>
       <ul class="controls pads">
-        <li class="by-pad"><i>◀</i><i>▶</i> move</li>
-        <li class="by-stick"><i class="st">✥</i> slide to move, up to climb</li>
-        <li><i class="j">▲</i> jump</li>
-        <li><i class="f">●</i> fire</li>
-        <li><i class="p"></i> pause</li>
+        <li class="by-pad"><i>◀</i><i>▶</i> <span data-letter="7">move</span></li>
+        <li class="by-stick"><i class="st">✥</i> <span data-letter="7">slide to move, up to climb</span></li>
+        <li><i class="j">▲</i> <span data-letter="7">jump</span></li>
+        <li><i class="f">●</i> <span data-letter="7">fire</span></li>
+        <li><i class="p"></i> <span data-letter="7">pause</span></li>
       </ul>
-      <p class="go keys">Press any key to start</p>
-      <p class="go pads">Tap to start</p>
+      <!-- Back to the last level played (game.js, CONTINUE). -->
+      <div class="start">
+        <a id="continue-btn" class="continue" href="level2.html" hidden>Continue</a>
+        <p class="go keys" data-letter="7">Press any key to start</p>
+        <p class="go pads" data-letter="7">Tap to start</p>
+      </div>
     </div>
   </div>
 <script src="pose.js"></script>

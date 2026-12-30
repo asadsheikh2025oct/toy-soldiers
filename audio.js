@@ -566,6 +566,50 @@ const Sfx = {
 // Sketch A (E minor) came out in round 3: Fahad picked B, and a switch
 // that could only bring back the sketch he passed over had nothing left to
 // choose. It is in git at ex-r2.
+// THE VOICES OF LEVELS 2 TO 6 AND THE TANK (REVIEW-FABLE, improvement 6). Kept apart
+// from Sfx, whose set test-audio.js pins by name to what game.js calls. A
+// sound for each gun, one for each way a toy warns, and the dash.
+const LevelSfx = {
+  // a glass marble flicked off a thumb: a hard click with a ring to it
+  marble() {
+    const f = Audio2.vary(2350, 0.05);
+    Audio2.tone(f, f * 0.94, 0.12, 'sine', 0.04);
+    Audio2.tone(f * 1.51, f * 1.5, 0.06, 'sine', 0.022);
+    Audio2.tone(900, 700, 0.03, 'triangle', 0.03);
+    Audio2.tone(f * 1.12, f * 1.1, 0.07, 'sine', 0.026, 0.085);    // it clicks against the next one
+  },
+  // a bubble leaving a wire loop: a round rising blip, no edge on it
+  bubble() {
+    const f = Audio2.vary(330, 0.08);
+    Audio2.tone(f * 1.7, f * 2.9, 0.06, 'sine', 0.05);
+    Audio2.tone(f * 2.6, f * 4.6, 0.09, 'sine', 0.05, 0.075);      // and it closes behind itself
+  },
+  // a rubber band let go: a snap, then the twang falling away
+  band() {
+    const f = Audio2.vary(185, 0.05);
+    Audio2.hiss(0.018, 0.07, 2600, 10000);
+    Audio2.tone(f * 1.25, f, 0.2, 'sawtooth', 0.034, 0.008);
+    Audio2.tone(f * 3.75, f * 3, 0.13, 'triangle', 0.022, 0.008);
+  },
+  // the spring dash: his key spinning, and the air he leaves behind
+  dash() {
+    Audio2.hiss(0.2, 0.075, 500, 3400);
+    Audio2.tone(240, 900, 0.15, 'triangle', 0.03);
+    Audio2.ratchet(7, 0.13, 3200, 0.022, 0.6);
+  },
+  // --- what a toy does just before it acts, by the way it behaves -------
+  // paper and tin wings beating
+  warnWings() { for (let i = 0; i < 6; i++) Audio2.hiss(0.028, 0.042, 1300 + i * 170, 5200, i * 0.055); Audio2.tone(780, 1240, 0.3, 'sine', 0.014); },
+  // a key wound up tight: clicks climbing with a note under them
+  warnAim() { Audio2.ratchet(5, 0.3, 1500, 0.035, 0.8); Audio2.tone(250, 500, 0.34, 'square', 0.016); },
+  // a lid straining on its hinge
+  warnLid() { Audio2.tone(118, 176, 0.36, 'sawtooth', 0.026); Audio2.tone(620, 880, 0.3, 'triangle', 0.018, 0.05); },
+  // teeth and tin legs chattering on the spot
+  warnRush() { for (let i = 0; i < 7; i++) Audio2.tin(i % 2 ? 1150 : 920, 0.03, 0.026, i * 0.05); },
+  // a spring pressed flat
+  warnSpring() { Audio2.tone(560, 190, 0.26, 'triangle', 0.05); Audio2.tone(1120, 380, 0.22, 'sine', 0.016); },
+};
+
 const Music = (() => {
   'use strict';
   const BPM = 152, STEP = 60 / BPM / 4, BAR = 16;

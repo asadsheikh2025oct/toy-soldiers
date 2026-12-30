@@ -299,7 +299,7 @@ const STAGGER_SECS = 0.5;
 // stopped to aim. Behind a toggle like stagger: G on a keyboard, ?aim=free in
 // the address.
 const settings = { stagger: !/[?&]stagger=0\b/.test(location.search),
-                   shake: (() => { try { return localStorage.getItem('ts-shake') !== '0'; } catch (e) { return true; } })(),
+                   shake: (() => { try { return ((!CLASSIC && localStorage.getItem('ts-sw-shake')) || localStorage.getItem('ts-shake')) !== '0'; } catch (e) { return true; } })(),
                    planted: !/[?&]aim=free\b/.test(location.search),
                    // A phone or a tablet: where the camera holds the hero (below).
                    touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches };
@@ -1619,8 +1619,8 @@ function update(dt) {
     // already plays at the touch below. This line used to call it here too,
     // so the level ended on the same sound as freeing a toy halfway through.
     state = 'clear'; Sfx.levelClear();
-    // stars for the level map: cleared, without a collapse, all three buttons
-    if (!CLASSIC) try { const s = 1 + (stats.deaths === 0 ? 1 : 0) + ((JSON.parse(localStorage.getItem('ts-buttons-1') || '[]')).length >= 3 ? 1 : 0); localStorage.setItem('ts-bedroom-stars', Math.max(s, +localStorage.getItem('ts-bedroom-stars') || 0)); } catch (e) { /* blocked */ }
+    // stars for the level map: cleared, ever without a collapse, all three buttons
+    if (!CLASSIC) try { const s = 1 + (stats.deaths === 0 || cleanBefore(readBest()) ? 1 : 0) + ((JSON.parse(localStorage.getItem('ts-buttons-1') || '[]')).length >= 3 ? 1 : 0); localStorage.setItem('ts-bedroom-stars', Math.max(s, +localStorage.getItem('ts-bedroom-stars') || 0)); } catch (e) { /* blocked */ }
     // The sting is the music's full stop; it comes back with the next run
     // (REVIEW-L1-R5, N7).
     Music.stop();
@@ -4248,8 +4248,8 @@ function drawOutro() {
 }
 
 // THE CLEAR SCREEN, as the other levels draw theirs: sharp words on a layer of
-// their own, a deep navy dim, three stars stamped in, him cheering on the left,
-// and (level 1's own) the rank on the right. Laid out in 640 x 360.
+// their own, a deep navy dim, three stars stamped in, each named for what it
+// is for, him cheering on the left. Laid out in 640 x 360.
 let sharpOver = null;
 function clearLayer() {
   const stage = document.querySelector('.stage');
@@ -4283,6 +4283,7 @@ function starShape(x, y, r, colour) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
   ctx.fill();
 }
+const cleanBefore = b => !!(b && b.marks && b.marks.clean);
 function drawClearCard() {
   if (!outro) beginOutro();
   const t = outro.t, r = runScore();
@@ -4292,58 +4293,55 @@ function drawClearCard() {
   More.ending(t);
   ctx.globalAlpha = fade;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd36e'; ctx.font = 'bold 32px system-ui';
-  ctx.fillText('LEVEL CLEAR', W / 2, 50);
-  // the stars the map keeps: cleared, without a collapse, all three buttons
-  const earned = 1 + (stats.deaths === 0 ? 1 : 0) + (Over.found().length >= 3 ? 1 : 0);
-  for (let i = 0; i < 3; i++) {
-    const x = W / 2 + (i - 1) * 40, u = Math.max(0, Math.min(1, (t - OUTRO.panel - i * 0.35) / 0.25));
-    starShape(x, 75, 15, 'rgba(255,255,255,0.14)');
-    if (i < earned && u > 0) {
-      starShape(x, 75, 15 * (1 + (1 - u) * 1.6), '#ffd36e');
-      if (u < 1) { ctx.strokeStyle = `rgba(255,230,150,${1 - u})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, 75, 16 + u * 21, 0, 7); ctx.stroke(); }
+  const say = (text, x, y, size, colour, align = 'center') => Lettering.draw(ctx, text, x, y, { size, colour, align });
+  Lettering.draw(ctx, 'LEVEL CLEAR', W / 2, 50, { size: 28, colour: '#ffd36e', align: 'center', shadow: true });
+  // the three stars the map keeps, each beside what it is for
+  const found = Over.found().length;
+  const rows = [
+    ['CLEARED', true, ''],
+    ['NO COLLAPSES', stats.deaths === 0 || cleanBefore(outro.was), stats.deaths ? `${stats.deaths}` : ''],     // once earned, kept
+    ['ALL 3 BRASS BUTTONS', found >= 3, found >= 3 ? '' : `${found} OF 3`],
+  ];
+  rows.forEach(([label, got, note], i) => {
+    const x = W / 2 - 128, y = 77 + i * 25, u = Math.max(0, Math.min(1, (t - OUTRO.panel - i * 0.35) / 0.25));
+    ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(x - 16, y - 11, 283, 21);
+    starShape(x, y, 10.7, 'rgba(255,255,255,0.16)');
+    if (got && u > 0) {
+      starShape(x, y, 10.7 * (1 + (1 - u) * 1.6), '#ffd36e');
+      if (u < 1) { ctx.strokeStyle = `rgba(255,230,150,${1 - u})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12 + u * 18, 0, 7); ctx.stroke(); }
     }
-  }
+    say(label, x + 21, y + 5, 28 / 3, got ? '#f4ecd8' : '#9aa3b8', 'left');
+    if (note) say(note, W / 2 + 123, y + 5, 28 / 3, '#ff9a80', 'right');
+  });
   // him, cheering, drawn at the other levels' size
   ctx.save(); ctx.scale(4 / 3, 4 / 3);
   Soldier.sheet.blit(ctx, 'cheer' + (1 + Math.floor(performance.now() / 125) % 5), 1, Math.round(W * 0.075), 130 - Soldier.box.h);
+  ctx.fillStyle = '#b48a52'; ctx.fillRect(W * 0.075 - 10, 130, Soldier.box.w + 20, 3);
+  ctx.fillStyle = '#5a3b26'; ctx.fillRect(W * 0.075 - 10, 133, Soldier.box.w + 20, 4);
   ctx.restore();
   ctx.globalAlpha = 1;
-  const toys = enemies.length;
-  const acc = stats.aimed ? `   accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%` : '';
+  const toys = enemies.length, dot = '  \u00b7  ';
   const lines = [
-    `toys stopped ${stats.kills}/${toys}`,
-    `rescued ${stats.rescued}/${rescues.length}`,
-    `time ${stats.time.toFixed(1)}s`,
-    `collapses ${stats.deaths}` + (stats.rescues ? `   helping hands ${stats.rescues}` : '') + acc,
+    [`toys stopped ${stats.kills}/${toys}`, `rescued ${stats.rescued}/${rescues.length}`, `time ${stats.time.toFixed(1)}s`],
+    [stats.aimed && `accuracy ${Math.round(stats.aimedHits / stats.aimed * 100)}%`,
+      stats.chainBest >= 2 && `longest chain \u00d7${stats.chainBest}`, stats.rescues && `helping hands ${stats.rescues}`].filter(Boolean),
   ];
-  ctx.textAlign = 'center'; ctx.font = '16px system-ui'; ctx.fillStyle = '#f4ecd8';
-  lines.forEach((l, i) => { if (t >= OUTRO.lines + i * OUTRO.line) ctx.fillText(l, W / 2, 108 + i * 20); });
-  if (t >= OUTRO.rank) {
-    ctx.fillStyle = '#c9d2e3'; ctx.font = 'bold 13px system-ui'; ctx.fillText('RANK', W * 0.85, 108);
-    ctx.fillStyle = r.colour; ctx.font = 'bold 60px system-ui'; ctx.fillText(r.rank, W * 0.85, 166);
-  }
+  lines.forEach((l, i) => { if (t >= OUTRO.lines + i * OUTRO.line * 2) say(l.join(dot), W / 2, 157 + i * 16, 9, i ? '#c9d2e3' : '#f4ecd8'); });
+  if (t >= OUTRO.rank) { say('RANK', W * 0.85, 100, 9, '#c9d2e3'); say(r.rank, W * 0.85, 158, 46, r.colour); }
   if (t >= OUTRO.best && outro.best) {
     const b = outro.best, nw = outro.stored ? [outro.newTime && 'TIME', outro.newRank && 'RANK'].filter(Boolean) : [];
-    ctx.font = 'bold 15px system-ui';
-    ctx.fillStyle = nw.length || (!outro.was && outro.stored) ? '#ffd36e' : '#c9d2e3';
-    ctx.fillText(!outro.stored ? 'your best cannot be kept on this device'
+    say(!outro.stored ? 'your best cannot be kept on this device'
       : !outro.was ? `first clear!  beat ${b.time.toFixed(1)}s next time`
-      : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s · best rank ${b.rank}`, W / 2, 194);
-    const line = marksLine();
-    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'left';
-    let x = W / 2 - line.width / 2;
-    for (const s of line.segs) { ctx.fillStyle = s.gold ? '#ffd36e' : '#9aa3b8'; ctx.fillText(s.text, x, 213); x += ctx.measureText(s.text).width; }
-    ctx.textAlign = 'center';
+      : (nw.length ? `NEW BEST ${nw.join(' AND ')}!   ` : '') + `best time ${b.time.toFixed(1)}s${dot}best rank ${b.rank}`,
+    W / 2, 195, 9.4, nw.length || (!outro.was && outro.stored) ? '#ffd36e' : '#c9d2e3');
   }
   if (t >= OUTRO.end) {
     const left = toys - stats.kills, going = `${left} ${left === 1 ? 'toy' : 'toys'} still going`;
-    ctx.font = '13px system-ui'; ctx.fillStyle = '#c9d2e3';
-    ctx.fillText(r.rank === 'A' && !left ? 'Level 1 of 6 - every toy stopped, at an A: the bedroom floor at its best.'
+    say(r.rank === 'A' && !left ? 'Every toy stopped, at an A: the bedroom floor at its best.'
       : r.rank === 'A' ? `Level 1 of 6 - an A, with ${going}.`
-      : `Level 1 of 6 - for a better rank: ${rankLever(r)}.`, W / 2, 232);
+      : `Level 1 of 6 - for a better rank: ${rankLever(r)}.`, W / 2, 215, 8.4, '#c9d2e3');
   }
-  if (t >= OUTRO.best) Over.strip(254);
+  if (t >= OUTRO.best) Over.strip(244);
   ctx.textAlign = 'left';
 }
 
@@ -4386,6 +4384,13 @@ function drawOverlays() {
     const fade = Math.min(1, (hint.until - stats.time) / 0.6);
     ctx.save();
     ctx.globalAlpha = fade;
+    if (!CLASSIC) {   // in the game's own letters, one letter pixel to one of the picture's
+      const size = 7 * H / View.h, w = Math.max(200, Lettering.width(hint.text, size) + 28);
+      ctx.fillStyle = 'rgba(8,10,26,0.75)'; ctx.fillRect(W / 2 - w / 2, 44, w, 24);
+      Lettering.draw(ctx, hint.text, W / 2, 61, { size, colour: '#ffd36e', align: 'center' });
+      ctx.restore();
+      return;
+    }
     // Sized to the words: "←  PRESS  SPACE  ON THE CABLE" is wider than "▲".
     ctx.font = 'bold 13px system-ui';
     const hw = Math.max(260, Math.ceil(ctx.measureText(hint.text).width) + 28);
@@ -4410,6 +4415,12 @@ function drawOverlays() {
 // 60 times a second and restarts the wind bar's CSS transition on every one, so
 // the nodes are made once and only touched when a value actually changes.
 let hudNodes = null;
+// The HUD's words: the game's own letters, or plain text in the classic build.
+const SPLIT_INK = { faster: '#7fe39a', slower: '#d8a08a', level: '#e8e8ea' };
+function hudWords(node, text, colour) {
+  if (CLASSIC || !text) node.textContent = text;
+  else Lettering.into(node, text.toUpperCase(), { size: 6, colour });
+}
 const hudShown = { wind: -1, rescued: -1, spread: -1, spring: -1, chain: -1, name: null, held: null, quarter: null };
 // The spring's length changed: build the HUD's pips again.
 function paintSpring() {
@@ -4440,13 +4451,13 @@ function paintHud() {
   const sp = splitShown && stats.time < splitShown.until - 1e-9 && state === 'play' ? splitShown : null;
   const nameKey = sp ? sp.text + '|' + sp.cls : LEVEL.name;
   if (nameKey !== hudShown.name) {
-    hudNodes.name.textContent = sp ? sp.text : LEVEL.name;
     hudNodes.name.className = 'name' + (sp ? ' split ' + sp.cls : '');
+    hudWords(hudNodes.name, sp ? sp.text : LEVEL.name, sp ? SPLIT_INK[sp.cls] : undefined);
     hudShown.name = nameKey;
   }
   // The chain, while it can still grow.
   const chain = state === 'play' && stats.chain >= 2 && stats.time - stats.chainAt <= CHAIN_GAP + 1e-9 ? stats.chain : 0;
-  if (chain !== hudShown.chain) { hudNodes.chain.textContent = chain ? '\u00d7' + chain : ''; hudShown.chain = chain; }
+  if (chain !== hudShown.chain) { hudWords(hudNodes.chain, chain ? '\u00d7' + chain : '', '#ffd36e'); hudShown.chain = chain; }
   // The bar is the ratchet's, which follows the wind down at once and up a
   // notch at a time.
   const wind = ratchetWind();
@@ -4460,7 +4471,7 @@ function paintHud() {
   if (q !== hudShown.quarter) { hudNodes.quarter.hidden = !q; hudShown.quarter = q; }
   hudNodes.key.classList.toggle('turn', ratchet.turn);
   if (stats.rescued !== hudShown.rescued) {
-    hudNodes.res.textContent = `rescued ${stats.rescued}/${rescues.length}`;
+    hudWords(hudNodes.res, `rescued ${stats.rescued}/${rescues.length}`);
     hudShown.rescued = stats.rescued;
   }
   // The spring, a pip a shot, beside the wind it is made of.
@@ -4472,7 +4483,7 @@ function paintHud() {
   // No seconds any more: it lasts until you are hit.
   const spread = player.spread > 0 ? 1 : 0;
   if (spread !== hudShown.spread) {
-    hudNodes.hot.textContent = spread ? 'spread' : '';
+    hudWords(hudNodes.hot, spread ? 'spread' : '', '#ffd36e');
     hudShown.spread = spread;
   }
 }
@@ -4630,6 +4641,7 @@ function launch() {
   if (!splash || splash.dataset.gone) return;
   splash.dataset.gone = '1';
   started = true;
+  if (!CLASSIC) store.set('ts-last', 'index.html');      // for Continue
   Sfx.init();
   // The jingle on the first tap, the music after it (phase 4 round 2):
   // the jingle was written in round 1 and never called.
@@ -4674,7 +4686,7 @@ if (musicBtn) musicBtn.addEventListener('click', () => {
 // device; switched on the pause screen, with H or its button.
 const shakeBtn = document.getElementById('shake-btn');
 const paintShake = () => { if (shakeBtn) { shakeBtn.textContent = `Screen shake: ${settings.shake ? 'on' : 'off'}${input.touch ? '' : '  (H)'}`; shakeBtn.setAttribute('aria-pressed', String(settings.shake)); } };
-function toggleShake() { settings.shake = !settings.shake; store.set('ts-shake', settings.shake ? '1' : '0'); paintShake(); }
+function toggleShake() { settings.shake = !settings.shake; store.set('ts-shake', settings.shake ? '1' : '0'); if (!CLASSIC) store.set('ts-sw-shake', settings.shake ? '1' : '0'); paintShake(); }
 paintShake();
 if (shakeBtn) shakeBtn.addEventListener('click', () => { toggleShake(); shakeBtn.blur(); });
 
@@ -4732,6 +4744,44 @@ addSwitch('boss', 'Carousel at the toy box', 'KeyC');
 // Both buttons give the focus back when clicked, so a key pressed next goes
 // to the game and not to a button (REVIEW-L1-R1, finding 1).
 if (pauseBtn) pauseBtn.addEventListener('click', () => { if (paused) unpause(); else pause(); pauseBtn.blur(); });
+
+// CONTINUE (REVIEW-FABLE, improvement 7). Each level writes its page to
+// 'ts-last' as it starts; the title offers the way back to it. Only a page
+// this game has is ever opened.
+if (!CLASSIC && splash) {
+  const PAGES = { 'level2.html': 'The Bookcase', 'level3.html': 'The Stairs', 'level4.html': 'The Bathroom', 'level5.html': 'The Kitchen', 'level6.html': 'The Attic', 'tank.html': 'The Fish Tank' };
+  const page = store.get('ts-last'), go = document.getElementById('continue-btn');
+  if (go && Object.prototype.hasOwnProperty.call(PAGES, page) && (page !== 'tank.html' || store.get('ts-tank') === '1')) {
+    Lettering.into(go, `Continue: ${PAGES[page]}`, { size: 7, colour: '#1d2033' });
+    go.href = page; go.hidden = false;
+    splash.querySelector('.go.pads').textContent = 'or tap for level 1';
+    splash.querySelector('.go.keys').textContent = 'or any key for level 1';
+    // a press on it must not also start level 1 under the card
+    for (const ev of ['pointerdown', 'touchstart', 'keydown']) go.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  }
+}
+
+// THE PAUSE SCREEN, as the other levels have it: the same main choices in the
+// same order, and level 1's other switches behind "More". controls.js has
+// built the menu by the time the page is ready.
+if (!CLASSIC) addEventListener('DOMContentLoaded', () => {
+  const menu = document.querySelector('.l1-menu'), row = menu && menu.querySelector('.l1-row');
+  if (!row) return;
+  const make = (what, words) => { const b = document.createElement('button'); b.dataset.do = what; b.textContent = words; return b; };
+  const [resume, again, map] = row.children, easy = document.getElementById('sw-easy-btn');
+  const sound = make('sound', ''), more = make('more', 'More'), back = make('back', 'Back');
+  const foot = document.createElement('div'); foot.className = 'l1-foot'; foot.append(map, more);
+  row.append(resume, again, ...(easy ? [easy] : []), sound, ...(shakeBtn ? [shakeBtn] : []), foot);
+  back.className = 'l1-back'; menu.append(back);
+  const label = () => { sound.textContent = `Sound: ${Audio2.sfxOn ? 'on' : 'off'}`; };
+  label();
+  new MutationObserver(label).observe(muteBtn, { attributes: true, attributeFilter: ['aria-pressed'] });
+  sound.addEventListener('click', () => muteBtn.click());
+  more.addEventListener('click', () => menu.classList.add('more'));
+  back.addEventListener('click', () => menu.classList.remove('more'));
+  // it always opens on the main choices
+  new MutationObserver(() => { if (!paused) menu.classList.remove('more'); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+});
 
 if (!splash) started = true;
 reset();

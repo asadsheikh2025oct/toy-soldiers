@@ -1,7 +1,8 @@
 'use strict';
-/* Level 6 - The Kitchen at Night. Worktops, the sink, the hob. New: the rubber
- * band gun (three at once) and springy jar lids. Toasters, egg timers, gas
- * flames. Boss: the clockwork egg beater. */
+/* Level 5 - The Kitchen at Night. Worktops, the sink, the hob. New: the rubber
+ * band gun (three at once: one volley, from close by, rings three bells and lifts
+ * the oven rack) and springy jar lids. A lid throws him up to the pan shelf and a
+ * lost toy, or he goes on below past the flames. Toasters, egg timers, gas. Boss: the clockwork egg beater. */
 (() => {
   const solids = [[640, 270, 90, 50, 'jar'], [1000, 262, 100, 12, 'shelf'], [1140, 214, 100, 12, 'shelf'],
     [1900, 250, 80, 12, 'shelf'], [2030, 210, 80, 12, 'shelf'], [2160, 170, 130, 12, 'shelf'],
@@ -14,6 +15,30 @@
   solids.push([330, 272, 70, 12, 'shelf'], [430, 228, 70, 12, 'shelf'], [630, 186, 90, 12, 'shelf']);
   const movers = [[540, 200, 48, 12, 'shelf', 40, 0, 3.6], [855, 262, 50, 12, 'shelf', 34, 0, 3], [2355, 250, 50, 12, 'shelf', 40, 14, 3.4], [3065, 252, 50, 12, 'shelf', 34, 10, 2.8]];
 
+  // everything past CUT was here first, and has moved along to make room for the middle
+  const CUT = 2470, MORE = 3450, on = x => (x >= CUT ? x + MORE : x), along = list => list.map(([x, ...rest]) => [on(x), ...rest]);
+  for (const list of [solids, movers]) { const moved = along(list); list.length = 0; list.push(...moved); }
+  for (const h of hazards) h.x = on(h.x);
+  const GAPS = [[820, 940], [2320, 2440], [3540, 3700], [4800, 5082], [5300, 5465], [5590, 5895], [3040 + MORE, 3140 + MORE]];
+  // the band trick, with nobody about: three bells that fall quiet at once, so they must be struck together
+  const gates = [[2830, 100, 14, 220, 'rack']], bells = [], tips = [[2560, 260, 320, 'THREE BELLS AT ONCE  -  STAND CLOSE AND LOOSE ONE VOLLEY', 'rack']];
+  const three = (x, y, set) => { for (const i of [-1, 0, 1]) bells.push([x, y + i * 21, set, 0.25, i === 0]); };
+  three(2760, 246, 'rack');
+  // the fork. High: a jar lid throws him to the pan shelf, and biscuits lie across the gaps
+  solids.push([3040, 172, 230, 12, 'shelf'], [3500, 150, 220, 12, 'shelf'], [3900, 168, 180, 12, 'shelf'], [4120, 236, 60, 12, 'shelf']);
+  const brittle = [[3310, 160, 50, 10, 'biscuit'], [3404, 146, 50, 10, 'biscuit'], [3752, 138, 50, 10, 'biscuit'], [3836, 152, 50, 10, 'biscuit']];
+  // Low: under it, between the gas rings, with a sink to cross
+  hazards.push({ type: 'jet', x: 3150, y: 320, t: 0 }, { type: 'jet', x: 3290, y: 320, t: 1.2 }, { type: 'jet', x: 3380, y: 320, t: 1.2 }, { type: 'jet', x: 3860, y: 320, t: 0.6 });
+  solids.push([3590, 286, 56, 12, 'shelf'], [3960, 274, 70, 46, 'jar']);
+  // where they meet: the second ambush, with a lid in the middle to get above it
+  solids.push([4310, 262, 70, 12, 'shelf'], [4540, 262, 70, 12, 'shelf']);
+  // the bells again, from a jar in the sink; then the hob, too wide to jump; then biscuits all the way over
+  solids.push([4860, 286, 74, 74, 'jar']); three(5000, 208, 'sink'); gates.push([5082, 80, 14, 240, 'sink']);
+  solids.push([5030, 286, 52, 74, 'jar']);
+  tips.push([4720, 230, 320, 'FROM THE JAR, ALL THREE AT ONCE', 'sink'], [5190, 110, 320, 'JUMP AND DASH']);
+  hazards.push({ type: 'jet', x: 5170, y: 320, t: 0.4 });
+  brittle.push([5630, 296, 52, 10, 'biscuit'], [5722, 270, 52, 10, 'biscuit'], [5814, 290, 52, 10, 'biscuit']);
+
   // ------------------------------------------------------------------ art ----
   // Still things are painted once (g.bake) and copied; steam, drips and the boss move.
   // Scenery stays dim: the bright top edge belongs to what can be stood on.
@@ -22,6 +47,19 @@
   const line = (p, pts, w, c) => { const d = p.ctx; d.strokeStyle = c; d.lineWidth = w; d.lineCap = 'round'; d.lineJoin = 'round'; d.beginPath(); pts.forEach(([x, y], i) => (i ? d.lineTo(x, y) : d.moveTo(x, y))); d.stroke(); };
   const grain = (p, x, y, w, h, seed, dark, light) => { for (let k = 0; k < w * h / 70; k++) { const gx = x + hash(seed + k) * (w - 8), gy = y + 1 + hash(seed + k + 500) * (h - 2); p.box(gx, gy, 4 + hash(k + seed + 90) * Math.min(14, w - 8), 1, k % 3 ? dark : light); } };
 
+  // an oven rack stood on end, chrome over black, burnt at the joints
+  const rackArt = (g, w, h) => g.bake(`kit-rack-${w}x${h}`, w + 16, h + 2, p => {
+    p.box(0, 0, 5, h + 2, '#14101e'); p.box(w + 11, 0, 5, h + 2, '#14101e'); p.box(1, 1, 3, h, '#aab6c8'); p.box(1, 1, 1, h, '#f2f7ff'); p.box(w + 12, 1, 3, h, '#8a97ac'); p.box(w + 12, 1, 1, h, '#dfe8f6');
+    for (let y = 4; y < h - 4; y += 13) { p.box(3, y - 1, w + 10, 5, '#14101e'); p.box(3, y, w + 10, 3, '#9ba8bc'); p.box(3, y, w + 10, 1, '#f2f7ff'); p.box(2, y - 1, 3, 4, '#5a4638'); p.box(w + 11, y - 1, 3, 4, '#5a4638'); }
+    for (const y of [0, h - 4]) { p.box(0, y, w + 16, 6, '#14101e'); p.box(1, y + 1, w + 14, 3, '#c4cfdf'); p.box(1, y + 1, w + 14, 1, '#ffffff'); }
+  });
+  // a finger of shortbread, cracked across
+  const biscuitArt = (g, w, h) => g.bake(`kit-biscuit-${w}x${h}`, w + 2, h + 3, p => {
+    p.box(1, 0, w, h + 3, '#14101e'); p.box(0, 1, w + 2, h + 1, '#14101e'); p.box(1, 1, w, h + 1, '#a8703a'); p.box(1, 1, w, h - 3, '#d9a35c'); p.box(2, 1, w - 2, 2, '#f7dca6');
+    for (let x = 7; x < w - 4; x += 8) { p.box(x, 4, 2, 2, '#7a4c26'); p.box(x, h - 2, 2, 1, '#7a4c26'); }
+    for (let i = 0; i < 12; i++) p.box(2 + hash(i + w) * (w - 4), 2 + hash(i + 40) * (h - 4), 1, 1, i % 2 ? '#fff0cc' : '#8d5a2e');
+    line(p, [[w * 0.44, 1], [w * 0.5, h * 0.5], [w * 0.46, h + 2]], 1, '#5a3418');
+  });
   // the wall: cupboards above, a tiled splash-back below
   const wall = g => g.bake('kit-wall', 384, 352, p => {
     p.box(0, 0, 384, 352, '#242a42');
@@ -235,11 +273,13 @@
     tune: { bpm: 120, root: 55, prog: [0, 3, -2, -5], minor: true, wave: 'square', bass: [0, 3, 6], a: [0, 1, -1, 2, -1, 0, 3, -1, 2, -1, 1, -1, 0, -1, 4, -1], b: [3, -1, 3, 2, -1, 1, -1, 2, 4, -1, 4, 3, -1, 2, -1, -1] },
     ambush: [
       { lo: 1250, waves: [[['teeth', 1650, 320], ['moth', 1500, 180]], [['timer', 1680, 320], ['beetle', 1300, 320], ['toaster', 1600, 320]]] },
+      { lo: 4220, waves: [[['toaster', 4640, 320], ['teeth', 4270, 320]], [['moth', 4340, 170], ['moth', 4580, 170], ['timer', 4460, 320]], [['beetle', 4270, 320], ['beetle', 4650, 320], ['toaster', 4560, 262]]] },
     ],
-    world: { w: 4500, h: 360 }, floor: 320, start: [60, 320],
-    gaps: [[820, 940], [2320, 2440], [3040, 3140]],
-    solids, movers, hazards,
-    springs: [[765, 320], [1800, 320], [2270, 320], [3010, 320]],
+    world: { w: 4500 + MORE, h: 360 }, floor: 320, start: [60, 320],
+    gaps: GAPS, softFall: true,
+    solids, movers, hazards, gates, bells, brittle, tips, friend: [4010, 168], crumbs: ['#d9a35c', '#a8703a', '#f0cf94'],
+    forks: [{ from: [2900, 320], to: 4180, high: [3060, 20, 1000, 154], low: [3130, 210, 900, 120] }],
+    springs: [[765, 320], [1800, 320], [2270, 320], [3000, 320, 565], [4460, 320], [3010 + MORE, 320]],
     gun: { kind: 'band', rate: 0.3, clip: 16, speed: 360 },
     physics: {},
     kinds: {
@@ -249,19 +289,21 @@
       beetle: toyKind('beetle', 'charger', { hp: 3 }),
       moth: toyKind('moth', 'flyer', { bite: 12 }),
     },
-    toys: [['timer', 420, 320], ['teeth', 580, 320], ['moth', 870, 200], ['toaster', 1060, 320], ['timer', 1185, 214], ['beetle', 1350, 320],
+    toys: along([['timer', 420, 320], ['teeth', 580, 320], ['moth', 870, 200], ['toaster', 1060, 320], ['timer', 1185, 214], ['beetle', 1350, 320],
       ['moth', 1520, 200], ['toaster', 1680, 320], ['teeth', 1980, 320], ['timer', 2220, 170], ['moth', 2380, 180], ['toaster', 2600, 320],
-      ['beetle', 2660, 320], ['moth', 3090, 200], ['moth', 3470, 160]],
-    flags: [[980, 320], [2460, 320], [3160, 320], [3700, 320]],
-    keys: [[1185, 180], [1520, 250], [2215, 126], [2900, 176], [3495, 232], [3600, 286], [672, 152]],
-    secrets: [[765, 170], [2270, 90], [3010, 140]], secretName: 'sugar stars', secretColour: '#8dffb0',
+      ['beetle', 2660, 320], ['moth', 3090, 200], ['moth', 3470, 160]]).concat([['timer', 3200, 172], ['moth', 3420, 80], ['teeth', 3640, 150], ['moth', 3800, 70],
+      ['timer', 3230, 320], ['toaster', 3470, 320], ['beetle', 3780, 320], ['timer', 3930, 320], ['teeth', 4760, 320], ['moth', 4900, 170], ['toaster', 5250, 320], ['beetle', 5550, 320], ['moth', 5740, 170]]),
+    flags: along([[980, 320], [2460, 320], [3160, 320], [3700, 320]]).concat([[2890, 320], [4200, 320], [4740, 320], [5130, 320], [5490, 320]]).sort((a, b) => a[0] - b[0]),
+    keys: along([[1185, 180], [1520, 250], [2215, 126], [2900, 176], [3495, 232], [3600, 286], [672, 152]]).concat([[3612, 116], [3612, 252], [4460, 200], [5560, 286]]),
+    secrets: along([[765, 170], [2270, 90], [3010, 140]]), secretName: 'sugar stars', secretColour: '#8dffb0',
     boss: {
-      base: 'slam', trick: 'spin', enter: 'drop', summon: 'teeth', name: 'The Great Egg Beater', speed: 210, bite: 24, fall: 'unwind', cry: [300, 700, 0.5, 'square'], at: [4340, 244], w: 56, h: 76, hp: 48, arena: 3820, floor: 320,
+      mark: 'spoon', rage: { style: 'hops', say: 'THE BEATER RUNS WILD' },
+      base: 'slam', trick: 'spin', enter: 'drop', summon: 'teeth', name: 'The Great Egg Beater', speed: 210, bite: 24, fall: 'unwind', cry: [300, 700, 0.5, 'square'], at: [4340 + MORE, 244], w: 56, h: 76, hp: 80, arena: 3820 + MORE, floor: 320,
       draw(g, k) {
         // poses: ready (aim), striking, dazed (stuck), beaten; drawn facing left, 56 by 76
         const c = g.ctx, t = k.t, ready = k.mode === 'aim', strike = k.mode === 'strike', dazed = k.mode === 'stuck', dead = k.mode === 'dead';
         const W = col => (k.flash ? '#fff' : col);
-        const spin = dead ? 0.9 : dazed ? t * 1.2 : t * (strike ? 26 : ready ? 14 : 5);
+        const spin = dead ? 0.9 : dazed ? t * 1.2 : strike || k.air ? t * 26 : ready ? t * 14 : k.turn * 2;          // the crank runs faster as it weakens
         const stroke = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); };
         const loop = (x, y, rx, ry, a, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.stroke(); };
         // body: where the gear housing sits and leans in each pose
@@ -399,12 +441,15 @@
       const spoon = g.bake('kit-spoon', 92, 14, p => { oval(p, 46, 12, 44, 2, 'rgba(4,6,16,0.4)'); line(p, [[18, 9], [86, 7]], 5, '#141828'); line(p, [[18, 9], [86, 7]], 3, '#626a84'); oval(p, 14, 8, 14, 6, '#141828'); oval(p, 14, 8, 12, 4.5, '#6c7490'); oval(p, 12, 7, 7, 2.5, '#8a92ac'); });
       for (let n = Math.max(0, Math.floor((cam.x - 340) / 540)); n * 540 + 250 - cam.x < g.View.w + 60; n++) {
         const x = n * 540 + 250 - cam.x;
+        if (GAPS.some(([a, b]) => n * 540 + 340 > a && n * 540 + 250 < b)) continue;        // nothing lies on thin air
         if (n % 2) g.image(spoon, x, f - 12);
         else for (let i = 0; i < 14; i++) g.box(x + hash(n * 20 + i) * 50, f - 2 - hash(i + 3) * 3, 2, 2, i % 3 ? '#a8a08c' : '#c8c0a8');
       }
     },
     drawSolid(g, s, x, y) {
       if (s.kind === 'ground') { g.image(stone(g, s.w, s.h), x, y); return; }
+      if (s.kind === 'gate') { g.image(rackArt(g, s.w, s.h), x - 8, y - 1); return; }
+      if (s.kind === 'biscuit') { g.image(biscuitArt(g, s.w, s.h), x - 1, y - 1); return; }
       if (s.kind === 'jar') {                               // a lid rings and jumps when he comes down on it
         const u = sinceLanding(g, s), art = jar(g, s.w, s.h);
         g.image(art, x - 1, y - 1);

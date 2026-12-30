@@ -1,6 +1,7 @@
 'use strict';
-/* Level 5 - The Bathroom. Slippery tiles and deep water. New: the soap bubble
- * gun (a bubble lifts a small toy clean off its feet). Ducks, frogs, dripping
+/* Level 4 - The Bathroom. Slippery tiles and deep water. New: the soap bubble
+ * gun (a bubble lifts a small toy clean off its feet, and a sleeping one makes a
+ * step up). A fork: the glass shelves above, the wet floor and a lost toy below. Ducks, frogs, dripping
  * taps. Boss: the wind-up whale. */
 (() => {
   const solids = [], hazards = [];
@@ -16,7 +17,25 @@
 
   // up among the shelves; soap that drifts on the deep water
   solids.push([1140, 272, 56, 12, 'soap'], [1230, 228, 60, 12, 'sponge'], [1430, 228, 60, 12, 'soap']);
-  const movers = [[1340, 228, 50, 12, 'soap', 36, 0, 4.2], [1760, 300, 54, 12, 'sponge', 130, 0, 7], [2600, 190, 50, 12, 'soap', 80, 0, 5]];
+  // everything past CUT was here first, and has moved along to make room for the middle
+  const CUT = 2470, MORE = 3490, on = x => (x >= CUT ? x + MORE : x), along = list => list.map(([x, ...rest]) => [on(x), ...rest]);
+  const moved = along(solids); solids.length = 0; solids.push(...moved);
+  for (const h of hazards) h.x = on(h.x);
+  // the bubble trick, with nobody about: a sleeper by a wall too high to jump
+  solids.push([2790, 222, 260, 98, 'tile']);
+  const lifts = [['duck', 2755, 320, 23]], tips = [[2540, 250, 320, 'BUBBLE THE SLEEPING DUCK  -  IT MAKES A STEP']];
+  // the fork. High: glass shelves, and slivers of soap that slip away
+  solids.push([3110, 178, 60, 12, 'sponge'], [3210, 140, 250, 12, 'glass'], [3860, 140, 190, 12, 'glass'], [4090, 216, 60, 12, 'soap']);
+  const brittle = [[3500, 146, 54, 10, 'sliver'], [3592, 128, 54, 10, 'sliver'], [3684, 146, 54, 10, 'sliver'], [3776, 128, 54, 10, 'sliver']];
+  // Low: wet tiles, a puddle to cross, and the lost toy under the last shelf
+  solids.push([3130, 318, 230, 6, 'slick'], [3520, 284, 56, 12, 'soap'], [3700, 318, 160, 6, 'slick']);
+  // where they meet: the second ambush, on a floor half of it soap
+  solids.push([4340, 318, 170, 6, 'slick'], [4270, 272, 60, 12, 'soap'], [4520, 272, 60, 12, 'sponge']);
+  // two walls, two sleepers; then far out over the deep end
+  solids.push([4960, 222, 240, 98, 'tile'], [5200, 124, 110, 196, 'tile'], [5475, 124, 84, 12, 'sponge'], [5610, 172, 56, 12, 'soap'], [5716, 220, 60, 12, 'sponge']);
+  lifts.push(['duck', 4925, 320, 23], ['frog', 5162, 222, 25]);
+  tips.push([5205, 100, 124, 'JUMP AND DASH']);
+  const movers = [[5812, 262, 52, 12, 'soap', 26, 0, 4.4], [1340, 228, 50, 12, 'soap', 36, 0, 4.2], [1760, 300, 54, 12, 'sponge', 130, 0, 7], [2600 + MORE, 190, 50, 12, 'soap', 80, 0, 5]];
 
   // ------------------------------------------------------------------ art ----
   // Still things are painted once (g.bake) and copied; only steam, foam and drips move.
@@ -174,6 +193,29 @@
     p.box(0, 0, w + 2, h + 2, '#14101e'); p.box(1, 1, w, h, '#dcb83e'); p.box(1, 1, w, 3, '#ffe98a'); p.box(1, 4, w, 2, '#ecca52'); p.box(1, h - 3, w, 4, '#3f7a52'); p.box(1, h - 3, w, 1, '#66a06c'); p.box(w - 3, 4, 4, h - 7, '#b4922e');
     for (let k = 0; k < w * 0.45; k++) { const x = 3 + (hash(k + w) * (w - 8) | 0), y = 4 + (hash(k + 33) * (h - 9) | 0), r = hash(k + 71) > 0.7 ? 3 : 2; p.box(x, y, r, r, '#9c7a22'); p.box(x, y + r, r, 1, '#ffe58c'); }
   });
+  // the boxed-in side of the bath: big glazed tiles under a marble top
+  const tileBlock = (g, w, h) => g.bake(`bath-tile-${w}x${h}`, w + 2, h + 1, p => {
+    p.box(0, 0, w + 2, h + 1, '#14101e'); p.box(1, 1, w, h, '#a9bcc0');
+    for (let y = 12, row = 0; y < h; y += 28, row++) for (let x = 1; x < w; x += 28) {
+      const tw = Math.min(26, w - x), th = Math.min(26, h - y), c = (row + ((x / 28) | 0)) % 2;
+      p.box(x + 1, y, tw, th, c ? '#4f8f94' : '#d5cfc0'); p.box(x + 1, y, tw, 2, c ? '#7fbabb' : '#f2eddf'); p.box(x + 1, y + th - 3, tw, 3, c ? '#376a72' : '#aaa391'); if (tw > 20 && th > 20) line(p, [[x + 7, y + 17], [x + 16, y + 7]], 2, c ? 'rgba(210,245,245,0.45)' : 'rgba(255,255,255,0.8)');
+    }
+    p.box(1, 1, w, 10, '#d9d3c4'); p.box(1, 1, w, 3, '#ffffff'); p.box(1, 9, w, 2, '#8d897c'); p.box(1, 11, w, 3, 'rgba(10,26,38,0.4)');
+    for (let i = 12; i < w - 14; i += 37) line(p, [[i, 5], [i + 7, 7], [i + 12, 6]], 1, 'rgba(120,130,140,0.6)');
+    p.box(1, 12, 3, h - 12, 'rgba(240,252,255,0.35)'); p.box(w - 5, 12, 6, h - 12, 'rgba(10,26,38,0.3)');
+  });
+  // a glass shelf on chrome brackets
+  const glassShelf = (g, w, h) => g.bake(`bath-glass-${w}x${h}`, w + 2, h + 18, p => {
+    for (let x = 22; x < w; x += 82) { p.box(x - 1, h - 1, 9, 17, '#14101e'); p.box(x, h, 7, 15, '#8fa6b6'); p.box(x, h, 2, 15, '#e4f0f6'); p.disc(x + 3.5, h + 12, 2, '#5d7482'); }
+    p.box(0, 0, w + 2, h + 2, '#14101e'); p.box(1, 1, w, h, '#5fa6ae'); p.box(1, 1, w, 3, '#eafcff'); p.box(1, 4, w, 2, '#a5dde0'); p.box(1, h - 2, w, 3, '#2f6a76');
+    for (let x = 10; x < w - 20; x += 46) p.poly([[x, 4], [x + 9, 4], [x + 4, h - 2], [x - 5, h - 2]], 'rgba(234,252,255,0.45)');
+  });
+  // a sliver of soap, worn thin
+  const sliver = (g, w, h) => g.bake(`bath-sliver-${w}x${h}`, w + 2, h + 2, p => {
+    const d = p.ctx, rr = (x, y, ww, hh, rad, c) => { d.fillStyle = c; d.beginPath(); d.roundRect(x, y, ww, hh, rad); d.fill(); };
+    rr(0, 0, w + 2, h + 1, [3, 3, 8, 8], '#14101e'); rr(1, 1, w, h - 1, [2, 2, 7, 7], '#b9a9dc'); rr(2, 1, w - 2, h - 5, [2, 2, 4, 4], '#d8cdf2'); p.box(1, 1, w, 2, '#ffffff');
+    line(p, [[w * 0.4, 2], [w * 0.46, 5], [w * 0.42, h - 1]], 1, '#6f5f96'); line(p, [[w * 0.7, 2], [w * 0.66, 6]], 1, '#6f5f96');
+  });
   const floorTiles = (g, w, h) => g.bake(`bath-ground-${w}x${h}`, w, h, p => {
     p.box(0, 0, w, h, '#8d897c');
     for (let x = 0, i = 0; x < w; x += 40, i++) {
@@ -242,12 +284,14 @@
     tune: { bpm: 108, root: 60, prog: [0, -3, 5, 7], minor: false, wave: 'sine', bass: [0, 4], box: [0, 4, 7, 12, 16, 12, 7, 4], a: [0, -1, 1, -1, 2, -1, -1, 1, 3, -1, -1, 2, 1, -1, -1, -1], b: [4, -1, -1, 3, 2, -1, -1, 3, 4, -1, 5, -1, 2, -1, -1, -1] },
     ambush: [
       { lo: 1070, waves: [[['frog', 1450, 320], ['duck', 1120, 320]], [['duck', 1480, 320], ['frog', 1300, 320], ['moth', 1250, 190]]] },
+      { lo: 4190, waves: [[['diver', 4620, 320], ['duck', 4240, 320]], [['frog', 4250, 320], ['frog', 4600, 320], ['moth', 4430, 190]], [['duck', 4620, 320], ['duck', 4230, 320], ['diver', 4430, 320]]] },
     ],
-    world: { w: 4480, h: 360 }, floor: 320, start: [60, 320],
-    gaps: [[850, 1040], [1580, 1970], [2520, 2820], [2895, 3440]],
-    solids, movers, hazards,
+    world: { w: 4480 + MORE, h: 360 }, floor: 320, start: [60, 320],
+    gaps: [[850, 1040], [1580, 1970], [3470, 3620], [5310, 5900], [2520 + MORE, 2820 + MORE], [2895 + MORE, 3440 + MORE]], softFall: true,
+    solids, movers, hazards, lifts, brittle, tips, friend: [3950, 320], crumbs: ['#ffe2ee', '#eca6c2', '#ffffff'],
+    forks: [{ from: [2900, 222], to: 4150, high: [3210, 40, 830, 104], low: [3180, 230, 820, 90] }],
     // the set piece: the bath overflows, and drains, and overflows
-    tide: { x0: 2890, x1: 3440, low: 344, high: 262, period: 8, bias: -0.6 }, water: true,
+    tide: { x0: 2890 + MORE, x1: 3440 + MORE, low: 344, high: 262, period: 8, bias: -0.8 }, water: true,
     gun: { kind: 'bubble', rate: 0.28, clip: 16, speed: 190 },
     physics: {},
     kinds: {
@@ -256,17 +300,19 @@
       moth: toyKind('moth', 'flyer', { bite: 12 }),
       diver: toyKind('diver', 'walker', { hp: 3 }),
     },
-    toys: [['duck', 420, 320], ['frog', 720, 320], ['moth', 945, 190], ['duck', 1130, 320], ['frog', 1300, 320], ['diver', 1480, 320],
+    toys: along([['duck', 420, 320], ['frog', 720, 320], ['moth', 945, 190], ['duck', 1130, 320], ['frog', 1300, 320], ['diver', 1480, 320],
       ['moth', 1740, 170], ['frog', 2040, 320], ['duck', 2200, 320], ['diver', 2400, 320], ['moth', 2660, 170],
-      ['moth', 3060, 190], ['moth', 3200, 180], ['diver', 3380, 270], ['frog', 3620, 320]],
-    flags: [[1090, 320], [2030, 320], [2860, 320], [3660, 320]],
-    keys: [[980, 226], [1490, 290], [1815, 176], [2660, 208], [3490, 186], [3160, 200], [1456, 196]],
-    secrets: [[700, 232], [1815, 130], [2660, 160]], secretName: 'bath beads', secretColour: '#7fe0c0',
+      ['moth', 3060, 190], ['moth', 3200, 180], ['diver', 3380, 270], ['frog', 3620, 320]]).concat([['moth', 3330, 90], ['diver', 3400, 140], ['moth', 3650, 70], ['diver', 3960, 140],
+      ['frog', 3240, 320], ['duck', 3400, 320], ['duck', 3740, 320], ['diver', 3830, 320], ['frog', 4060, 320], ['duck', 4820, 320], ['moth', 5080, 150], ['moth', 5660, 110]]),
+    flags: along([[1090, 320], [2030, 320], [2860, 320], [3660, 320]]).concat([[2500, 320], [3060, 320], [4150, 320], [4740, 320], [5220, 124]]).sort((a, b) => a[0] - b[0]),
+    keys: along([[980, 226], [1490, 290], [1815, 176], [2660, 208], [3490, 186], [3160, 200], [1456, 196]]).concat([[3617, 92], [3548, 250], [4425, 240], [5510, 90]]),
+    secrets: along([[700, 232], [1815, 130], [2660, 160]]), secretName: 'bath beads', secretColour: '#7fe0c0',
     boss: {
-      base: 'spit', trick: 'suck', enter: 'rise', summon: 'duck', name: 'The Wind-up Whale', bite: 22, fall: 'sink', cry: [180, 520, 0.9, 'sine'], at: [4300, 264], w: 90, h: 56, hp: 28, arena: 3800, floor: 320,
+      mark: 'spout', rage: { style: 'slam', say: 'THE WHALE LEAPS' },
+      base: 'spit', trick: 'suck', enter: 'rise', summon: 'duck', name: 'The Wind-up Whale', bite: 16, fall: 'sink', cry: [180, 520, 0.9, 'sine'], at: [4300 + MORE, 264], w: 90, h: 56, hp: 26, arena: 3800 + MORE, floor: 320,
       draw(g, k) {
         const ready = k.mode === 'aim', hit = k.mode === 'stuck' && k.m > 1.25, dazed = k.mode === 'stuck' && !hit;
-        const c = k.flash ? '#fff' : '#3f6f9a', swing = ready ? -12 + Math.sin(k.t * 30) * 2 : dazed ? 14 : hit ? 6 : Math.sin(k.t * 4) * 4;
+        const c = k.flash ? '#fff' : '#3f6f9a', swing = k.air ? Math.sin(k.t * 18) * 16 : ready ? -12 + Math.sin(k.t * 30) * 2 : dazed ? 14 : hit ? 6 : Math.sin(k.turn * 1.6) * (5 + k.wear * 7);     // the tail beats, harder as it weakens
         g.ctx.save(); if (ready) g.ctx.scale(1.07, 1.09); if (dazed) { g.ctx.translate(0, 28); g.ctx.rotate(Math.sin(k.t * 3) * 0.08); g.ctx.scale(1.06, 0.88); g.ctx.translate(0, -28); }
         g.poly([[-46, 6], [-38, -20], [-4, -28], [30, -14], [52, -30 + swing], [52, 2 + swing], [34, 10], [20, 29], [-32, 28]], '#14101e');
         g.poly([[-43, 6], [-35, -17], [-4, -25], [28, -11], [49, -26 + swing], [49, -1 + swing], [32, 7], [18, 26], [-30, 25]], c);
@@ -278,7 +324,8 @@
         else { g.box(-30, -8, 8, 7, '#14101e'); g.box(-29, -7, 6, 5, k.lit ? '#ff3348' : '#46202a'); }
         if (ready) g.poly([[-34, -14], [-18, -8], [-18, -11], [-34, -18]], '#14101e');
         if (hit) { g.box(-6, -66, 6, 28, '#bfe8ff'); for (const s of [-1, 1]) g.poly([[-3, -66], [s * 24, -58], [s * 20, -50], [-3, -61]], '#bfe8ff'); }
-        g.box(-4, -36, 4, 10, '#c5912c'); g.box(-11, -41, 8, 7, '#ffd36e'); g.box(1, -41, 8, 7, '#ffd36e');
+        { const w = 2 + Math.abs(Math.cos(k.turn)) * 8; g.box(-4, -36, 4, 10, '#c5912c'); g.box(-w - 3, -42, w * 2 + 5, 9, '#14101e'); g.box(-w - 2, -41, w, 7, '#ffd36e'); g.box(0, -41, w, 7, '#ffd36e'); }     // its key
+        { const f = dazed ? 8 : Math.sin(k.turn * 1.6 + 1) * 5; g.poly([[-12, 14], [6, 16], [-2, 30 + f], [-14, 24 + f]], '#14101e'); g.poly([[-10, 16], [3, 17], [-3, 27 + f], [-12, 22 + f]], k.flash ? '#fff' : '#2f5680'); }     // and a flipper
         if (ready) for (let i = 0; i < 8; i++) g.box(-12 + (i * 5) % 17, -42 - (k.t * 60 + i * 9) % 30, 2, 2, '#bfe8ff');
         g.ctx.restore();
       },
@@ -371,6 +418,9 @@
     },
     drawSolid(g, s, x, y) {
       if (s.kind === 'ground') { g.image(floorTiles(g, s.w, s.h), x, y); return; }
+      if (s.kind === 'tile') { g.image(tileBlock(g, s.w, s.h), x - 1, y - 1); return; }
+      if (s.kind === 'glass') { g.image(glassShelf(g, s.w, s.h), x - 1, y - 1); return; }
+      if (s.kind === 'sliver') { g.image(sliver(g, s.w, s.h), x - 1, y - 1); return; }
       if (s.kind === 'slick') {                             // a wet, soapy patch
         const t = g.time();
         g.box(x, y, s.w, 6, 'rgba(110,190,245,0.55)'); g.box(x + 3, y + 1, s.w - 6, 1, 'rgba(225,246,255,0.8)');

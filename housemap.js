@@ -29,7 +29,7 @@ const HouseMap = (() => {
   .housemap .hm-rooms .lv.hm-room::after { display: none; }
   .housemap .hm-rooms .lv.hm-room.on { border: 2px solid #ffd36e; color: #ffd36e; }
   .housemap .hm-rooms .lv.hm-room:active { background: rgba(255,211,110,0.25); }
-  .housemap .hm-name { display: block; white-space: nowrap; padding: 0 3px; border-radius: 3px; background: rgba(10,8,24,0.62); }
+  .housemap .hm-name { display: block; --lu: clamp(1.05px, 0.31vh, 1.6px); white-space: nowrap; padding: 1px 3px 0; border-radius: 3px; background: rgba(10,8,24,0.62); }
   .housemap .hm-stars { display: block; color: #ffd36e; font-size: 0.95em; }
   .housemap .hm-q { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); font-size: 1.7em; color: #8fe0ff; }
   .splash .chips:has(> .housemap) { display: flex; justify-content: center; margin: 2px 0; border: 0; }
@@ -109,7 +109,10 @@ const HouseMap = (() => {
         el.className = 'lv hm-room hm-' + id + (id === current ? ' on' : '') + (id === 'tank' ? ' secret' : '');
         el.style.cssText = `left:${x / 2.1}%;top:${y}%;width:${w / 2.1}%;height:${h}%`;
         el.innerHTML = shut ? '<span class="hm-q">?</span>'
-          : `<span class="hm-name">${name}</span>` + (stars ? `<span class="hm-stars">${'&#9733;'.repeat(stars)}${'&#9734;'.repeat(3 - stars)}</span>` : '');
+          : `<span class="hm-name"></span>` + (stars ? `<span class="hm-stars">${'&#9733;'.repeat(stars)}${'&#9734;'.repeat(3 - stars)}</span>` : '');
+        const tag = el.querySelector('.hm-name');
+        if (tag && typeof Lettering !== 'undefined') Lettering.into(tag, name, { size: 7, colour: id === current ? '#ffd36e' : '#f4ecd8' });
+        else if (tag) tag.textContent = name;
         el.setAttribute('aria-label', shut ? 'Secret level, not found yet' : name + (stars ? `, ${stars} of 3 stars` : ''));
         if (!shut) el.href = href;
         else el.addEventListener('click', () => { if (/[?&]test\b/.test(location.search) && ++taps >= 5) { try { localStorage.setItem('ts-tank', '1'); } catch (e) { /* blocked */ } draw(); } });

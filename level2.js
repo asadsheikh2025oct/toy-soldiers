@@ -1,40 +1,67 @@
 'use strict';
 /* Level 2 - The Bookcase. A climb, shelf by shelf, by moonlight. New: the
  * spring dash (jump again in the air), and dropping down through a shelf.
- * One ambush, one run under falling books, and three bookmarks really hidden:
- * behind a book that gives way, across a gap only the dash will cross, and
- * beneath a shelf. Boss: the brass owl. */
+ * The dash is learned over a shelf that catches him, and needed in earnest later.
+ * Then the case forks: high over loose papers (and a lost toy), or low past the
+ * marbles. Two ambushes, one run under falling books, and three bookmarks really
+ * hidden: behind a book that gives way, across a gap only the dash will cross,
+ * and beneath a shelf. Boss: the brass owl. */
 (() => {
-  const solids = [], keys = [], flags = [], toys = [], hazards = [], secrets = [];
+  const solids = [], keys = [], flags = [], toys = [], hazards = [], secrets = [], brittle = [], tips = [];
   const climb = (x, y, n, dir) => { for (let i = 0; i < n; i++) solids.push([x + dir * i * 96, y - i * 44, 62, 12, 'book']); };
 
   // tier 1: from the floor up to the first shelf
   climb(420, 636, 3, 1);
-  solids.push([700, 504, 620, 12, 'shelf']);
+  solids.push([700, 504, 720, 12, 'shelf']);
   toys.push(['teeth', 820, 504], ['moth', 900, 440]);
   flags.push([730, 504]); keys.push([1100, 470]);
   solids.push([1292, 456, 18, 48, 'loose']); secrets.push([1295, 474]);          // 1: in the red book
 
+  // the dash is learned here: too wide to jump, and a shelf below to catch him
+  solids.push([1585, 504, 470, 12, 'shelf'], [1290, 590, 320, 12, 'shelf'], [1196, 548, 60, 12, 'book']);
+  tips.push([1310, 110, 504, 'TOO FAR TO JUMP  -  JUMP, THEN JUMP AGAIN TO DASH'], [1290, 320, 590, 'NO HARM DONE  -  CLIMB BACK ON THE LEFT']);
+  // and here the gun: a great red book bars the shelf
+  solids.push([1840, 394, 24, 110, 'loose']); tips.push([1640, 190, 504, 'THE RED BOOK GIVES WAY  -  FIRE AT IT']); toys.push(['beetle', 1980, 504]);
+
   // tier 2: the books come down as he crosses
-  climb(1390, 468, 3, 1);
-  solids.push([1516, 300, 44, 12, 'book']); secrets.push([1532, 276]);           // 2: only the dash reaches it
-  solids.push([1680, 336, 700, 12, 'shelf']);
-  flags.push([1710, 336]); keys.push([1950, 300], [2330, 300]);
-  for (let i = 0; i < 6; i++) hazards.push({ type: 'drop', x: 1790 + i * 80, y: 200, to: 336, period: 2.4, t: i * 0.55 });
-  toys.push(['teeth', 2300, 336]);
-  solids.push([2150, 408, 64, 12, 'book'], [2240, 372, 44, 12, 'book']); secrets.push([2162, 384]);   // 3: beneath the shelf
+  climb(2120, 468, 3, 1);
+  solids.push([2246, 300, 44, 12, 'book']); secrets.push([2262, 276]);           // 2: only the dash reaches it
+  solids.push([2410, 336, 700, 12, 'shelf']);
+  flags.push([2440, 336]); keys.push([2680, 300]);
+  for (let i = 0; i < 6; i++) hazards.push({ type: 'drop', x: 2520 + i * 80, y: 200, to: 336, period: 2.4, t: i * 0.55 });
+  toys.push(['teeth', 3030, 336]);
+  solids.push([2880, 408, 64, 12, 'book'], [2970, 372, 44, 12, 'book']); secrets.push([2892, 384]);   // 3: beneath the shelf
+
+  // the fork. High: up to the top shelf, over loose papers that will not hold him long
+  solids.push([3150, 292, 62, 12, 'book'], [3246, 248, 62, 12, 'book'], [3342, 204, 62, 12, 'book'], [3440, 172, 330, 12, 'shelf'], [4030, 172, 210, 12, 'shelf'], [4320, 250, 62, 12, 'book']);
+  brittle.push([3800, 172, 54, 10, 'papers'], [3882, 150, 54, 10, 'papers'], [3960, 172, 44, 10, 'papers']);
+  toys.push(['owl', 3560, 120], ['teeth', 3680, 172], ['owl', 3900, 90], ['moth', 4120, 110]); keys.push([3907, 116]);
+  // Low: along the shelf of marbles, and up again
+  solids.push([3190, 504, 480, 12, 'shelf'], [3750, 504, 430, 12, 'shelf'], [3290, 460, 56, 12, 'book'], [3880, 456, 62, 12, 'book']);
+  hazards.push({ type: 'roll', x: 3440, y: 504, range: 110, speed: 1.3 }, { type: 'roll', x: 3960, y: 504, range: 120, speed: 1.6, t: 1 }, { type: 'drop', x: 3600, y: 400, to: 504, period: 2.6 });
+  toys.push(['beetle', 3560, 504], ['teeth', 3850, 504], ['beetle', 4090, 504], ['moth', 3710, 430]); keys.push([3905, 424]);
+  climb(4210, 460, 3, 1);
+
+  // where the two meet: the second ambush
+  solids.push([4480, 336, 720, 12, 'shelf'], [4700, 290, 56, 12, 'book'], [4900, 290, 56, 12, 'book']);
+  flags.push([4510, 336]); keys.push([5120, 304]);
+
+  // a leap in earnest, and papers all the way over
+  solids.push([5365, 336, 74, 12, 'book'], [5790, 336, 210, 12, 'shelf']); tips.push([5090, 110, 336, 'JUMP AND DASH']);
+  brittle.push([5470, 318, 52, 10, 'papers'], [5570, 300, 52, 10, 'papers'], [5680, 318, 52, 10, 'papers']);
+  toys.push(['moth', 5520, 220], ['owl', 5700, 210]); flags.push([5820, 336]);
 
   // the long jump, and up to the top
-  solids.push([2470, 336, 80, 12, 'book'], [2620, 292, 62, 12, 'book'], [2730, 248, 62, 12, 'book'], [2840, 204, 62, 12, 'book']);
-  flags.push([2500, 336]);
-  for (const [i, x, y] of [[0, 2651, 292], [1, 2761, 248], [2, 2871, 204]]) hazards.push({ type: 'drop', x, y: 60, to: y, period: 3, t: i });
-  toys.push(['moth', 2560, 250], ['moth', 2780, 180]);
-  solids.push([2950, 172, 750, 16, 'shelf']);
-  flags.push([2975, 172]); keys.push([2660, 250], [3060, 136]); toys.push(['teeth', 3040, 172]);
+  const UP = 3620, up = ([x, ...rest]) => [x + UP, ...rest];
+  solids.push(...[[2470, 336, 80, 12, 'book'], [2620, 292, 62, 12, 'book'], [2730, 248, 62, 12, 'book'], [2840, 204, 62, 12, 'book']].map(up));
+  for (const [i, x, y] of [[0, 2651, 292], [1, 2761, 248], [2, 2871, 204]]) hazards.push({ type: 'drop', x: x + UP, y: 60, to: y, period: 3.6, t: i * 1.2 });
+  toys.push(['moth', 2780 + UP, 180]); keys.push([5950, 300], [2651 + UP, 262]);
+  solids.push([2950 + UP, 172, 750, 16, 'shelf']);
+  flags.push([2975 + UP, 172]); keys.push([3060 + UP, 136]); toys.push(['teeth', 3040 + UP, 172]);
   // an upper way over the first ambush, and a book that slides across the long jump
   solids.push([830, 456, 52, 12, 'book'], [920, 414, 52, 12, 'book'], [1120, 414, 62, 12, 'book']);
   keys.push([1146, 382]);
-  const movers = [[1020, 414, 56, 12, 'book', 34, 0, 4], [2560, 262, 52, 12, 'book', 0, 40, 4.6], [2990, 112, 56, 12, 'book', 70, 0, 5.5]];
+  const movers = [[1020, 414, 56, 12, 'book', 34, 0, 4], [2560 + UP, 262, 52, 12, 'book', 0, 40, 4.6], [2990 + UP, 112, 56, 12, 'book', 70, 0, 5.5]];
 
   const SPINES = ['#7a4a58', '#4a6282', '#5a7a50', '#8a7444', '#6a5480'];
 
@@ -110,13 +137,13 @@
     p.box(cx - 80, base - 58, 14, 2, '#6a4a30');
   }
   // the back of the case, one long strip at half speed
-  const MID_W = 2360, MID_H = 620, MF = 0.5;
+  const MID_W = 4180, MID_H = 620, MF = 0.5;
   const onMid = (col, sy, cy) => [Math.round((col - 240) * MF + 240), Math.round(sy + cy * MF)];
   const CLOCKS = [];                                       // where the small clocks ended up: their hands move
   const midStrip = g => g.bake('l2-mid', MID_W, MID_H, p => {
     CLOCKS.length = 0;
-    const [gx, gy] = onMid(1000, 202, 308), [sx, sy] = onMid(2250, 196, 140);
-    const clear = [[gx - 66, gy, 132], [sx - 92, sy, 184]];          // alcoves for the two big things
+    const [gx, gy] = onMid(1000, 202, 308), [sx, sy] = onMid(2980, 196, 140), [hx, hy] = onMid(4840, 196, 140), [tx, ty] = onMid(6180, 202, 90);
+    const clear = [[gx - 66, gy, 132], [sx - 92, sy, 184], [hx - 66, hy, 132], [tx - 92, ty, 184]];          // alcoves for the two big things
     const inAlcove = (x, row, w) => clear.some(([cx, base, cw]) => x + w > cx && x < cx + cw && row * 92 + 80 <= base + 12 && row * 92 + 80 > base - 130);
     for (let row = 0; row < 7; row++) {
       const base = row * 92 + 80;
@@ -154,7 +181,7 @@
         p.disc(x + 31, by - 23, 6, '#4e4460'); p.poly([[x + 22, by - 4], [x + 25, by - 14], [x + 31, by - 17], [x + 37, by - 14], [x + 40, by - 4]], '#433a54');
       }
     }
-    globe(p, gx, gy); ship(p, sx, sy);
+    globe(p, gx, gy); ship(p, sx, sy); globe(p, hx, hy); ship(p, tx, ty);
     for (const [cx, base, cw] of clear) { p.box(cx, base + 1, cw, 3, 'rgba(6,3,10,0.45)'); }
   });
   const windowArt = g => g.bake('l2-window', 260, 320, p => {
@@ -207,6 +234,12 @@
     p.box(1, 3, 8, h - 3, c); p.box(1, 3, 2, h - 3, dark(c, 0.3)); p.box(3, 3, 1, h - 3, lit(c, 0.2)); p.box(5, 4, 1, h - 4, '#ffd36e'); p.box(7, 4, 1, h - 4, '#ffd36e');
     for (let i = 16; i < w - 10; i += 5) if (hash(i + w) < 0.6) p.box(i, 4, 3, 1, '#ffd36e');      // the title
     p.box(w - 1, 5, 2, h - 7, c); p.box(w - 1, 1, 2, 2, lit(c, 0.5)); p.box(1, 1, 2, 1, lit(c, 0.3)); p.box(w * 0.6, 1, 4, 1, lit(c, 0.55));
+  });
+  // a sheaf of loose papers, tied with nothing: it will not hold him long
+  const papersArt = (g, w, h) => g.bake(`l2-papers-${w}x${h}`, w + 8, h + 8, p => {
+    for (let i = 4; i >= 0; i--) { const dx = Math.round(hash(i * 13 + w) * 6), y = i * 2; p.box(dx, y, w + 2, 4, '#14101e'); p.box(dx + 1, y + 1, w, 2, i % 2 ? '#cdbf9a' : '#eadfbd'); }
+    p.box(3, 1, w, 2, '#fff8e4'); for (let i = 8; i < w - 6; i += 9) p.box(i, 3, 5, 1, '#8a7a66');
+    p.poly([[w - 4, 2], [w + 6, 0], [w + 3, 7]], '#14101e'); p.poly([[w - 3, 3], [w + 4, 1], [w + 2, 5]], '#fff8e4');
   });
   // the red book standing on the first shelf, that gives way
   const looseArt = (g, w, h, hp) => g.bake(`l2-loose-${w}x${h}-${hp}`, w + 2, h + 2, p => {
@@ -270,28 +303,34 @@
     tune: { bpm: 112, root: 57, prog: [0, 5, -4, -2, 0, -7, -5, -2], minor: true, wave: 'triangle', bass: [0, 3, 4], a: [0, -1, 2, -1, 3, -1, 2, 1, 0, -1, 1, -1, 2, -1, -1, -1], b: [3, -1, 4, -1, 5, -1, 4, 3, 2, -1, 3, -1, 1, -1, -1, -1] },
     ambush: [
       { lo: 780, waves: [[['teeth', 1180, 504], ['moth', 1100, 420]], [['teeth', 800, 504], ['teeth', 1220, 504], ['moth', 950, 410]]] },
+      { lo: 4600, waves: [[['beetle', 5040, 336], ['owl', 4900, 220]], [['teeth', 4630, 336], ['teeth', 5040, 336], ['moth', 4840, 200]], [['owl', 4680, 190], ['owl', 5000, 190], ['beetle', 4850, 336]]] },
     ],
-    world: { w: 3720, h: 720 }, floor: 680, start: [60, 680],
-    gaps: [[760, 3720]], softFall: true,
-    solids, movers, flags, keys, toys, hazards, secrets, secretName: 'bookmarks', secretColour: '#ff8a6e',
+    world: { w: 3720 + UP, h: 720 }, floor: 680, start: [60, 680],
+    gaps: [[760, 3720 + UP]], softFall: true,
+    solids, movers, brittle, tips, friend: [4180, 172], crumbs: ['#f1e3bc', '#d8ccae', '#b7a983'],
+    forks: [{ from: [3040, 336], to: 4500, high: [3440, 60, 740, 130], low: [3190, 380, 990, 140] }], flags, keys, toys, hazards, secrets, secretName: 'bookmarks', secretColour: '#ff8a6e',
     physics: { extra: 'dash' },
-    kinds: { teeth: toyKind('teeth', 'charger', { hp: 2 }), moth: toyKind('moth', 'flyer', { bite: 12 }) },
+    kinds: { teeth: toyKind('teeth', 'charger', { hp: 2 }), moth: toyKind('moth', 'flyer', { bite: 12 }), beetle: toyKind('beetle', 'charger', { hp: 3 }), owl: toyKind('owl', 'flyer', { hp: 2 }) },
     boss: {
-      base: 'slam', trick: 'books', enter: 'unfold', summon: 'moth', name: 'The Brass Owl', bite: 16, shot: 100, books: [[30], [-45, 45]], fall: 'fold', cry: [520, 260, 0.5, 'triangle'], at: [3548, 126], w: 52, h: 46, hp: 30, arena: 3130, floor: 172,
+      mark: 'quill', rage: { style: 'swoop', say: 'THE OWL TAKES WING' },
+      base: 'slam', trick: 'books', enter: 'unfold', summon: 'moth', name: 'The Brass Owl', bite: 16, shot: 100, books: [[30], [-45, 45]], fall: 'fold', cry: [520, 260, 0.5, 'triangle'], at: [3548 + UP, 126], w: 52, h: 46, hp: 60, arena: 3130 + UP, floor: 172,
       draw(g, k) {
         const b = k.flash ? '#fff' : '#8a6a3a', l = k.flash ? '#fff' : '#c9a05a', ready = k.mode === 'aim', hit = k.mode === 'strike', dazed = k.mode === 'stuck';
         // ready: wings raised and shaking. striking: swept back. dazed: drooping
-        const flap = ready ? -22 + Math.sin(k.t * 40) * 2 : hit ? 3 : dazed ? 22 : Math.sin(k.t * 6) * 4;
+        const beat = k.air && !dazed;                          // off the floor it beats its wings
+        const flap = beat ? Math.sin(k.t * 21) * 24 - 4 : ready ? -22 + Math.sin(k.t * 40) * 2 : hit ? 3 : dazed ? 22 : Math.sin(k.t * 6) * 4;
         g.ctx.save(); if (dazed) g.ctx.rotate(Math.sin(k.t * 5) * 0.16); if (hit) g.ctx.scale(1.1, 0.94);
         // wings of book pages
         for (const s of [-1, 1]) { g.poly([[s * 18, -8], [s * 46, -18 + flap], [s * 42, 4 + flap], [s * 34, 14], [s * 18, 12]], '#14101e'); for (let i = 0; i < 4; i++) g.poly([[s * 19, -6 + i * 5], [s * 43, -14 + flap + i * 6], [s * 40, -10 + flap + i * 6], [s * 19, -3 + i * 5]], i % 2 ? '#d8ccae' : '#f1e3bc'); }
+        if (k.air) for (const s of [-1, 1]) { g.box(s * 8 - 2, 22, 5, 8, '#14101e'); g.box(s * 8 - 1, 22, 3, 6, '#ffb52e'); }        // claws out
+        else for (let i = 0; i < 3; i++) g.poly([[14 + i * 3, 14 - i], [25 + i * 3, 20 + Math.sin(k.t * 5 + i) * 2 - i * 5], [16 + i * 3, 20 - i]], i % 2 ? '#d8ccae' : '#f1e3bc');   // its tail of pages, twitching
         g.disc(0, 4, 23, '#14101e'); g.disc(0, 4, 21, b); g.box(-13, 6, 26, 16, l);
         for (let i = 0; i < 4; i++) g.box(-11 + i * 6, 9 + (i % 2) * 4, 3, 3, b);
         g.poly([[-19, -10], [-20, -28], [-8, -17]], '#14101e'); g.poly([[19, -10], [20, -28], [8, -17]], '#14101e');
         for (const x of [-9, 9]) { g.disc(x, -6, 9, '#14101e'); g.disc(x, -6, 8, '#f1e3bc'); if (dazed) { const a = k.t * 9 * Math.sign(x); g.box(x - 1 + Math.cos(a) * 4, -7 + Math.sin(a) * 4, 3, 3, '#46202a'); g.box(x - 1 - Math.cos(a) * 2, -7 - Math.sin(a) * 2, 2, 2, '#46202a'); } else g.disc(x, -6, ready ? 6 : 4, k.lit ? '#ff3348' : '#46202a'); }
         if (ready || hit) for (const s of [-1, 1]) g.poly([[s * 2, -13], [s * 19, -21], [s * 19, -17], [s * 2, -10]], '#14101e');
         g.poly([[-4, 1], [4, 1], [0, 9]], '#ffb52e');
-        g.box(-2, -34, 4, 9, '#c5912c'); g.box(-8, -39, 7, 6, '#ffd36e'); g.box(1, -39, 7, 6, '#ffd36e');
+        g.box(-2, -34, 4, 9, '#c5912c'); { const w = 2 + Math.abs(Math.cos(k.turn)) * 7; g.box(-w - 2, -40, w * 2 + 4, 8, '#14101e'); g.box(-w - 1, -39, w, 6, '#ffd36e'); g.box(1, -39, w, 6, '#ffd36e'); }     // its key: the weaker, the faster
         g.ctx.restore();
       },
     },
@@ -355,7 +394,7 @@
         } else spider(g, Math.round(x + 108), Math.round(y + 4), t + i * 2);
       });
       // water light moving on the wood: something lies behind this part of the case
-      const wx = 1500 - cam.x, wy = 340 - cam.y;
+      const wx = 2230 - cam.x, wy = 340 - cam.y;
       if (wx > -160 && wx < g.View.w + 60) for (let i = 0; i < 7; i++) box(wx + Math.sin(t * 1.3 + i * 1.7) * 22 + i * 9, wy - 30 + i * 11, 26, 2, 'rgba(120,220,255,0.17)');
       // one warm lamp
       g.lamp(g.View.w * 0.8, 30, 230, '255,196,110', 0.14);
@@ -371,7 +410,8 @@
     decor(g) {                                             // bookends, frames and a brass lamp on the shelves themselves
       const cam = g.cam(), t = g.time(), vw = g.View.w;
       const br = uprightArt(g);
-      for (const [wx, wy, w, h] of [[700, 504, 620, 12], [1680, 336, 700, 12], [2950, 172, 750, 16]]) {
+      for (const [wx, wy, w, h, kind] of solids) {
+        if (kind !== 'shelf' || wx - cam.x > vw || wx + w - cam.x < 0) continue;
         const y = wy + h - cam.y;
         if (y < -40 || y > g.H + 10) continue;
         for (let i = 30; i < w; i += 190) { const x = wx + i - cam.x; if (x > -30 && x < vw) g.image(br, x, y); }
@@ -379,7 +419,7 @@
         const rx = wx + w * 0.64 - cam.x, sw = Math.sin(t * 1.4 + wx) * 3;
         if (rx > -20 && rx < vw + 20) { g.poly([[rx, y], [rx + 5, y], [rx + 5 + sw, y + 30], [rx + 2.5 + sw, y + 26], [rx + sw, y + 30]], '#7a3440'); g.poly([[rx, y], [rx + 2, y], [rx + 2 + sw, y + 27], [rx + sw, y + 30]], '#96485a'); }
       }
-      for (const [wx, wy] of [[760, 504], [1200, 504], [1760, 336], [2100, 336], [3010, 172], [3420, 172], [3640, 172], [120, 680], [1000, 680], [1900, 680]]) {
+      for (const [wx, wy] of [[760, 504], [1200, 504], [1660, 504], [1920, 504], [2490, 336], [2830, 336], [3480, 172], [4060, 172], [3220, 504], [3810, 504], [4550, 336], [5080, 336], [5880, 336], [6630, 172], [7040, 172], [7260, 172], [120, 680]]) {
         const x = wx - cam.x, y = wy - cam.y, k = (wx / 10 | 0) % 3;
         if (x < -90 || x > vw + 60 || y < -10 || y > g.H + 90) continue;
         g.image(propArt(g, k), x - (k === 2 ? 4 : 0), y - 70);
@@ -390,6 +430,7 @@
       const box = g.box;
       if (s.kind === 'stack') { for (let j = 0; j < s.h; j += 20) { box(x - 1, y + j, s.w + 2, 20, '#14101e'); box(x + (j / 20 % 2) * 3, y + j + 1, s.w - 3, 18, SPINES[(j / 20) % 5]); box(x + 6, y + j + 8, s.w - 16, 3, '#f1e3bc'); } return; }
       if (s.kind === 'ground') { g.image(floorArt(g, s.w, Math.min(s.h, 200)), x, y); return; }
+      if (s.kind === 'papers') { g.image(papersArt(g, s.w, s.h), x - 3, y - 1); return; }
       if (s.kind === 'shelf') give(g, s, shelfArt(g, s.w, s.h), x - 1, y - 1, 2);
       else if (s.kind === 'loose') g.image(looseArt(g, s.w, s.h, Math.max(1, Math.min(3, s.hp))), x - 1, y - 1);
       else {

@@ -1,6 +1,8 @@
 'use strict';
-/* Level 7 - The Attic. Dark, but for his own light and a few lanterns. The
- * dash and the bouncing lids come back, with toys from every room. Boss: the
+/* Level 6 - The Attic. Dark, but for his own light and a few lanterns. The
+ * dash and the bouncing lids come back, with toys from every room. The quick cork
+ * gun breaks boards and keeps bells ringing. A fork: the rafters over rotten
+ * boards, or the floor among the trunks (and a lost toy). Boss: the
  * Great Winder, who uses every trick the others had. */
 (() => {
   // ---------------------------------------------------- still art, baked once
@@ -12,6 +14,8 @@
   }
   const oval = (pen, x, y, rx, ry, c) => { const d = pen.ctx; d.fillStyle = c; d.beginPath(); d.ellipse(x, y, rx, ry, 0, 0, 7); d.fill(); };
   const line = (pen, pts, c, w = 1) => { const d = pen.ctx; d.strokeStyle = c; d.lineWidth = w; d.beginPath(); pts.forEach(([x, y], i) => (i ? d.lineTo(x, y) : d.moveTo(x, y))); d.stroke(); };
+  // everything past CUT was here first, and has moved along to make room for the middle
+  const CUT = 3260, MORE = 3420, WIDE = 4960 + MORE, on = x => (x >= CUT ? x + MORE : x), along = list => list.map(([x, ...rest]) => [on(x), ...rest]);
   const WINDOWS = 620;                                        // a round window every so often along the gable
 
   // the far gable: boards, the slope of the roof, round windows and the moon
@@ -130,14 +134,14 @@
     for (const y of [232, 312]) { oval(pen, x + 387, y + 4, 46, 8, '#3a2a28'); oval(pen, x + 387, y, 46, 8, '#62483a'); }
   }
   function props(pen) {
-    for (const [x, v] of [[96, 0], [640, 1], [1190, 2], [2010, 0], [2660, 1], [3440, 2], [4080, 0]]) trunk(pen, x, v);
-    for (const x of [96, 2010, 4080]) { pen.box(x + 20, 253, 40, 17, '#3e3450'); oval(pen, x + 40, 270, 20, 3, '#2a2238'); oval(pen, x + 40, 253, 22, 5, '#5a4c70'); pen.box(x + 20, 259, 40, 3, '#7a6840'); }          // hat boxes
-    for (const [x, h] of [[470, 108], [1620, 132], [2760, 96], [3230, 140], [3960, 112]]) sheet(pen, x, h);
-    for (const x of [1450, 3050, 4520]) dummy(pen, x);
-    for (const x of [1010, 3560]) mirror(pen, x);
-    lair(pen, 4440);
-    for (let x = 30, i = 0; x < 4960; x += 410, i++) { cobweb(pen, x, 0, 56 + rnd(i) * 40, 1); cobweb(pen, x + 230, 0, 40 + rnd(i + 3) * 34, -1); }
-    for (let i = 0; i < 260; i++) { const x = rnd(i) * 4960; pen.box(x, 316 + rnd(i + 2) * 3, 2 + rnd(i + 4) * 6, 2, i % 3 ? '#2e222c' : '#56485a'); }
+    for (const [x, v] of [[96, 0], [640, 1], [1190, 2], [2010, 0], [2660, 1], [3440 + MORE, 2], [4080 + MORE, 0], [3660, 1], [4440, 2], [5330, 0], [5790, 1]]) trunk(pen, x, v);
+    for (const x of [96, 2010, 4080 + MORE, 5330]) { pen.box(x + 20, 253, 40, 17, '#3e3450'); oval(pen, x + 40, 270, 20, 3, '#2a2238'); oval(pen, x + 40, 253, 22, 5, '#5a4c70'); pen.box(x + 20, 259, 40, 3, '#7a6840'); }          // hat boxes
+    for (const [x, h] of [[470, 108], [1620, 132], [2760, 96], [3230, 140], [3960 + MORE, 112], [3940, 120], [4900, 136], [5480, 104]]) sheet(pen, x, h);
+    for (const x of [1450, 3050, 4520 + MORE, 4660, 6135]) dummy(pen, x);
+    for (const x of [1010, 3560 + MORE, 5180]) mirror(pen, x);
+    lair(pen, 4440 + MORE);
+    for (let x = 30, i = 0; x < WIDE; x += 410, i++) { cobweb(pen, x, 0, 56 + rnd(i) * 40, 1); cobweb(pen, x + 230, 0, 40 + rnd(i + 3) * 34, -1); }
+    for (let i = 0; i < 440; i++) { const x = rnd(i) * WIDE; pen.box(x, 316 + rnd(i + 2) * 3, 2 + rnd(i + 4) * 6, 2, i % 3 ? '#2e222c' : '#56485a'); }
   }
   function horse(pen) {                                           // the rocking horse, origin at (60, 108)
     const { box, poly, disc, ctx: d } = pen;
@@ -169,6 +173,31 @@
       box(x + w * 0.62, y + 6, 4, 2, '#3e281c');
     }
   }
+  // two planks nailed across the way, with the light coming between them
+  const nailed = (g, w, h) => g.bake(`attic-nailed-${w}x${h}`, w + 16, h + 2, pen => {
+    const { box, disc } = pen;
+    box(6, 0, w + 4, h + 2, '#14101e'); for (const x of [7, 7 + w / 2]) { const ww = w / 2; box(x, 1, ww, h, '#8e6242'); box(x, 1, 2, h, '#c89a70'); box(x + ww - 2, 1, 2, h, '#4e3428'); for (let i = 0; i < h / 9; i++) box(x + 3 + rnd(i + x) * (ww - 6), 4 + i * 9, 1, 4 + rnd(i) * 6, '#5a3c2a'); }
+    box(7, 1, w + 2, 3, '#f4e6d4');
+    for (const [y, t] of [[16, -3], [h / 2 - 6, 3], [h - 30, -2]]) {
+      pen.poly([[0, y + t], [w + 16, y - t], [w + 16, y + 13 - t], [0, y + 13 + t]], '#14101e'); pen.poly([[1, y + 1 + t], [w + 15, y + 1 - t], [w + 15, y + 12 - t], [1, y + 12 + t]], '#a8764c'); pen.poly([[1, y + 1 + t], [w + 15, y + 1 - t], [w + 15, y + 3 - t], [1, y + 3 + t]], '#e6bd90'); pen.poly([[1, y + 10 + t], [w + 15, y + 10 - t], [w + 15, y + 12 - t], [1, y + 12 + t]], '#5e3e2a');
+      for (const u of [5, w + 11]) { disc(u, y + 7, 2, '#1e1622'); box(u - 1, y + 5, 1, 1, '#dfe6f4'); }
+    }
+  });
+  // the hatch: an iron-bound shutter that runs up on its chain
+  const hatchArt = (g, w, h) => g.bake(`attic-hatch-${w}x${h}`, w + 12, h + 2, pen => {
+    const { box, disc } = pen;
+    box(0, 0, w + 12, h + 2, '#14101e'); box(1, 1, w + 10, h, '#6e4a34'); box(1, 1, 3, h, '#a87a54'); box(w + 7, 1, 4, h, '#432c22'); box(w / 2 + 5, 1, 1, h, '#2c1c1a');
+    for (let i = 0; i < h / 7; i++) box(4 + rnd(i) * (w - 2), 3 + i * 7, 1, 5, '#4c3226');
+    for (let y = 8; y < h - 8; y += 44) { box(0, y, w + 12, 9, '#14101e'); box(1, y + 1, w + 10, 7, '#5c5668'); box(1, y + 1, w + 10, 2, '#b8b2c8'); for (const u of [5, w + 7]) disc(u, y + 5, 1.5, '#1e1622'); }
+    box(1, h - 6, w + 10, 7, '#5c5668'); box(1, h - 6, w + 10, 2, '#b8b2c8');
+  });
+  // a board gone rotten: split, wormed, with moss of dust
+  const rottenArt = (g, w, h) => g.bake(`attic-rotten-${w}x${h}`, w + 2, h + 5, pen => {
+    const { box, poly } = pen;
+    poly([[0, 0], [w + 2, 0], [w, h + 2], [w * 0.7, h], [w * 0.55, h + 4], [w * 0.3, h + 1], [3, h + 3]], '#14101e'); poly([[1, 1], [w + 1, 1], [w - 1, h], [w * 0.7, h - 1], [w * 0.55, h + 2], [w * 0.3, h - 1], [4, h + 1]], '#6f6a58');
+    box(1, 1, w, 3, '#dcd6bc'); box(2, 4, w - 2, 1, '#9a947a'); for (let i = 0; i < 9; i++) box(5 + rnd(i + w) * (w - 12), 5 + rnd(i + 4) * 3, 2 + rnd(i) * 5, 1, '#47432f');
+    poly([[w * 0.4, 1], [w * 0.46, h], [w * 0.5, 1]], '#14101e'); poly([[w * 0.78, 1], [w * 0.76, h - 3], [w * 0.82, 1]], '#14101e');
+  });
   function boards(pen, w) {
     const { box, disc, ctx: d } = pen;
     box(0, 0, w, 80, '#452f28');
@@ -185,7 +214,8 @@
   const ground = (g, w, x, y) => g.image(g.bake(`attic-boards-${w}`, w, 80, pen => boards(pen, w)), x, y);
 
   // where the lanterns hang: the same places their light comes from
-  const LANTERNS = [[320, 190], [2680, 190], [2340, 160], [3690, 145], [300, 250], [1300, 130], [2320, 150], [2960, 200], [3620, 180], [4100, 240], [4400, 200], [4800, 200]];
+  const LANTERNS = along([[320, 190], [2680, 190], [2340, 160], [3690, 145], [300, 250], [1300, 130], [2320, 150], [2960, 200], [3620, 180], [4100, 240], [4400, 200], [4800, 200]])
+    .concat([[3480, 180], [3830, 116], [4310, 246], [4600, 112], [5060, 190], [5560, 150], [5850, 180], [6070, 200], [6390, 190]]);
   const sway = (t, lx) => Math.sin(t * 1.3 + lx) * 3;
 
   // ---- the scenes' own things, painted like the rooms ------------------------
@@ -299,7 +329,7 @@
     g.disc(0, 4, 31, '#14101e'); g.disc(0, 4, 29, col('#2c2640')); g.disc(-2, 2, 26, col('#3b3450')); g.disc(-7, -5, 15, col('#4e4468'));
     x.strokeStyle = col('#8a6a2a'); x.lineWidth = 5; x.beginPath(); x.arc(0, 4, 24, 0, 7); x.stroke();
     x.strokeStyle = col('#c5912c'); x.lineWidth = 2; x.beginPath(); x.arc(0, 4, 24, 2.6, 5.4); x.stroke();
-    for (let i = 0; i < 10; i++) { const q = (down ? 0 : t * (ready ? 4 + rise * 5 : strike ? 9 : k.low ? 3 : 1.2)) + i * 0.628; g.box(Math.cos(q) * 24 - 2, 2 + Math.sin(q) * 24, 4, 4, '#ffd36e'); g.box(Math.cos(q) * 24 - 1, 3 + Math.sin(q) * 24, 2, 2, '#8a6a2a'); }
+    for (let i = 0; i < 10; i++) { const q = (down ? 0 : t * (ready ? 4 + rise * 5 : strike ? 9 : 0) + (ready || strike ? 0 : (k.turn || 0) * 0.7)) + i * 0.628; g.box(Math.cos(q) * 24 - 2, 2 + Math.sin(q) * 24, 4, 4, '#ffd36e'); g.box(Math.cos(q) * 24 - 1, 3 + Math.sin(q) * 24, 2, 2, '#8a6a2a'); }
     g.disc(0, 4, 19, col('#453b60')); g.disc(-3, 0, 12, col('#574d72'));
     // jaws: parted when ready, gaping in the strike, slack when dazed
     const gape = strike ? 8 : ready ? 3 + rise * 6 : down ? 4 : 1;
@@ -316,7 +346,7 @@
     if (ready || strike) for (const s of [-1, 1]) g.poly([[s * 19, -13], [s * 3, -8], [s * 3, -5], [s * 19, -9]], '#14101e');
     // the key on its back: races, stops, or is gone
     if (k.key !== false) {
-      const turn = down ? 0.9 : Math.abs(Math.cos(t * (ready ? 8 + rise * 14 : strike ? 20 : 3)));
+      const turn = down ? 0.9 : Math.abs(Math.cos(ready || strike ? t * (ready ? 8 + rise * 14 : 20) : (k.turn || 0) * 1.4));
       x.save(); x.translate(0, -24); if (down) x.rotate(0.6);
       g.box(-4, -13, 8, 14, '#14101e'); g.box(-3, -13, 6, 14, '#c5912c'); g.box(-3, -13, 2, 14, '#ffd36e');
       for (const s of [-1, 1]) { const w = 4 + turn * 13; g.box(s < 0 ? -w - 2 : 1, -24, w + 1, 14, '#14101e'); g.box(s < 0 ? -w - 1 : 1, -23, w, 12, '#ffd36e'); g.box(s < 0 ? -w - 1 : 1, -13, w, 2, '#c5912c'); if (w > 8) g.box(s < 0 ? -w + 2 : w - 6, -20, 5, 5, '#14101e'); }
@@ -340,8 +370,28 @@
   solids.push([2560, 272, 60, 12, 'beam'], [2650, 228, 66, 12, 'beam'], [2860, 196, 70, 12, 'beam'], [200, 272, 60, 12, 'beam'], [290, 228, 90, 12, 'beam']);
   const movers = [[2766, 210, 56, 12, 'beam', 34, 0, 4], [2310, 196, 52, 12, 'beam', 70, 0, 5.4], [3660, 180, 52, 12, 'beam', 90, 0, 6]];
 
+  for (const list of [solids, movers]) { const moved = along(list); list.length = 0; list.push(...moved); }
+  for (const h of hazards) h.x = on(h.x);
+  // boards nailed over the way: the quick gun is for this
+  solids.push([3420, 180, 22, 140, 'loose']);
+  // the fork. High: along the rafters, over boards gone rotten
+  solids.push([3560, 268, 72, 52, 'crate'], [3660, 216, 62, 12, 'beam'], [3750, 166, 200, 12, 'beam'], [4150, 150, 160, 12, 'beam'], [4520, 160, 170, 12, 'beam'], [4730, 232, 62, 12, 'beam']);
+  const brittle = [[3984, 158, 50, 10, 'rotten'], [4068, 142, 50, 10, 'rotten'], [4344, 158, 50, 10, 'rotten'], [4430, 142, 50, 10, 'rotten']];
+  // Low: the floor, with pins and rolling things, and a hole to cross
+  hazards.push({ type: 'spike', x: 3760, y: 320 }, { type: 'roll', x: 3950, y: 320, range: 80, speed: 1.8 }, { type: 'drop', x: 4300, y: 190, to: 320, period: 2.4 }, { type: 'jet', x: 4570, y: 320, t: 1 });
+  solids.push([4122, 284, 60, 12, 'beam']);
+  // where they meet: the second ambush
+  solids.push([4920, 266, 76, 12, 'beam'], [5130, 266, 76, 12, 'beam']);
+  // two bells that soon fall quiet, and something rolling about underneath
+  const bells = [[5610, 190, 'hatch', 1.3], [5680, 262, 'hatch', 1.3]], gates = [[5752, 90, 14, 230, 'hatch']];
+  hazards.push({ type: 'roll', x: 5520, y: 320, range: 90, speed: 1.6 });
+  solids.push([5390, 266, 70, 12, 'beam']);
+  // the hole in the boards, too wide to jump, and then what is left of the floor
+  brittle.push([6236, 304, 52, 10, 'rotten'], [6326, 280, 52, 10, 'rotten'], [6416, 262, 52, 10, 'rotten'], [6502, 288, 52, 10, 'rotten']);
+  const tips = [[3270, 140, 320, 'BOARDED UP  -  HOLD FIRE'], [5400, 330, 320, 'THE BELLS SOON FALL QUIET  -  KEEP FIRING', 'hatch'], [5780, 100, 320, 'JUMP AND DASH']];
+
   // any ledge or crate no lantern reaches gets moonlight through a crack in the roof
-  const MOONLIT = [...solids, ...movers].filter(([x, y, w]) => !LANTERNS.some(([lx, ly]) => Math.hypot(lx - x - w / 2, ly - y) < 75)).map(([x, y, w]) => [x + w / 2, y, w]);
+  const MOONLIT = [...solids, ...movers, ...brittle].filter(([x, y, w]) => !LANTERNS.some(([lx, ly]) => Math.hypot(lx - x - w / 2, ly - y) < 75)).map(([x, y, w]) => [x + w / 2, y, w]);
   const shaftArt = g => g.bake('attic-shaft', 64, 320, pen => {
     const d = pen.ctx, gr = d.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, 'rgba(170,196,255,0.05)'); gr.addColorStop(1, 'rgba(170,196,255,0.85)');
     d.fillStyle = gr;
@@ -371,16 +421,18 @@
     tune: { bpm: 96, root: 48, prog: [0, 1, -4, -5], minor: true, wave: 'triangle', bass: [0], box: [0, 7, 12, 15, 19, 15, 12, 7], a: [0, -1, -1, -1, 1, -1, -1, -1, 2, -1, 1, -1, 0, -1, -1, -1], b: [3, -1, -1, 2, -1, -1, 1, -1, 4, -1, -1, 3, 2, -1, -1, -1] },
     ambush: [
       { lo: 1290, waves: [[['teeth', 1700, 320], ['owl', 1500, 180]], [['frog', 1340, 320], ['diver', 1700, 320], ['moth', 1500, 170]]] },
+      { lo: 4820, waves: [[['beetle', 5240, 320], ['duck', 4870, 320]], [['cannon', 5250, 320], ['frog', 4870, 320], ['owl', 5060, 170]], [['toaster', 5230, 320], ['teeth', 4870, 320], ['moth', 5060, 160]]] },
     ],
-    world: { w: 4960, h: 360 }, floor: 320, start: [60, 320],
-    gaps: [[2160, 2500], [3540, 3820]],
-    solids, movers, hazards,
+    world: { w: WIDE, h: 360 }, floor: 320, start: [60, 320],
+    gaps: [[2160, 2500], [4080, 4220], [5880, 6045], [6190, 6590], [3540 + MORE, 3820 + MORE]], softFall: true,
+    solids, movers, hazards, gates, bells, brittle, tips, friend: [4400, 320], crumbs: ['#dcd6bc', '#6f6a58', '#9a947a'],
+    forks: [{ from: [3480, 320], to: 4780, high: [3780, 20, 900, 150], low: [3760, 210, 880, 110] }],
     springs: [[1420, 320], [3150, 320]],
     gun: { kind: 'cork', rate: 0.14, clip: 30, speed: 370 },
     physics: { extra: 'dash' },
     dark: 0.78, motes: 'rgba(240,220,190,0.3)',
     // the set piece: carry the lantern through the thick of them
-    lantern: { x: 3850, y: 320, to: 4230 },
+    lantern: { x: 3850 + MORE, y: 320, to: 4230 + MORE },
     threadEnds: true,
     // (only the darkness reads these: where it is thinned. The moonlit ones are set low, so the light is soft)
     lamps: [...LANTERNS, ...MOONLIT.map(([x, y]) => [x, y + 44])],
@@ -389,14 +441,16 @@
       diver: toyKind('diver', 'walker', { hp: 3 }), frog: toyKind('frog', 'hopper', { hp: 3 }), toaster: toyKind('toaster', 'shell', { hp: 4 }),
       clam: toyKind('clam', 'shell', { hp: 3 }), owl: toyKind('owl', 'flyer', { hp: 2 }), moth: toyKind('moth', 'flyer', { bite: 12 }),
     },
-    toys: [['teeth', 420, 320], ['moth', 640, 190], ['diver', 735, 220], ['frog', 960, 320], ['owl', 1180, 140], ['cannon', 1340, 174], ['teeth', 1650, 320],
+    toys: along([['teeth', 420, 320], ['moth', 640, 190], ['diver', 735, 220], ['frog', 960, 320], ['owl', 1180, 140], ['cannon', 1340, 174], ['teeth', 1650, 320],
       ['toaster', 1830, 320], ['moth', 2060, 210], ['owl', 2320, 140], ['clam', 2580, 320], ['frog', 2800, 320], ['cannon', 3090, 206], ['owl', 3250, 200],
-      ['teeth', 3470, 320], ['moth', 3660, 150], ['teeth', 3930, 320], ['toaster', 3990, 320], ['cannon', 4060, 320], ['diver', 4120, 320], ['frog', 4180, 320], ['owl', 4020, 180]],
-    flags: [[1500, 320], [2540, 320], [3200, 320], [4200, 320]],
-    keys: [[735, 182], [1310, 138], [2000, 250], [2325, 200], [3080, 168], [3740, 204], [4150, 286], [2894, 164], [335, 194]],
-    secrets: [[1420, 170], [2325, 160], [3745, 170]], secretName: 'old brass keys', secretColour: '#ffd36e',
+      ['teeth', 3470, 320], ['moth', 3660, 150], ['teeth', 3930, 320], ['toaster', 3990, 320], ['cannon', 4060, 320], ['diver', 4120, 320], ['frog', 4180, 320], ['owl', 4020, 180]]).concat([
+      ['diver', 3880, 166], ['moth', 4080, 70], ['cannon', 4270, 150], ['owl', 4440, 80], ['beetle', 3850, 320], ['toaster', 4040, 320], ['duck', 4290, 320], ['clam', 4480, 320], ['frog', 4640, 320],
+      ['beetle', 5440, 320], ['diver', 5830, 320], ['duck', 6150, 320], ['moth', 6350, 190], ['owl', 6480, 170]]),
+    flags: along([[1500, 320], [2540, 320], [3200, 320], [4200, 320]]).concat([[3510, 320], [4800, 320], [5350, 320], [5800, 320], [6080, 320], [6630, 320]]).sort((a, b) => a[0] - b[0]),
+    keys: along([[735, 182], [1310, 138], [2000, 250], [2325, 200], [3080, 168], [3740, 204], [4150, 286], [2894, 164], [335, 194]]).concat([[4230, 116], [4152, 250], [5168, 232], [6442, 228]]),
+    secrets: along([[1420, 170], [2325, 160], [3745, 170]]), secretName: 'old brass keys', secretColour: '#ffd36e',
     boss: {
-      base: 'winder', enter: 'thread', summon: 'teeth', name: 'The Great Winder', speed: 200, bite: 22, cry: [60, 420, 0.8, 'sawtooth'], at: [4790, 240], w: 88, h: 80, hp: 66, arena: 4300, floor: 320,
+      base: 'winder', enter: 'thread', summon: 'teeth', name: 'The Great Winder', speed: 200, bite: 22, cry: [60, 420, 0.8, 'sawtooth'], at: [4790 + MORE, 240], w: 88, h: 80, hp: 72, arena: 4300 + MORE, floor: 320,
       draw: winder,
     },
     exit: 'door', openExit: 'flat', finaleLength: 20,
@@ -474,8 +528,8 @@
     drawDrop(g, x, y) { g.box(x - 9, y - 7, 18, 14, '#14101e'); g.box(x - 8, y - 6, 16, 12, '#8a5a32'); g.box(x - 8, y - 1, 16, 2, '#5f3c22'); },
     backdrop(g) {
       const cam = g.cam(), t = g.time();
-      strip(g, 'attic-gable', 1500, 270, cam.x * 0.2, 0, pen => gable(pen, 1500));
-      strip(g, 'attic-stores', 2600, 360, cam.x * 0.45, -cam.y, pen => stores(pen, 2600));
+      strip(g, 'attic-gable', 2200, 270, cam.x * 0.2, 0, pen => gable(pen, 2200));
+      strip(g, 'attic-stores', 4200, 360, cam.x * 0.45, -cam.y, pen => stores(pen, 4200));
       if (!g.story()) for (const [x, y] of LANTERNS) g.lamp(x - cam.x + sway(t, x), y - cam.y, 80, '255,170,80', 0.45);
     },
     front(g) {
@@ -485,7 +539,7 @@
         const d = pen.ctx, gr = d.createLinearGradient(0, 0, 0, 250); gr.addColorStop(0, 'rgba(160,190,255,0.85)'); gr.addColorStop(1, 'rgba(160,190,255,0.10)');
         for (const [a, w] of [[0, 1], [10, 0.6], [22, 0.4]]) { d.globalAlpha = 0.45 * (2 - w); d.fillStyle = gr; d.beginPath(); d.moveTo(a, 0); d.lineTo(58 - a, 0); d.lineTo(220 - a * 2.4, 250); d.lineTo(96 + a * 2, 250); d.closePath(); d.fill(); }
       });
-      for (let wx = 300; wx < 1500; wx += WINDOWS) {
+      for (let wx = 300; wx < 2200; wx += WINDOWS) {
         const x = wx - cam.x * 0.2 - 28;
         if (x < -220 || x > W) continue;
         c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.34; g.image(beam, x, 80); c.restore();
@@ -514,8 +568,8 @@
     haze: 'rgba(10,6,20,0.14)',
     decor(g) {                                             // trunks, sheeted shapes, a dummy, a rocking horse
       const cam = g.cam(), t = g.time(), c = g.ctx;
-      strip(g, 'attic-props', 4960, 360, cam.x, -cam.y, props);
-      for (const [n, sx] of [200, 1100, 1980, 3060, 3960, 4640].entries()) {
+      strip(g, 'attic-props', WIDE, 360, cam.x, -cam.y, props);
+      for (const [n, sx] of [200, 1100, 1980, 3060, 3960 + MORE, 4640 + MORE, 3700, 4560, 5470, 6300].entries()) {
         const x = sx - cam.x;
         if (x < -20 || x > g.View.w + 20) continue;
         const drop = 74 + Math.sin(t * 0.7 + n * 2) * 30, y = -cam.y + drop;
@@ -524,7 +578,7 @@
         g.box(x - 1, y + 4, 1, 1, '#c9d2e3'); g.box(x + 2, y + 4, 1, 1, '#c9d2e3');
       }
       const rocker = g.bake('attic-horse', 124, 120, horse);
-      for (const [n, hx] of [760, 1860, 3830].entries()) {
+      for (const [n, hx] of [760, 1860, 3830 + MORE, 5040].entries()) {
         const x = hx - cam.x;
         if (x < -80 || x > g.View.w + 80) continue;
         c.save(); c.translate(x, 320 - cam.y); c.rotate(Math.sin(t * 1.1 + n * 2) * 0.07); c.drawImage(rocker, -60, -108); c.restore();
@@ -532,6 +586,9 @@
     },
     drawSolid(g, s, x, y) {
       if (s.kind === 'ground') { ground(g, s.w, x, y); return; }
+      if (s.kind === 'loose') { g.image(nailed(g, s.w, s.h), x - 7, y - 1); return; }
+      if (s.kind === 'gate') { g.image(hatchArt(g, s.w, s.h), x - 6, y - 1); return; }
+      if (s.kind === 'rotten') { g.image(rottenArt(g, s.w, s.h), x - 1, y - 1); return; }
       const art = g.bake(`attic-${s.kind}-${s.w}x${s.h}`, s.w + 4, s.h + 4, pen => solid(pen, s.kind, s.w, s.h));
       if (s.kind === 'beam') give(g, s, art, x - 2, y - 2);
       else g.image(art, x - 2, y - 2);

@@ -13,12 +13,12 @@
 
   // the room beyond the glass, dim and blue through the water
   function room(pen) {
-    const { box, disc, poly, ctx: d } = pen, W = 1100;
+    const { box, disc, poly, ctx: d } = pen, W = 1420;
     let gr = d.createLinearGradient(0, 0, 0, 270); gr.addColorStop(0, '#3a86a2'); gr.addColorStop(0.55, '#1f5576'); gr.addColorStop(1, '#10304e');
     d.fillStyle = gr; d.fillRect(0, 0, W, 270);
     for (let x = 0; x < W; x += 46) box(x, 0, 18, 190, 'rgba(10,40,70,0.10)');                 // wallpaper
     box(0, 188, W, 6, 'rgba(8,28,52,0.35)'); box(0, 194, W, 76, 'rgba(8,28,52,0.22)');
-    for (const wx of [90, 690]) {                                                              // a night window
+    for (const wx of [90, 690, 1290]) {                                                              // a night window
       box(wx - 6, 42, 112, 126, 'rgba(14,40,68,0.75)'); box(wx, 48, 100, 114, 'rgba(120,190,220,0.30)');
       disc(wx + 70, 76, 13, 'rgba(225,240,230,0.55)'); box(wx + 47, 48, 5, 114, 'rgba(14,40,68,0.7)'); box(wx, 103, 100, 5, 'rgba(14,40,68,0.7)');
       poly([[wx - 20, 36], [wx + 14, 36], [wx + 4, 110], [wx - 18, 178]], 'rgba(30,62,96,0.8)'); poly([[wx + 120, 36], [wx + 86, 36], [wx + 96, 110], [wx + 118, 178]], 'rgba(30,62,96,0.8)');
@@ -29,7 +29,7 @@
       poly([[lx - 26, 122], [lx - 14, 92], [lx + 14, 92], [lx + 26, 122]], 'rgba(214,170,130,0.65)'); box(lx - 3, 122, 6, 36, 'rgba(14,36,62,0.8)');
       box(lx - 34, 158, 68, 8, 'rgba(14,36,62,0.8)'); box(lx - 28, 166, 6, 60, 'rgba(14,36,62,0.8)'); box(lx + 22, 166, 6, 60, 'rgba(14,36,62,0.8)');
     }
-    for (const bx of [470]) {                                                                  // the bookcase
+    for (const bx of [470, 1100]) {                                                                  // the bookcase
       box(bx, 56, 130, 170, 'rgba(12,34,60,0.7)');
       for (let sh = 0; sh < 4; sh++) { let x = bx + 8; for (let i = 0; x < bx + 112; i++) { const bw = 6 + rnd(sh * 31 + i) * 8, bh = 22 + rnd(sh * 7 + i * 3) * 12; box(x, 96 + sh * 40 - bh, bw, bh, ['rgba(70,110,130,0.55)', 'rgba(110,90,120,0.5)', 'rgba(130,120,90,0.45)'][i % 3]); x += bw + 2; } box(bx + 4, 96 + sh * 40, 122, 4, 'rgba(70,120,150,0.45)'); }
     }
@@ -43,7 +43,7 @@
       const x = i * 120 + rnd(i) * 40, rx = 40 + rnd(i + 9) * 34, ry = 20 + rnd(i + 5) * 40;
       oval(pen, x, 322, rx, ry, '#173e5c'); oval(pen, x - rx * 0.18, 322 - ry * 0.14, rx * 0.68, ry * 0.74, '#1f4d6a'); oval(pen, x - rx * 0.3, 322 - ry * 0.55, rx * 0.3, ry * 0.2, '#2a607a');
     }
-    for (const x of [250, 1180]) {                                   // a toy castle, long sunk: faint, soft and leaning
+    for (const x of [250, 1180, 2240]) {                                   // a toy castle, long sunk: faint, soft and leaning
       const d = pen.ctx;
       d.save(); d.translate(x + 72, 326); d.rotate(x < 600 ? -0.13 : 0.11); d.translate(-x - 72, -318);
       const tower = (tx, w, h, roof) => {
@@ -91,6 +91,25 @@
     for (let i = 0; i < w; i += 9) box(i + rnd(i) * 5, 0, 3, 1, '#d8c294');
   }
 
+  // the castle gate: iron bars and a wheel, green with age
+  const portArt = (g, w, h) => g.bake(`tank-port-${w}x${h}`, w + 18, h + 2, pen => {
+    const { box, disc } = pen;
+    for (const x of [0, 11, 22]) { box(x, 0, 9, h + 2, '#14101e'); box(x + 1, 1, 7, h, '#6d7a72'); box(x + 1, 1, 2, h, '#b4c2b4'); box(x + 6, 1, 2, h, '#414d4c'); }
+    for (let y = 6; y < h - 8; y += 24) { box(0, y, w + 18, 9, '#14101e'); box(1, y + 1, w + 16, 7, '#7c8a80'); box(1, y + 1, w + 16, 2, '#c6d2c2'); for (const u of [4, 15, 26]) disc(u, y + 5, 1.5, '#2a3436'); }
+    for (let i = 0; i < 7; i++) box(2 + rnd(i) * (w + 10), 8 + rnd(i + 5) * (h - 16), 3, 2 + rnd(i + 9) * 4, '#4f9a62');
+  });
+  // the side of a toy boat, long sunk: planks, portholes, a rail
+  const hullArt = (g, w, h) => g.bake(`tank-hull-${w}x${h}`, w + 4, h + 12, pen => {
+    const { box, disc } = pen;
+    box(1, 1, w + 2, h + 2, '#14101e'); box(2, 2, w, h, '#7a4a3a');
+    for (let y = 8; y < h; y += 6) { box(2, y, w, 1, '#4a2a26'); box(2, y + 1, w, 1, '#94604a'); }
+    for (let i = 0; i < w / 9; i++) box(4 + rnd(i + w) * (w - 20), 9 + rnd(i + 3) * (h - 14), 5 + rnd(i) * 9, 1, i % 2 ? '#5b352d' : '#a06a52');
+    for (let x = 38; x < w; x += 46) box(x, 7, 1, h - 6, '#4a2a26');
+    box(2, 2, w, 5, '#c89458'); box(2, 2, w, 2, '#f0cb8e'); box(2, 6, w, 1, '#5f3c22'); box(2, h - 2, w, 4, '#4a2a26');
+    for (let x = 60; x < w - 30; x += 116) { disc(x, 16, 7, '#14101e'); disc(x, 16, 6, '#c5912c'); disc(x, 16, 4, '#1c3a52'); disc(x - 1, 15, 1.5, '#8fd0e0'); }
+    for (let i = 0; i < w; i += 7) if (rnd(i) > 0.45) { const t = 3 + rnd(i + 4) * 8; box(i + 3, h + 2, 3, t, i % 2 ? '#3f8a5a' : '#2f6a4c'); }
+    for (let i = 0; i < w; i += 13) if (rnd(i + 8) > 0.5) box(i + 4, 2, 7, 2, '#4f9a62');
+  });
   function solid(pen, kind, w, h) {                              // drawn with 8 px to spare all round
     const { box, disc, poly } = pen, x = 8, y = 8;
     if (kind === 'rock') {
@@ -150,7 +169,7 @@
     if (beaten) { c.rotate(-0.32); c.translate(0, 8); c.scale(1, -1); }          // belly up, resting on the floor
     else if (down) c.rotate(-0.22 + Math.sin(t * 2.2) * 0.04);                    // nose sagging
     const stretch = strike ? 1.12 : 1 - wind * 0.1, curl = ready ? 0.4 + wind * 0.6 : 0;
-    const swing = down ? 0 : Math.sin(t * (strike ? 22 : ready ? 30 : 5)) * (strike ? 3 : ready ? 2 + wind * 2 : 4);
+    const swing = down ? 0 : Math.sin(strike ? t * 22 : ready ? t * 30 : (k.turn || 0) * 2.5) * (strike ? 3 : ready ? 2 + wind * 2 : 4 + (k.wear || 0) * 3);
     const bend = x => (x > 0 ? -curl * (x / 44) ** 2 * 14 : curl * (x / 44) ** 2 * 3);
     const shape = (pts, fill) => g.poly(pts.map(([x, y]) => [x * stretch, y + bend(x)]), fill);
     const P = (x, y) => [x * stretch, y + bend(x)];
@@ -195,7 +214,7 @@
     else { g.disc(ex, ey, 3, k.lit ? '#ff3348' : '#46202a'); g.box(ex - 2, ey - 2, 2, 2, k.lit ? '#ffd0d0' : '#8a5a64'); }
     if (ready || strike) { g.poly([[ex - 7, ey - 8], [ex + 6, ey - 4], [ex + 5, ey - 2], [ex - 7, ey - 5]], '#14101e'); }
     // the wind key: races when ready, stops and tips over when dazed
-    const [kx, ky] = P(3, -14), turn = down ? 0.85 : Math.abs(Math.cos(t * (ready ? 16 : strike ? 24 : 4)));
+    const [kx, ky] = P(3, -14), turn = down ? 0.85 : Math.abs(Math.cos(ready ? t * 16 : strike ? t * 24 : (k.turn || 0) * 2));
     c.save(); c.translate(kx, ky); if (down) c.rotate(0.7);
     g.box(-2, -8, 4, 9, '#14101e'); g.box(-1, -8, 2, 8, '#c5912c');
     for (const s of [-1, 1]) { const w = 2 + turn * 6; g.box(s < 0 ? -w - 1 : 0, -16, w + 1, 10, '#14101e'); g.box(s < 0 ? -w : 0, -15, w, 8, '#ffd36e'); if (w > 4) g.box(s < 0 ? -w + 2 : w - 4, -12, 2, 2, '#14101e'); }
@@ -208,38 +227,57 @@
     }
   }
 
+  // everything past CUT was here first, and has moved along to make room for the middle
+  const CUT = 2240, MORE = 3000, on = x => (x >= CUT ? x + MORE : x), along = list => list.map(([x, ...rest]) => [on(x), ...rest]);
+  // a castle wall right up to the lid, with a gate in it that a bell opens
+  const wall = (x, set) => { MID.push([x, -20, 60, 180, 'castle'], [x, 250, 60, 70, 'castle']); GATES.push([x + 23, 160, 14, 90, set]); };
+  const MID = [], GATES = [];
+  wall(2620, 'first');                                       // the trick, with nobody about and air close by
+  // the fork: a sunken hull. High over its deck, or low through the hold, where a lost toy lies
+  MID.push([2860, 176, 620, 24, 'hull'], [2940, 262, 80, 12, 'wood'], [3240, 266, 90, 12, 'wood'], [3060, 118, 70, 12, 'wood']);
+  // the narrows: under, over, under, over
+  MID.push([3760, -20, 54, 210, 'castle'], [3930, 150, 54, 170, 'castle'], [4100, -20, 54, 210, 'castle'], [4270, 150, 54, 170, 'castle']);
+  // the second gate: one bell high, one low, and both soon fall quiet
+  wall(4760, 'second');
+  MID.push([4460, 230, 80, 12, 'wood'], [4910, 262, 70, 10, 'shell']);
   Engine.run({
   n: 0, id: 'tank', secret: true, name: 'The Fish Tank', hint: 'mind your air', next: 'The Stairs', onward: 'level3.html',
   tune: { bpm: 84, root: 50, prog: [0, -2, -4, -5], minor: true, wave: 'sine' },
   ambush: [
     { lo: 1330, waves: [[['fish', 1500, 190], ['fish', 1700, 150]], [['diver', 1700, 320], ['fish', 1450, 160], ['clam', 1760, 320]]] },
-    { lo: 3140, waves: [[['diver', 3560, 320], ['fish', 3400, 170]], [['fish', 3250, 150], ['fish', 3550, 180], ['clam', 3450, 320]]] },
+    { lo: 3140 + MORE, waves: [[['diver', 3560 + MORE, 320], ['fish', 3400 + MORE, 170]], [['fish', 3250 + MORE, 150], ['fish', 3550 + MORE, 180], ['clam', 3450 + MORE, 320]]] },
   ],
-  world: { w: 4400, h: 360 }, floor: 320, start: [60, 320],
-  gaps: [[1230, 1310], [2520, 2620]],
-  solids: [[430, 284, 90, 36, 'rock'], [640, 252, 80, 12, 'wood'], [760, 216, 70, 12, 'wood'], [1000, 288, 70, 32, 'rock'],
+  world: { w: 4400 + MORE, h: 360 }, floor: 320, start: [60, 320],
+  gaps: [[1230, 1310], [4880, 5010], [2520 + MORE, 2620 + MORE]], softFall: true,
+  gates: GATES, bells: [[2520, 190, 'first'], [4600, 90, 'second', 2.6], [4660, 280, 'second', 2.6]], friend: [3370, 320],
+  tips: [[2380, 220, 320, 'A BELL WORKS THE CASTLE GATE  -  FIRE AT IT', 'first'], [4400, 340, 320, 'TWO BELLS, ONE HIGH AND ONE LOW  -  BE QUICK', 'second']],
+  forks: [{ from: [2720, 320], to: 3520, high: [2900, 0, 540, 174], low: [2900, 202, 540, 118] }],
+  solids: along([[430, 284, 90, 36, 'rock'], [640, 252, 80, 12, 'wood'], [760, 216, 70, 12, 'wood'], [1000, 288, 70, 32, 'rock'],
     [1246, 272, 48, 10, 'shell'], [1520, 256, 120, 64, 'rock'], [1700, 200, 90, 12, 'wood'], [1860, 160, 90, 12, 'wood'],
     [2050, 280, 60, 40, 'rock'], [2330, 270, 110, 12, 'wood'], [2544, 244, 52, 10, 'shell'], [2800, 232, 60, 88, 'castle'],
     [2860, 280, 90, 40, 'castle'], [2950, 200, 60, 120, 'castle'], [3180, 262, 90, 12, 'wood'], [3330, 214, 90, 12, 'wood'],
-    [3920, 256, 80, 12, 'wood'], [4150, 256, 80, 12, 'wood'], [4040, 190, 90, 12, 'wood']],
+    [3920, 256, 80, 12, 'wood'], [4150, 256, 80, 12, 'wood'], [4040, 190, 90, 12, 'wood']]).concat(MID),
   physics: { g: 380, run: 125, jump: 215, fall: 130, grip: 14, air: 7, extra: 'swim' },
   air: 24,
-  pockets: [[560, 96], [1420, 120], [2200, 90], [2980, 84], [3560, 110], [4050, 130]],
-  columns: [[868, 34, 90], [1830, 30, 90], [2460, 30, 90], [3090, 34, 90]],
-  hazards: [700, 960, 1680, 2140, 2720, 3440].map(x => ({ type: 'spike', x, y: 320 })),
+  pockets: along([[560, 96], [1420, 120], [2200, 90], [2980, 84], [3560, 110], [4050, 130]]).concat([[2470, 110], [3180, 70], [3150, 222], [3850, 80], [4190, 90], [4560, 150]]),
+  columns: along([[868, 34, 90], [1830, 30, 90], [2460, 30, 90], [3090, 34, 90]]).concat([[2760, 34, 90], [3600, 34, 90], [4380, 30, 90], [5080, 32, 90]]),
+  hazards: [700, 960, 1680, 2140, 2720 + MORE, 3440 + MORE, 3050, 3190, 3850, 4030, 4190, 5150].map(x => ({ type: 'spike', x, y: 320 })),
   kinds: {
     fish: toyKind('fish', 'flyer', { bite: 16 }),
     diver: toyKind('diver', 'walker', { hp: 2 }),
     clam: toyKind('clam', 'shell', { hp: 2 }),
   },
-  toys: [['fish', 520, 200], ['diver', 820, 320], ['fish', 1130, 160], ['clam', 1380, 320], ['fish', 1450, 220], ['diver', 1580, 256],
+  toys: along([['fish', 520, 200], ['diver', 820, 320], ['fish', 1130, 160], ['clam', 1380, 320], ['fish', 1450, 220], ['diver', 1580, 256],
     ['fish', 1780, 130], ['clam', 1960, 320], ['diver', 2110, 320], ['fish', 2300, 170], ['fish', 2420, 210], ['clam', 2700, 320],
-    ['diver', 2890, 280], ['fish', 3050, 150], ['diver', 3220, 262], ['fish', 3300, 140], ['clam', 3500, 320], ['fish', 3700, 180]],
-  flags: [[1100, 320], [2250, 320], [3620, 320]],
-  keys: [[780, 190], [1270, 236], [1900, 136], [2570, 210], [2975, 170], [3370, 188]],
-  secrets: [[660, 120], [1905, 70], [2968, 120]], secretName: 'pearls',
+    ['diver', 2890, 280], ['fish', 3050, 150], ['diver', 3220, 262], ['fish', 3300, 140], ['clam', 3500, 320], ['fish', 3700, 180]].map(([k, x, y]) => [x, y, k])).map(([x, y, k]) => [k, x, y]).concat([
+    ['fish', 3000, 90], ['diver', 3090, 118], ['fish', 3300, 110], ['diver', 2970, 262], ['clam', 3120, 320], ['fish', 3270, 230], ['clam', 3440, 320], ['fish', 3870, 230], ['fish', 4030, 90], ['diver', 4290, 150], ['fish', 4200, 240],
+    ['clam', 4450, 320], ['fish', 4540, 200], ['fish', 4680, 180], ['fish', 4950, 180], ['diver', 5110, 320]]),
+  flags: along([[1100, 320], [2250, 320], [3620, 320]]).concat([[2300, 320], [2720, 320], [3560, 320], [4400, 320], [4840, 320]]).sort((a, b) => a[0] - b[0]),
+  keys: along([[780, 190], [1270, 236], [1900, 136], [2570, 210], [2975, 170], [3370, 188]]).concat([[3095, 86], [3280, 236], [3955, 118], [4500, 200]]),
+  secrets: along([[660, 120], [1905, 70], [2968, 120]]), secretName: 'pearls',
   boss: {
-    base: 'lunge', trick: 'double', enter: 'glide', summon: 'fish', name: 'The Clockwork Pike', at: [4290, 200], w: 76, h: 30, hp: 22, arena: 3760, floor: 320,
+    mark: 'mine', rage: { say: 'THE PIKE COMES THREE TIMES' },
+    base: 'lunge', trick: 'double', enter: 'glide', summon: 'fish', name: 'The Clockwork Pike', at: [4290 + MORE, 200], w: 76, h: 30, hp: 40, arena: 3760 + MORE, floor: 320,
     fall: 'belly', draw: pike,
   },
   exit: 'up', ownHero: true,
@@ -256,10 +294,10 @@
   drawOnHero: helmet,
   backdrop(g) {
     const cam = g.cam(), t = g.time(), W = g.View.w, f = 320 - cam.y;
-    strip(g, 'tank-room', 1100, 270, cam.x * 0.12, 0, room);
+    strip(g, 'tank-room', 1420, 270, cam.x * 0.12, 0, room);
     g.every(340, 0.6, (x, i) => g.lamp(x + Math.sin(t * 0.7 + i) * 20, 10, 140, '140,220,255', 0.2));
     g.every(190, 0.3, (x, i) => { const s = Math.sin(t * 0.6 + i) * 14; g.poly([[x, 0], [x + 26, 0], [x + 70 + s, g.H], [x + 20 + s, g.H]], 'rgba(200,240,255,0.055)'); }, 120);
-    strip(g, 'tank-reef', 2000, 360, cam.x * 0.35, -cam.y, pen => reef(pen, 2000));
+    strip(g, 'tank-reef', 3060, 360, cam.x * 0.35, -cam.y, pen => reef(pen, 3060));
     // water plants behind the play: dim, and swaying
     g.every(118, 0.7, (x, i) => {
       const tall = 30 + rnd(i) * 70, c1 = i % 3 ? '#1d5c56' : '#3a5a6a', c2 = i % 3 ? '#2a7562' : '#4c7080';
@@ -299,7 +337,7 @@
       g.disc(sx + 3, sy + 1, 7, 'rgba(70,46,40,0.85)'); g.disc(sx + 2, sy, 5, 'rgba(132,92,66,0.85)'); g.disc(sx + 3, sy + 1, 2.5, 'rgba(70,46,40,0.85)');
     }, 120);
     // the glass: its ends, a glint or two on it, and the lid's rim
-    for (const [wx, dir] of [[0, 1], [4400, -1]]) {
+    for (const [wx, dir] of [[0, 1], [4400 + MORE, -1]]) {
       const x = wx - cam.x;
       if (x < -40 || x > W + 40) continue;
       const at = (from, w) => (dir > 0 ? x + from : x - from - w);
@@ -311,6 +349,8 @@
   },
   drawSolid(g, s, x, y) {
     if (s.kind === 'ground') { g.image(g.bake(`tank-gravel-${s.w}`, s.w, 80, pen => gravel(pen, s.w)), x, y); return; }
+    if (s.kind === 'gate') { g.image(portArt(g, s.w, s.h), x - 9, y - 1); return; }
+    if (s.kind === 'hull') { g.image(hullArt(g, s.w, s.h), x - 2, y - 2); return; }
     g.image(g.bake(`tank-${s.kind}-${s.w}x${s.h}`, s.w + 16, s.h + 16, pen => solid(pen, s.kind, s.w, s.h)), x - 8, y - 8);
   },
   });

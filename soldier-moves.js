@@ -41,16 +41,24 @@ const RunV2 = (() => {
   };
   const long = (fx, lift, pitch) => ({ fx, lift, pitch: pitch || 0 });
   const air = { thigh: 6, shin: 6, tors: 12 };
-  // up: he springs off the back foot, then tucks
-  over('rise1', 'rise1', Object.assign({ tail: 3, legF: long(6, 9, 1), legB: long(-7, 1, 1) }, air));
-  over('rise2', 'rise2', Object.assign({ tail: 7, legF: long(6, 8), legB: long(-7, 7, 1) }, air));
-  // down: the legs open and reach, and everything loose flies up
-  over('fall1', 'fall1', Object.assign({ tail: 9, plumeX: -2, legF: long(4, 4), legB: long(-7, 8, 1) }, air));
-  over('fall2', 'fall2', Object.assign({ tail: 10, legF: long(8, 0, -1), legB: long(-6, 5, 1) }, air));
+  // The pose follows how fast he is going up or down (see airPose):
+  // stretch, tuck, float, legs opening, legs reaching.
+  over('rise1', 'rise1', Object.assign({ squash: -4, lean: 4, tail: 0, coat: [2, 5], legF: long(6, 9, 1), legB: long(-5, 0, 1) }, air));
+  over('rise2', 'rise2', Object.assign({ squash: -3, lean: 2, tail: 0, coat: [3, 3], legF: long(5, 8), legB: long(-4, 8, 1) }, air));
+  over('float', 'rise2', Object.assign({ squash: -3, lean: 1, tail: 0, coat: [4, 0], plumeX: 0, capY: 0, legF: long(4, 6), legB: long(-4, 6, 1),
+                                         gun: { x: 38, y: 32, ang: 4 }, back: { hx: -7, hy: 1 } }, air));
+  // down: the legs reach, and the coat tail, the plume and the free arm fly up
+  over('fall1', 'fall1', Object.assign({ squash: -2, lean: 1, tail: 0, coat: [7, -2], plumeX: 1, capX: 0, capY: -1, legF: long(4, 3), legB: long(-4, 5, 1),
+                                         back: { hx: -8, hy: -1 } }, air));
+  over('fall2', 'fall2', Object.assign({ squash: -1, lean: 2, tail: 0, coat: [8, -7], plumeX: 0, capX: 0, capY: -1, legF: long(5, 0, -1), legB: long(-3, 2, 1),
+                                         back: { hx: -8, hy: -4 } }, air));
   // the landing keeps its short legs, so no knee goes through the floor
   over('land1', 'land1', { tail: 9 });
   over('land2', 'land2', { tail: 5 });
   over('land3', 'land3', { tail: 2 });
+  // landing at a run: the leading leg takes it, and he runs on
+  over('touch1', 'run1', { squash: 4, tors: 11, lean: 5, tail: 0, coat: [4, -5], plumeX: 2, capY: 2, legF: long(6, 0), legB: long(-6, 4, 1) });
+  over('touch2', 'run3', { squash: 3, tors: 12, lean: 5, tail: 4, plumeX: -1, capY: 1 });
   // the turn: heels in, leaning back against the way he was going
   // the dash: flat out, legs trailing, everything streaming behind
   over('dash1', 'run1', { squash: 2, tors: 12, lean: 11, thigh: 6, shin: 6, tail: 11, plumeX: -9, brace: false,
@@ -71,7 +79,7 @@ const RunV2 = (() => {
   over('skid2', 'run1', { squash: 2, tors: 12, lean: -2, thigh: 6, shin: 6, tail: 3, plumeX: 3,
                           brace: false, gun: { x: 35, y: 36, ang: -14 }, back: { hx: -5, hy: 3 },
                           legF: long(7, 0), legB: long(-3, 1, 1) });
-  // a dip before the spring of a jump, and a lean as he stops
+  // a dip (never drawn off the floor), and a lean as he stops
   over('crouch', 'land2', { tail: 2, lean: 3, squash: 5 });
   over('brake1', 'land3', { lean: -3, tail: 7, plumeX: 6, capX: 1 });
   over('brake2', 'land3', { lean: -1, tail: 3, plumeX: 3 });
@@ -88,21 +96,40 @@ const RunV2 = (() => {
   const idle = Soldier.clips.idle.frames;
   const clips = {
     skid: { loop: false, next: 'run', frames: [['skid1', 5], ['skid2', 4]] },
-    rise: { loop: false, frames: [['crouch', 3], ['rise1', 6], ['rise2', 10]] },
+    rise: { loop: false, frames: [['rise1', 6], ['rise2', 8], ['float', 10]] },
+    fall: { loop: false, frames: [['float', 3], ['fall1', 7], ['fall2', 10]] },
+    touch: { loop: false, next: 'run', frames: [['touch1', 3], ['touch2', 3]] },
     brake: { loop: false, next: 'rest', frames: [['brake1', 5], ['brake2', 5]] },
     idle: { loop: true, frames: [...idle, ...idle, ['fidget1', 16], ['fidget2', 22], ['fidget3', 12]] },
     runTired: { loop: true, phase: 'stride', frames: Array.from({ length: 16 }, (_, i) => ['tired' + (i + 1), 1]) },
   };
 
+  // Which drawing for this speed? vy is down the screen; jump is the speed he leaves the floor at.
+  const airPose = (vy, jump) => { const u = vy / jump; return u < -0.62 ? 'rise1' : u < -0.22 ? 'rise2' : u < 0.2 ? 'float' : u < 0.62 ? 'fall1' : 'fall2'; };
+
+  // A loose coat tail: `coat` is how far behind him its tip is, and how far
+  // below (or, negative, above) his hip. Painted first, so it is behind him.
+  const RED = Soldier.palette.red, BACK = Soldier.anchor.x, HIPS = Soldier.anchor.y + Soldier.box.h - 12;
+  function paint(p, R, info) {
+    if (R.coat) {
+      const [out, drop] = R.coat, y = HIPS + R.squash - 3, tx = BACK - out, ty = y + drop;
+      p.tri(BACK + 6, y, BACK + 3, y + 5, tx, ty, RED.shade);
+      p.tri(BACK + 1, y - 1, BACK + 6, y, tx, ty, RED.body);
+      p.rect(tx, ty, 2, 2, RED.shade);
+    }
+    Soldier.def.paint(p, R, info);
+  }
+  const bake = all => new Pose.Sheet(Object.assign({}, Soldier.def, { poses: all, paint }));
+
   let preview = null;
   return {
-    poses,
+    poses, airPose,
     // the new drawings on their own, for run-preview.html
-    get sheet() { return preview || (preview = Soldier.def.bake(Object.assign({}, Soldier.poses, poses))); },
+    get sheet() { return preview || (preview = bake(Object.assign({}, Soldier.poses, poses))); },
     apply() {
       Object.assign(Soldier.poses, poses);
       Object.assign(Soldier.clips, clips);
-      Soldier.sheet = Soldier.def.bake(Soldier.poses);
+      Soldier.sheet = bake(Soldier.poses);
     },
   };
 })();

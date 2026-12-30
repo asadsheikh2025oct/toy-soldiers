@@ -68,9 +68,9 @@ const Scenes = (() => {
   function say(words, a, b) {
     const k = Math.min(ramp(a, a + 0.4), 1 - ramp(b - 0.4, b));
     if (k <= 0) return;
-    ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.font = 'bold 13px system-ui';
-    box(0, 232, View.w, 26, 'rgba(8,6,16,0.75)'); ctx.fillStyle = '#f4ecd8'; ctx.fillText(words, View.w / 2, 249);
-    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    ctx.globalAlpha = k;
+    box(0, 232, View.w, 26, 'rgba(8,6,16,0.75)'); Lettering.draw(ctx, words, View.w / 2, 249, { align: 'center' });
+    ctx.globalAlpha = 1;
   }
   const hero = (pose, x, floor, face = 1) => Soldier.sheet.blit(ctx, pose, face, Math.round(x), floor - Soldier.box.h);
   const toy = (T, pose, x, floor, face) => T.sheet.blit(ctx, pose, face, Math.round(x), floor - T.box.h);
@@ -205,15 +205,14 @@ const Scenes = (() => {
     const W = View.w;
     if (scene) {
       ctx.save(); (scene === 'open' ? drawOpening : drawEnding)(W);
-      ctx.font = '9px system-ui'; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(244,236,216,0.6)'; ctx.fillText('tap to skip', W - 8, 266); ctx.restore();
+      Lettering.draw(ctx, 'tap to skip', W - 8, 266, { colour: 'rgba(244,236,216,0.6)', align: 'right' }); ctx.restore();
       return;
     }
     const k = arriving();
     if (typeof k !== 'number' || k < 0 || state !== 'play') return;
     const a = Math.min(1, Math.sin(Math.PI * Math.min(1, k)) * 2.5);
     box(0, 0, W, 22 * a, '#0a0814'); box(0, 270 - 22 * a, W, 22 * a, '#0a0814');
-    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.font = 'bold 15px system-ui'; ctx.fillStyle = '#ffd36e';
-    ctx.fillText('THE TIN CAROUSEL', W / 2, 62); ctx.restore();
+    ctx.save(); ctx.globalAlpha = a; Lettering.draw(ctx, 'THE TIN CAROUSEL', W / 2, 62, { size: 14, colour: '#ffd36e', align: 'center', shadow: true }); ctx.restore();
   }
 
   return { opening, holding, pan, back, shadows, overlay, carousel, skip: finish,
