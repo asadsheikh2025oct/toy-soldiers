@@ -69,6 +69,7 @@
       g.sky('#20263c', '#0f1222');
       g.every(150, 0.4, (x, i) => { g.box(x, 24, 132, 100, '#2e3450'); g.box(x + 6, 30, 120, 88, '#262c46'); g.box(x + 62, 70, 8, 14, '#c5912c'); });
       // the fridge, left open: a slab of cold light
+      if (!g.story()) g.every(900, 0.6, x => g.lamp(x + 245, 180, 170, '170,215,255', 0.26));
       if (!g.story()) g.every(900, 0.6, x => { g.box(x + 200, 60, 90, 240, '#c9d2e3'); g.box(x + 208, 68, 74, 224, '#dff4ff'); g.poly([[x + 208, 68], [x + 80, 320], [x + 208, 292]], 'rgba(200,235,255,0.10)'); for (let j = 0; j < 4; j++) g.box(x + 208, 110 + j * 52, 74, 3, '#8aa4bc'); });
       // a rail of pans and ladles, jars on their shelf, the window and its moon
       g.every(520, 0.8, (x, i) => {
@@ -83,7 +84,7 @@
     const cam = g.cam(), t = g.time(), box = g.box, each = (gap, at, fn) => { for (let n = Math.floor((cam.x - at - 260) / gap); n * gap + at - cam.x < g.View.w + 60; n++) if (n >= 0) fn(n * gap + at - cam.x, n); };
     const f = 320 - cam.y;
     each(150, 20, (x, n) => {
-      if (n % 5 === 2) { box(x, f - 76, 112, 76, '#3a4258'); box(x + 8, f - 58, 96, 46, '#161a2a'); g.glow(x + 56, f - 34, 62, 'rgba(255,140,60,0.38)'); box(x + 14, f - 34, 84, 2, '#ff9a4a'); box(x + 8, f - 66, 96, 4, '#c9d2e3'); for (let i = 0; i < 4; i++) g.disc(x + 20 + i * 24, f - 71, 3, '#aab4c8'); }
+      if (n % 5 === 2) { box(x, f - 76, 112, 76, '#3a4258'); box(x + 8, f - 58, 96, 46, '#161a2a'); g.lamp(x + 56, f - 34, 92, '255,130,50', 0.5); box(x + 14, f - 34, 84, 2, '#ff9a4a'); box(x + 8, f - 66, 96, 4, '#c9d2e3'); for (let i = 0; i < 4; i++) g.disc(x + 20 + i * 24, f - 71, 3, '#aab4c8'); }
       else { box(x, f - 76, 112, 76, '#333a54'); box(x, f - 80, 118, 6, '#2a3046'); for (const j of [-68, -44]) { box(x + 8, f + j, 96, 20, '#3e4664'); box(x + 44, f + j + 8, 24, 3, '#c5912c'); }
         if (n % 5 === 0) { box(x + 56, f - 112, 5, 32, '#aab4c8'); box(x + 40, f - 112, 21, 5, '#aab4c8'); const u = (t * 1.1 + n) % 1; box(x + 42, f - 106 + u * 26, 2, 4, '#bfe8ff'); }
         if (n % 5 === 3) for (let i = 0; i < 4; i++) { box(x + 24 + i * 3, f - 86 - i * 7, 60 - i * 6, 5, i % 2 ? '#d8e4ee' : '#8fb8d0'); }

@@ -100,6 +100,7 @@ const Engine = (() => {
       state = 'play'; time = 0; deaths = 0; stopped = 0; msg = ''; msgT = 0; shake = 0;
       lock = null; beaten = new Set(); wrecks = []; pause = 0; called = false; extra = 0; earned = 0;
       Fx.clear();
+      Fx.solid = (x, y) => floorAt(x, y);
       say(`${L.name.toUpperCase()}${L.hint ? '  -  ' + L.hint : ''}`, 3.5);
     }
 
@@ -131,15 +132,18 @@ const Engine = (() => {
       if (lock) { toys = toys.filter(e => !e.wave); lock = null; }
       sound('hurt'); say('HE CLIMBS BACK', 1.4);
     }
+    // the top few pixels of anything he could stand on: where debris comes to rest
+    const floorAt = (x, y) => SOLIDS.some(s => !s.gone && x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + 12);
     function stop(e) {
       e.dead = true; stopped++; sound('killToy', 1);
       pause = 0.05; shake = Math.max(shake, 0.08);
-      wrecks.push({ e, x: e.x + e.w / 2, y: e.y + e.h / 2, vx: (Math.sign(e.x - p.x) || 1) * 70, vy: -190, a: 0, life: 1 });
+      wrecks.push({ e, x: e.x + e.w / 2, y: e.y + e.h / 2, vx: (Math.sign(e.x - p.x) || 1) * 70, vy: -190, a: 0, life: 1.3, bounces: 1 });
       Fx.shards(e.x + e.w / 2, e.y + e.h / 2, 9, ['#c9d2e3', '#ffd36e', '#8a93a8'], 1, { w: e.w / 2, h: e.h / 2 });
       Fx.cog(e.x + e.w / 2, e.y + 2, e.dir, '#c59a30');
     }
     function damage(e, n = 1) {
-      e.hp -= n; e.hurt = 0.12; sound('hitToy');
+      e.hp -= n; e.hurt = 0.12; e.push = Math.sign(e.x - p.x) || 1; sound('hitToy');
+      Fx.hitFlash(e.x + e.w / 2 - e.push * e.w / 3, e.y + e.h / 2);
       if (e.hp <= 0) stop(e);
     }
 
@@ -164,6 +168,8 @@ const Engine = (() => {
       else bullet(a.dx, a.dy);
       if (Math.abs(a.dx) > 0.2) p.facing = Math.sign(a.dx);
       p.shots--; p.cool = GUN.rate; p.fired = 0.22; sound('shoot');
+      const [hot, rim] = { marble: ['#e6fbff', '#8fe0ff'], bubble: ['#ffffff', '#bfe8ff'], band: ['#ffe2b0', '#ffb45e'] }[GUN.kind] || ['#ffe9a8', '#e09a4a'];
+      Fx.flash(p.x + p.w / 2 + a.dx * 17, p.y + 13 + a.dy * 17, a.dx, a.dy, hot, rim);
     }
 
     // ------------------------------------------------------------- him ------
@@ -219,7 +225,25 @@ const Engine = (() => {
       for (let i = flag + 1; i < L.flags.length; i++) if (Math.abs(p.x - L.flags[i][0]) < 40 && Math.abs(p.y + p.h - L.flags[i][1]) < 60) { flag = i; p.wind = Math.max(p.wind, 60); sound('checkpoint'); say('FLAG'); }
       const moving = Math.abs(p.vx) > 14 && dir;
       const clip = !p.ground ? (p.vy < -20 ? 'rise' : 'fall') : p.fired > 0 ? (moving ? 'runShoot' : 'shoot') : moving ? (p.wind < 30 ? 'runTired' : 'run') : 'idle';
-      p.anim.set(clip); p.anim.advance(P.extra === 'swim' ? dt * 0.8 : dt);
+      poseHero(clip, moving, dt);
+      p.anim.advance(P.extra === 'swim' ? dt * 0.8 : dt);
+    }
+    function poseHero(clip, moving, dt) {
+      const hurtNow = p.invuln > (p.wasInvuln || 0) + 0.001, landed = p.ground && p.wasGround === false && p.fellAt > 160;
+      p.wasInvuln = p.invuln; p.wasGround = p.ground;
+      p.fellAt = p.ground ? 0 : Math.max(p.fellAt || 0, p.vy);
+      p.lock = Math.max(0, (p.lock || 0) - dt);
+      const name = p.anim.name, running = name === 'run' || name === 'runTired' || name === 'runShoot';
+      const play = (what, secs) => { p.anim.set(what, true); p.lock = secs; };
+      if (hurtNow) play('hurt', 17 / 60);
+      else if (landed && P.extra !== 'swim') play('land', 14 / 60);
+      else if (p.ground && p.fired <= 0 && running && moving && p.face && p.face !== p.facing) play('skid', 9 / 60);
+      else if (p.ground && p.fired <= 0 && running && !moving) play('brake', 10 / 60);
+      p.face = p.facing;
+      // a landing or a skid never outstays what he is now doing
+      const now = p.anim.name;
+      if (p.lock > 0 && now !== 'hurt' && (!p.ground || p.fired > 0 || (moving && now !== 'skid'))) p.lock = 0;
+      if (p.lock <= 0) p.anim.set(clip);
     }
     function move(dt) {
       p.x += p.vx * dt;
@@ -486,7 +510,7 @@ const Engine = (() => {
         if (++tinks === 6) say('SHOTS BOUNCE OFF  -  HIT IT WHEN IT STOPS', 3);
         return;
       }
-      boss.hp -= 1; boss.hurt = 0.1; sound('bossTink');
+      boss.hp -= 1; boss.hurt = 0.1; sound('bossTink'); Fx.hitFlash(s.x, s.y);
       if (boss.hp <= 0) {
         boss.hp = 0; boss.mode = 'dead'; boss.m = FALL; boss.ticked = false; foe = []; stopped++; pause = 0.25; sound('bossGrind'); shake = 0.6;
         for (const e of toys) if (e.called && !e.dead) stop(e);        // its helpers stop with it
@@ -576,7 +600,16 @@ const Engine = (() => {
       time += dt; if (msgT > 0) msgT -= dt; if (shake > 0) shake -= dt;
       stepMovers();
       stepHero(dt); stepAmbush(dt); stepToys(dt); stepHazards(dt); stepPieces(dt); stepBoss(dt); callHelp(); stepShots(dt);
-      for (const w of wrecks) { w.vy += 620 * dt; w.x += w.vx * dt; w.y += w.vy * dt; w.a += w.vx * dt / 9; w.life -= dt; }
+      for (const w of wrecks) {
+        w.life -= dt;
+        if (w.rest) continue;
+        w.vy += 620 * dt; w.x += w.vx * dt; w.y += w.vy * dt; w.a += w.vx * dt / 9;
+        const half = w.e.h / 2;
+        if (w.vy > 0 && floorAt(w.x, w.y + half)) {
+          for (let n = 0; n < 14 && floorAt(w.x, w.y + half - 1); n++) w.y--;
+          if (w.bounces-- > 0 && w.vy > 80) { w.vy *= -0.35; w.vx *= 0.5; sound('bossTink'); } else w.rest = true;
+        }
+      }
       wrecks = wrecks.filter(w => w.life > 0);
       Fx.update(dt);
       if (P.extra === 'swim' && Math.random() < dt * 3) bubbles(p.x + (p.facing > 0 ? 12 : 2), p.y + 4, 1);
@@ -610,6 +643,7 @@ const Engine = (() => {
     // what a level's own drawing is given to work with
     const g = {
       ctx, box, View, H, cam: () => cam, time: () => time, story: () => story, FLOOR, WORLD,
+      lamp(x, y, r, c = '255,196,110', a = 0.5) { lit.push([x, y, r, c, a]); },
       glow(x, y, r, c) { const gr = ctx.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2); },
       disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); },
       poly(pts, c) { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); },
@@ -630,12 +664,29 @@ const Engine = (() => {
       const two = k.base === 'shell' || k.base === 'hopper' ? open : moving && Math.floor(e.t * (e.mode === 'go' ? 14 : 5)) % 2;
       const rows = two && k.skin2 ? k.skin2 : k.skin;
       const c = sprite(`${N}:${e.type}:${two ? 2 : 1}`, rows, e.hurt > 0);
-      ctx.save(); ctx.translate(Math.round(x + shiver), Math.round(y)); if (e.dir < 0 !== !!k.facesLeft) ctx.scale(-1, 1);
+      ctx.save(); ctx.translate(Math.round(x + shiver + (e.hurt > 0.06 ? e.push * 2 : 0)), Math.round(y)); if (e.dir < 0 !== !!k.facesLeft) ctx.scale(-1, 1);
       const bob = e.mode === 'tell' ? 0.14 : Math.sin(e.t * (moving ? 14 : 3)) * 0.05;
       ctx.scale(TOY_SIZE * (1 + bob), TOY_SIZE * (1 - bob));
       ctx.drawImage(c, -Math.round(c.width / 2), -c.height + 1); ctx.restore();
       if (e.bubble > 0) { ctx.strokeStyle = '#eafaff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - e.h / 2, Math.max(e.w, e.h) * 0.75, 0, 7); ctx.stroke(); }
       if (e.mode === 'tell') { const ty = y - c.height * TOY_SIZE - 14; box(x - 3, ty - 1, 6, 13, '#1a1020'); box(x - 2, ty, 4, 7, '#ffdf4a'); box(x - 2, ty + 8, 4, 3, '#ffdf4a'); }
+    }
+    const lit = [], glows = {};
+    function glowSprite(c) {                                 // baked once for each colour
+      if (glows[c]) return glows[c];
+      const s = document.createElement('canvas'); s.width = s.height = 128;
+      const d = s.getContext('2d'), gr = d.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gr.addColorStop(0, `rgba(${c},1)`); gr.addColorStop(0.35, `rgba(${c},0.45)`); gr.addColorStop(1, `rgba(${c},0)`);
+      d.fillStyle = gr; d.fillRect(0, 0, 128, 128);
+      return (glows[c] = s);
+    }
+    function shine() {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const [x, y, r, c, a] of lit) {
+        if (x < -r || x > View.w + r || y < -r || y > H + r) continue;
+        ctx.globalAlpha = a; ctx.drawImage(glowSprite(c), x - r, y - r, r * 2, r * 2);
+      }
+      ctx.restore(); lit.length = 0;
     }
     function paintBoss(extra) {
       L.boss.draw(g, Object.assign({ flash: false, mode: 'sleep', style: L.boss.base, lit: false, t: time, low: false }, extra));
@@ -670,7 +721,7 @@ const Engine = (() => {
       if (k.dir > 0) ctx.scale(-1, 1);                      // bosses are drawn facing left
       ctx.scale(sx, sy);
       ctx.rotate(spin + tip);
-      paintBoss({ flash: k.hurt > 0 || (k.mode === 'dead' && k.m > FALL - 0.3), mode: k.mode, style: k.style, lit: !gone && k.mode !== 'dead' && k.mode !== 'stuck' && (k.mode !== 'wake' || k.m < 0.3), low: k.hp <= k.max / 2 });
+      paintBoss({ m: k.m, flash: k.hurt > 0 || (k.mode === 'dead' && k.m > FALL - 0.3), mode: k.mode, style: k.style, lit: !gone && k.mode !== 'dead' && k.mode !== 'stuck' && (k.mode !== 'wake' || k.m < 0.3), low: k.hp <= k.max / 2 });
       ctx.restore();
       if (falling > 0 && !gone && B.fall === 'spill') for (let i = 0; i < 9; i++) { const u = falling, a = i * 0.7 - 2.8; g.disc(x + Math.sin(a) * u * 80, y - Math.cos(a) * u * 60 + u * u * 90, 3, i % 2 ? '#8fe0ff' : '#c9d2e3'); }
       if (falling > 0 && !gone && B.fall === 'sink') for (let i = 0; i < 16; i++) { const u = (time * 1.6 + i / 16) % 1; box(x + Math.sin(i * 2.1) * 30 * u, y - k.h / 2 - 50 * u + 40 * u * u, 2, 3, '#bfe8ff'); }
@@ -774,10 +825,10 @@ const Engine = (() => {
       const x = p.x - 2 - cam.x, y = p.y + p.h - Soldier.box.h - cam.y;
       if (p.dash > 0) { ctx.globalAlpha = 0.3; Soldier.sheet.blit(ctx, p.anim.pose(), p.facing, x - p.facing * 18, y); ctx.globalAlpha = 1; }
       const q = p.squash / 0.14 * 0.18;
-      const lean = p.down > 0 ? 0 : p.dash > 0 ? 0.3 * p.facing : p.invuln > 0.85 ? -0.35 * p.facing : P.extra === 'swim' && !p.ground ? 0.22 * p.facing : 0;
+      const lean = p.down > 0 ? 0 : p.dash > 0 ? 0.3 * p.facing : P.extra === 'swim' && !p.ground ? 0.22 * p.facing : 0;
       ctx.save(); ctx.translate(x + Soldier.box.w / 2, y + Soldier.box.h); ctx.rotate(lean); ctx.scale(1 + q, 1 - q);
       Soldier.sheet.blit(ctx, p.anim.pose(), p.facing, -Soldier.box.w / 2, -Soldier.box.h); ctx.restore();
-      if (L.drawOnHero && p.down <= 0) L.drawOnHero(g, x + Soldier.box.w / 2 + p.facing, y + 6);
+      if (L.drawOnHero && p.down <= 0) L.drawOnHero(g, x + Soldier.box.w / 2 + p.facing, y + 6, p.facing);
       if (carry) { const lx = x + Soldier.box.w / 2 + p.facing * 13; box(lx - 5, y + 16, 10, 13, '#14101e'); box(lx - 3, y + 18, 6, 9, '#ffd36e'); }
     }
     // the attic: only what a small light reaches
@@ -848,8 +899,10 @@ const Engine = (() => {
       if (story === 'end' && L.finale) { L.finale(g, storyT, { soldier, walk, box, toy: paintToy, boss: paintBoss, kinds: L.kinds }); captions(L.outro, L.finaleLength); return; }
       const was = { x: cam.x, y: cam.y }, floor = story === 'open' ? L.start[1] : L.boss.floor;
       cam.x = story === 'open' ? 0 : clamp(L.boss.arena + 240 - View.w / 2, 0, WORLD.w - View.w); cam.y = floor - STAGE;
+      lit.length = 0;
       L.backdrop(g);
       L.drawSolid(g, { x: cam.x - 20, y: floor, w: View.w + 40, h: H - STAGE, kind: L.storyGround || 'ground' }, -20, STAGE);
+      shine();
       const t = storyT, wide = View.w;
       if (story === 'open') {
         const x = wide * 0.06 + Math.min(1, t / 2.6) * wide * 0.22;
@@ -909,12 +962,14 @@ const Engine = (() => {
     function draw() {
       const s = shake > 0 ? (Math.floor(time * 40) % 2 ? 2 : -2) : 0;
       ctx.save(); ctx.translate(s, 0);
+      lit.length = 0;
       L.backdrop(g);
       haze();
       if (L.decor) L.decor(g);
       for (const q of SOLIDS) if (!q.gone && thin(q) && q.x - cam.x < View.w && q.x + q.w > cam.x) ledgeShadow(q);
       for (const q of movers) sling(q);
       for (const q of SOLIDS) { if (q.gone || q.x - cam.x > View.w || q.x + q.w < cam.x) continue; L.drawSolid(g, q, q.x - cam.x, q.y - cam.y); rim(q); }
+      shine();
       pits();
       props();
       drawPieces();

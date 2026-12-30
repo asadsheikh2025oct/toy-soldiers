@@ -51,15 +51,20 @@
     boss: {
       base: 'slam', trick: 'books', enter: 'unfold', summon: 'moth', name: 'The Brass Owl', bite: 16, shot: 100, books: [[30], [-45, 45]], fall: 'fold', cry: [520, 260, 0.5, 'triangle'], at: [3548, 126], w: 52, h: 46, hp: 30, arena: 3130, floor: 172,
       draw(g, k) {
-        const b = k.flash ? '#fff' : '#8a6a3a', l = k.flash ? '#fff' : '#c9a05a', flap = k.mode === 'strike' ? -10 : k.mode === 'stuck' ? 9 : Math.sin(k.t * 6) * 4;
+        const b = k.flash ? '#fff' : '#8a6a3a', l = k.flash ? '#fff' : '#c9a05a', ready = k.mode === 'aim', hit = k.mode === 'strike', dazed = k.mode === 'stuck';
+        // ready: wings raised and shaking. striking: swept back. dazed: drooping
+        const flap = ready ? -22 + Math.sin(k.t * 40) * 2 : hit ? 3 : dazed ? 22 : Math.sin(k.t * 6) * 4;
+        g.ctx.save(); if (dazed) g.ctx.rotate(Math.sin(k.t * 5) * 0.16); if (hit) g.ctx.scale(1.1, 0.94);
         // wings of book pages
         for (const s of [-1, 1]) { g.poly([[s * 18, -8], [s * 46, -18 + flap], [s * 42, 4 + flap], [s * 34, 14], [s * 18, 12]], '#14101e'); for (let i = 0; i < 4; i++) g.poly([[s * 19, -6 + i * 5], [s * 43, -14 + flap + i * 6], [s * 40, -10 + flap + i * 6], [s * 19, -3 + i * 5]], i % 2 ? '#d8ccae' : '#f1e3bc'); }
         g.disc(0, 4, 23, '#14101e'); g.disc(0, 4, 21, b); g.box(-13, 6, 26, 16, l);
         for (let i = 0; i < 4; i++) g.box(-11 + i * 6, 9 + (i % 2) * 4, 3, 3, b);
         g.poly([[-19, -10], [-20, -28], [-8, -17]], '#14101e'); g.poly([[19, -10], [20, -28], [8, -17]], '#14101e');
-        for (const x of [-9, 9]) { g.disc(x, -6, 9, '#14101e'); g.disc(x, -6, 8, '#f1e3bc'); if (k.mode === 'stuck') g.box(x - 5, -7, 10, 2, '#46202a'); else g.disc(x, -6, 4, k.lit ? '#ff3348' : '#46202a'); }
+        for (const x of [-9, 9]) { g.disc(x, -6, 9, '#14101e'); g.disc(x, -6, 8, '#f1e3bc'); if (dazed) { const a = k.t * 9 * Math.sign(x); g.box(x - 1 + Math.cos(a) * 4, -7 + Math.sin(a) * 4, 3, 3, '#46202a'); g.box(x - 1 - Math.cos(a) * 2, -7 - Math.sin(a) * 2, 2, 2, '#46202a'); } else g.disc(x, -6, ready ? 6 : 4, k.lit ? '#ff3348' : '#46202a'); }
+        if (ready || hit) for (const s of [-1, 1]) g.poly([[s * 2, -13], [s * 19, -21], [s * 19, -17], [s * 2, -10]], '#14101e');
         g.poly([[-4, 1], [4, 1], [0, 9]], '#ffb52e');
         g.box(-2, -34, 4, 9, '#c5912c'); g.box(-8, -39, 7, 6, '#ffd36e'); g.box(1, -39, 7, 6, '#ffd36e');
+        g.ctx.restore();
       },
     },
     exit: 'door', openExit: 'up', storyGround: 'shelf', motes: 'rgba(255,220,170,0.35)',
@@ -107,7 +112,7 @@
         const y = 470 - (i % 3) * 150 - cam.y * 0.72;
         if (y < -60 || y > g.H + 40) return;
         box(x, y, 120, 5, '#4a2f20');
-        if (i % 2) { g.poly([[x + 24, y - 34], [x + 50, y - 34], [x + 44, y - 18], [x + 30, y - 18]], '#c98a4a'); box(x + 36, y - 18, 3, 18, '#6b521c'); const gr = g.ctx.createRadialGradient(x + 37, y - 20, 4, x + 37, y - 20, 70); gr.addColorStop(0, 'rgba(255,200,120,0.28)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); g.ctx.fillStyle = gr; g.ctx.fillRect(x - 33, y - 90, 140, 140); }
+        if (i % 2) { g.poly([[x + 24, y - 34], [x + 50, y - 34], [x + 44, y - 18], [x + 30, y - 18]], '#c98a4a'); box(x + 36, y - 18, 3, 18, '#6b521c'); g.box(x + 31, y - 20, 13, 3, '#fff1b8'); g.lamp(x + 37, y - 18, 86, '255,190,100', 0.42); }
         else { g.disc(x + 70, y - 22, 9, '#5a4a6a'); box(x + 62, y - 15, 16, 15, '#5a4a6a'); box(x + 66, y - 24, 3, 3, '#1c1826'); box(x + 73, y - 24, 3, 3, '#1c1826'); }
       });
       // water light moving on the wood: something lies behind this part of the case
@@ -127,7 +132,7 @@
       const x = wx - cam.x, y = wy - cam.y, k = (wx / 10 | 0) % 3;
       if (x < -90 || x > g.View.w + 60 || y < -10 || y > g.H + 90) continue;
       if (k === 0) { box(x, y - 58, 44, 58, '#5a3c24'); box(x + 4, y - 54, 36, 46, '#c9a86a'); g.disc(x + 22, y - 36, 9, '#6a4a5a'); box(x + 13, y - 26, 18, 18, '#6a4a5a'); }
-      else if (k === 1) { g.glow(x + 16, y - 44, 70, 'rgba(255,200,120,0.34)'); box(x + 6, y - 4, 22, 4, '#8a6a2a'); box(x + 15, y - 34, 3, 30, '#c5912c'); g.poly([[x + 2, y - 34], [x + 32, y - 34], [x + 25, y - 54], [x + 9, y - 54]], '#d99a5a'); }
+      else if (k === 1) { g.lamp(x + 17, y - 34, 96, '255,190,100', 0.5); box(x + 6, y - 4, 22, 4, '#8a6a2a'); box(x + 15, y - 34, 3, 30, '#c5912c'); g.poly([[x + 2, y - 34], [x + 32, y - 34], [x + 25, y - 54], [x + 9, y - 54]], '#d99a5a'); }
       else { for (let i = 0; i < 5; i++) { const h = 30 + (i * 13) % 20; box(x + i * 11, y - h, 10, h, ['#6a3a44', '#3a4a6a', '#48603e', '#7a6434', '#54456a'][i]); box(x + i * 11 + 2, y - h + 5, 6, 2, '#d9c58a'); } }
     }
   },

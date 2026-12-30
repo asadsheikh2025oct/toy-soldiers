@@ -46,15 +46,22 @@
     boss: {
       base: 'spit', trick: 'suck', enter: 'rise', summon: 'duck', name: 'The Wind-up Whale', bite: 22, fall: 'sink', cry: [180, 520, 0.9, 'sine'], at: [4300, 264], w: 90, h: 56, hp: 28, arena: 3800, floor: 320,
       draw(g, k) {
-        const c = k.flash ? '#fff' : '#3f6f9a', swing = Math.sin(k.t * 4) * 4;
+        const ready = k.mode === 'aim', hit = k.mode === 'stuck' && k.m > 1.25, dazed = k.mode === 'stuck' && !hit;
+        const c = k.flash ? '#fff' : '#3f6f9a', swing = ready ? -12 + Math.sin(k.t * 30) * 2 : dazed ? 14 : hit ? 6 : Math.sin(k.t * 4) * 4;
+        g.ctx.save(); if (ready) g.ctx.scale(1.07, 1.09); if (dazed) { g.ctx.translate(0, 28); g.ctx.rotate(Math.sin(k.t * 3) * 0.08); g.ctx.scale(1.06, 0.88); g.ctx.translate(0, -28); }
         g.poly([[-46, 6], [-38, -20], [-4, -28], [30, -14], [52, -30 + swing], [52, 2 + swing], [34, 10], [20, 29], [-32, 28]], '#14101e');
         g.poly([[-43, 6], [-35, -17], [-4, -25], [28, -11], [49, -26 + swing], [49, -1 + swing], [32, 7], [18, 26], [-30, 25]], c);
         g.box(-40, 10, 58, 12, k.flash ? '#fff' : '#d8e4ee');
         for (let i = 0; i < 7; i++) g.box(-36 + i * 8, 11, 2, 10, '#8aa4bc');
-        g.box(-42, 6, k.mode === 'aim' ? 26 : 20, k.mode === 'aim' ? 6 : 2, '#14101e');
-        g.box(-30, -8, 8, 7, '#14101e'); g.box(-29, -7, 6, 5, k.lit ? '#ff3348' : '#46202a');
+        if (ready) { g.poly([[-46, -2], [-8, 8], [-46, 24]], '#14101e'); g.poly([[-42, 3], [-16, 9], [-42, 18]], '#7a2438'); for (let i = 0; i < 4; i++) { g.box(-42 + i * 6, 2 + i * 1.4, 3, 4, '#f4f0e4'); g.box(-42 + i * 6, 17 - i * 1.7, 3, 4, '#f4f0e4'); } }
+        else g.box(-42, 6, 20, 2, '#14101e');
+        if (dazed) { const q = k.t * 8; g.disc(-26, -6, 7, '#e8eef2'); g.box(-27 + Math.cos(q) * 4, -7 + Math.sin(q) * 4, 3, 3, '#14101e'); g.box(-27 - Math.cos(q) * 2, -7 - Math.sin(q) * 2, 2, 2, '#14101e'); }
+        else { g.box(-30, -8, 8, 7, '#14101e'); g.box(-29, -7, 6, 5, k.lit ? '#ff3348' : '#46202a'); }
+        if (ready) g.poly([[-34, -14], [-18, -8], [-18, -11], [-34, -18]], '#14101e');
+        if (hit) { g.box(-6, -66, 6, 28, '#bfe8ff'); for (const s of [-1, 1]) g.poly([[-3, -66], [s * 24, -58], [s * 20, -50], [-3, -61]], '#bfe8ff'); }
         g.box(-4, -36, 4, 10, '#c5912c'); g.box(-11, -41, 8, 7, '#ffd36e'); g.box(1, -41, 8, 7, '#ffd36e');
-        if (k.mode === 'aim') for (let i = 0; i < 8; i++) g.box(-12 + (i * 5) % 17, -42 - (k.t * 60 + i * 9) % 30, 2, 2, '#bfe8ff');
+        if (ready) for (let i = 0; i < 8; i++) g.box(-12 + (i * 5) % 17, -42 - (k.t * 60 + i * 9) % 30, 2, 2, '#bfe8ff');
+        g.ctx.restore();
       },
     },
     exit: 'door', openExit: 'flat', motes: 'rgba(255,255,255,0.35)',
@@ -75,6 +82,7 @@
       g.every(32, 0.5, x => g.box(x, 0, 2, g.H, '#c4dae2'));
       for (let y = 10; y < g.H; y += 32) g.box(0, y - cam.y * 0.5 % 32, g.View.w, 2, '#c4dae2');
       g.every(700, 0.5, x => { g.box(x, 40, 130, 110, '#e8e2d2'); g.box(x + 8, 48, 114, 94, '#a8c8d8'); g.box(x + 20, 56, 8, 60, '#ffffff66'); });
+      g.every(430, 0.62, x => { const y = 76 - cam.y * 0.62; g.box(x + 140, y - 10, 4, 12, '#8a93a8'); g.disc(x + 142, y + 8, 9, '#fff4d0'); g.box(x + 133, y, 18, 4, '#8a93a8'); g.lamp(x + 142, y + 8, 92, '255,214,150', 0.42); });   // wall lamps
       g.every(520, 0.7, x => { g.box(x + 300, 60, 60, 12, '#c9d2e3'); g.box(x + 348, 72, 12, 18, '#c9d2e3'); });
       // shelves of bottles, a towel on its rail, the bath itself
       g.every(430, 0.62, (x, i) => {

@@ -55,14 +55,20 @@ Engine.run({
   },
   intro: ['A loose end of thread dips into the fish tank.', 'A tin soldier cannot breathe water for long.', 'Silver domes and bubble streams hold air. Press jump to swim.'],
   outro: ['The pike runs down. The water goes still.', 'Somewhere above, the thread climbs out again...', '...up and out, and down the stairs. In its jaws: a pearl, for you.'],
-  drawOnHero(g, x, y) {                                // a diving globe over his head
-    const c = g.ctx;
-    g.disc(x, y, 14, 'rgba(200,240,255,0.16)'); c.strokeStyle = 'rgba(234,250,255,0.85)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 14, 0, 7); c.stroke();
-    g.box(x - 9, y - 8, 3, 5, 'rgba(255,255,255,0.8)'); g.box(x - 9, y + 12, 18, 3, '#c5912c');
+  drawOnHero(g, x, y, face = 1) {                      // an old brass diving helmet, with its air pipe
+    const c = g.ctx, back = face > 0 ? Math.PI : 0;
+    g.box(x - face * 15, y - 22, 3, 20, '#14101e'); g.box(x - face * 15 + 1, y - 22, 1, 20, '#c5912c');
+    c.fillStyle = '#c5912c'; c.beginPath(); c.arc(x, y, 14, back - 1.0, back + 1.0); c.fill();     // the brass back of it
+    c.lineWidth = 4; c.strokeStyle = '#14101e'; c.beginPath(); c.arc(x, y, 13, 0, 7); c.stroke();
+    c.lineWidth = 2; c.strokeStyle = '#d9a83e'; c.beginPath(); c.arc(x, y, 13, 0, 7); c.stroke();
+    g.box(x + face * 2 - 2, y - 17, 6, 5, '#14101e'); g.box(x + face * 2 - 1, y - 16, 4, 3, '#d9a83e');   // valve on top
+    for (let n = 0; n < 6; n++) g.box(x + Math.cos(n * 1.05 + 0.3) * 13 - 1, y + Math.sin(n * 1.05 + 0.3) * 13 - 1, 2, 2, '#fff1b8');
+    g.box(x - 13, y + 10, 26, 6, '#14101e'); g.box(x - 12, y + 11, 24, 4, '#c5912c'); for (let n = 0; n < 4; n++) g.box(x - 9 + n * 6, y + 12, 2, 2, '#fff1b8');
   },
   backdrop(g) {
     const cam = g.cam(), t = g.time();
     g.sky('#2f8fb0', '#0d2a48');
+    g.every(340, 0.6, (x, i) => g.lamp(x + Math.sin(t * 0.7 + i) * 20, 10, 140, '140,220,255', 0.24));
     g.every(190, 0.3, (x, i) => { const s = Math.sin(t * 0.6 + i) * 14; g.poly([[x, 0], [x + 26, 0], [x + 70 + s, g.H], [x + 20 + s, g.H]], 'rgba(200,240,255,0.06)'); }, 120);
     g.every(130, 0.5, (x, i) => { g.ctx.fillStyle = '#143a5a'; g.ctx.beginPath(); g.ctx.ellipse(x, g.FLOOR - cam.y * 0.8 + 20, 44, (30 + (i * 37) % 60) * 0.6, 0, Math.PI, 0); g.ctx.fill(); });
     g.every(97, 0.75, (x, i) => { for (let y = 0; y < 40 + (i * 29) % 50; y += 5) g.box(x + Math.sin(t * 1.6 + i + y / 22) * y / 12, g.FLOOR - cam.y - y, 4, 5, '#1f6150'); });

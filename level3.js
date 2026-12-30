@@ -52,10 +52,20 @@
     boss: {
       base: 'roll', trick: 'bounce', enter: 'roll', summon: 'beetle', name: 'The Marble Drum', speed: 190, fall: 'spill', cry: [90, 60, 0.7, 'square'], at: [arena + 440, floor - 56], w: 56, h: 56, hp: 15, arena, floor,
       draw(g, k) {
-        const a = k.mode === 'strike' ? k.t * 14 : k.t, red = k.flash ? '#fff' : '#a8433a';
+        const ready = k.mode === 'aim', hit = k.mode === 'strike', dazed = k.mode === 'stuck';
+        const a = hit ? k.t * 14 : ready ? k.t * 3 : k.t, red = k.flash ? '#fff' : '#a8433a';
+        g.ctx.save();
+        if (ready) g.ctx.rotate(0.22 + Math.sin(k.t * 22) * 0.1);                                   // rocks back before it rolls
+        if (dazed) { g.ctx.translate(0, 29); g.ctx.rotate(Math.sin(k.t * 7) * 0.22); g.ctx.scale(1, 0.84 + Math.sin(k.t * 14) * 0.07); g.ctx.translate(0, -29); }   // a dropped coin
+        if (hit) for (let i = 0; i < 3; i++) g.box(30 + i * 5, -16 + i * 14, 18, 2, 'rgba(230,240,255,0.6)');
         g.disc(0, 0, 29, '#14101e'); g.disc(0, 0, 27, red); g.disc(0, 0, 20, k.flash ? '#fff' : '#e2c56a'); g.disc(0, 0, 16, '#1a2338');
         for (let i = 0; i < 6; i++) { const q = a + i * Math.PI / 3; g.disc(Math.cos(q) * 23.5, Math.sin(q) * 23.5, 3, '#8fe0ff'); g.disc(Math.cos(q) * 10, Math.sin(q) * 10, 3, '#c9d2e3'); }
-        for (const x of [-6, 6]) g.box(x - 3, -4, 6, 5, k.lit ? '#ff3348' : '#46202a');
+        for (const x of [-6, 6]) {
+          if (dazed) { const q = k.t * 10 * Math.sign(x); g.disc(x, -2, 4, '#c9d2e3'); g.box(x - 1 + Math.cos(q) * 2.5, -3 + Math.sin(q) * 2.5, 2, 2, '#14101e'); }
+          else g.box(x - 3, ready || hit ? -3 : -4, 6, ready || hit ? 3 : 5, k.lit ? '#ff3348' : '#46202a');
+        }
+        if (ready || hit) { g.poly([[-11, -10], [-2, -5], [-2, -3], [-11, -7]], '#e2c56a'); g.poly([[11, -10], [2, -5], [2, -3], [11, -7]], '#e2c56a'); g.box(-6, 5, 12, 4, '#ff9a46'); for (let i = 0; i < 3; i++) g.box(-4 + i * 4, 5, 1, 4, '#14101e'); }
+        g.ctx.restore();
       },
     },
     exit: 'door', openExit: 'down', storyGround: 'stair', motes: 'rgba(200,215,255,0.25)',
@@ -79,7 +89,7 @@
         g.box(x, y - 110, 130, 5, '#3d2a24');
         for (let k = 0; k < 3; k++) { g.box(x + 16 + k * 40, y - 108, 3, 8, '#c5912c'); g.poly([[x + 8 + k * 40, y - 56 + k * 7], [x + 17 + k * 40, y - 100], [x + 28 + k * 40, y - 56 + k * 7]], ['#5a3a58', '#3a5a6a', '#6a4a30'][(i + k) % 3]); }
         g.box(x + 330, y - 100, 34, 130, '#4a2e22'); g.disc(x + 347, y - 80, 12, '#c9b894'); g.box(x + 346, y - 88, 2, 9, '#2a1a18'); g.box(x + 340, y - 46 + Math.sin(g.time() * 3) * 3, 14, 14, '#c5912c');
-        const gr = g.ctx.createRadialGradient(x + 220, y - 120, 6, x + 220, y - 120, 90); gr.addColorStop(0, 'rgba(255,200,120,0.3)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); g.ctx.fillStyle = gr; g.ctx.fillRect(x + 130, y - 210, 180, 180);
+        g.box(x + 219, y - 160, 2, 26, '#6b521c'); g.box(x + 214, y - 119, 12, 3, '#fff1b8'); g.lamp(x + 220, y - 116, 110, '255,190,100', 0.42);
         g.poly([[x + 204, y - 118], [x + 236, y - 118], [x + 228, y - 134], [x + 212, y - 134]], '#e2b56a');
       });
     },
@@ -96,7 +106,7 @@
       box(wx - cam.x - 3, y - 54, 9, 54, '#5a3b2e'); g.disc(wx - cam.x + 1.5, y - 57, 6, '#8a6248');
       const px = wx + w / 2 - cam.x;
       if (w > 180) { box(px - 26, y - 150, 52, 42, '#8a6a2a'); box(px - 21, y - 145, 42, 32, '#3a5a6a'); g.poly([[px - 21, y - 113], [px - 4, y - 132], [px + 8, y - 120], [px + 21, y - 136], [px + 21, y - 113]], '#4a7a5a'); g.disc(px + 10, y - 138, 4, '#f1e9c8'); }
-      else { g.glow(px, y - 118, 66, 'rgba(255,196,110,0.3)'); box(px - 3, y - 112, 6, 14, '#c5912c'); g.poly([[px - 12, y - 112], [px + 12, y - 112], [px + 7, y - 130], [px - 7, y - 130]], '#e8b86a'); }
+      else { g.lamp(px, y - 112, 96, '255,190,100', 0.48); box(px - 3, y - 112, 6, 14, '#c5912c'); g.poly([[px - 12, y - 112], [px + 12, y - 112], [px + 7, y - 130], [px - 7, y - 130]], '#e8b86a'); }
     }
   },
     drawSolid(g, s, x, y) {
